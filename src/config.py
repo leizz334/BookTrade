@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     JWT_SECRET: str
     JWT_ALGORITHM: str
     REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_KEY_PREFIX: str = ""
     MAIL_USERNAME: str
     MAIL_PASSWORD: str
     MAIL_FROM: str
@@ -26,4 +27,6 @@ Config = Settings()
 
 broker_url = Config.REDIS_URL
 result_backend = Config.REDIS_URL
+broker_transport_options = {"global_keyprefix": Config.REDIS_KEY_PREFIX}
+result_backend_transport_options = {"global_keyprefix": Config.REDIS_KEY_PREFIX}
 broker_connection_retry_on_startup = True
