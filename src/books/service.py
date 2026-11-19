@@ -2,13 +2,14 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import lazyload
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, User
-from src.errors import BookNotFound
+from src.errors import BookHasListings, BookNotFound
 
 from .schemas import MAX_BOOK_PAGE, BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
 
@@ -68,5 +69,11 @@ class BookService:
             raise BookNotFound()
         require_owner_or_admin(actor, book.user_uid)
         connection = await session.connection()
-        await connection.execute(delete(Book.__table__).where(Book.uid == book_uid))
-        await session.commit()
+        try:
+            await connection.execute(delete(Book.__table__).where(Book.uid == book_uid))
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            if getattr(error.orig.__cause__, "constraint_name", None) == "fk_listings_book":
+                raise BookHasListings() from error
+            raise

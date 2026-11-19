@@ -76,6 +76,18 @@ class BookNotFound(BooklyException):
     pass
 
 
+class BookHasListings(BooklyException):
+    pass
+
+
+class ListingNotFound(BooklyException):
+    pass
+
+
+class ListingAlreadyActive(BooklyException):
+    pass
+
+
 class ReviewNotFound(BooklyException):
     pass
 
@@ -256,6 +268,30 @@ def register_all_errors(app: FastAPI):
             initial_detail={
                 "message": "You do not have enough permissions to perform this action",
                 "error_code": "insufficient_permissions",
+            },
+        ),
+    )
+    app.add_exception_handler(
+        BookHasListings,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={"message": "Book is referenced by a listing", "error_code": "book_has_listings"},
+        ),
+    )
+    app.add_exception_handler(
+        ListingNotFound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={"message": "Listing not found", "error_code": "listing_not_found"},
+        ),
+    )
+    app.add_exception_handler(
+        ListingAlreadyActive,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={
+                "message": "Seller already has an active listing for this book",
+                "error_code": "listing_already_active",
             },
         ),
     )

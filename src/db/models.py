@@ -1,9 +1,10 @@
 import uuid
 from datetime import date, datetime
+from enum import StrEnum
 from typing import List, Optional
 
 import sqlalchemy.dialects.postgresql as pg
-from sqlalchemy import ForeignKey, Index, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func, text
 from sqlmodel import Column, Field, Relationship, SQLModel
 
 
@@ -113,3 +114,48 @@ class Review(SQLModel, table=True):
 
     def __repr__(self):
         return f"<Review for book {self.book_uid} by user {self.user_uid}>"
+
+
+
+class ListingStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+
+
+class Listing(SQLModel, table=True):
+    __tablename__ = "listings"
+    __table_args__ = (
+        CheckConstraint("price_cents > 0", name="ck_listings_price_positive"),
+        CheckConstraint("status IN ('ACTIVE', 'INACTIVE')", name="ck_listings_status"),
+        Index(
+            "uq_listings_active_seller_book", "seller_uid", "book_uid", unique=True,
+            postgresql_where=text("status = 'ACTIVE'"),
+        ),
+        Index("ix_listings_seller_created_uid", "seller_uid", "created_at", "uid"),
+        Index("ix_listings_book_uid", "book_uid"),
+    )
+
+    uid: uuid.UUID = Field(
+        sa_column=Column(pg.UUID, nullable=False, primary_key=True, default=uuid.uuid4)
+    )
+    book_uid: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID, ForeignKey("books.uid", name="fk_listings_book", ondelete="RESTRICT"), nullable=False
+        )
+    )
+    seller_uid: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID, ForeignKey("users.uid", name="fk_listings_seller", ondelete="RESTRICT"), nullable=False
+        )
+    )
+    price_cents: int
+    status: str = Field(
+        default=ListingStatus.ACTIVE,
+        sa_column=Column(pg.VARCHAR, nullable=False, server_default=ListingStatus.ACTIVE),
+    )
+    created_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    )
+    update_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    )
