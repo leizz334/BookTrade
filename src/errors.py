@@ -108,6 +108,10 @@ class SelfPurchase(BooklyException):
     pass
 
 
+class OrderNotFound(BooklyException):
+    pass
+
+
 class ReviewNotFound(BooklyException):
     pass
 
@@ -351,6 +355,13 @@ def register_all_errors(app: FastAPI):
         create_exception_handler(
             status_code=status.HTTP_403_FORBIDDEN,
             initial_detail={"message": "Sellers cannot order their own listing", "error_code": "self_purchase"},
+        ),
+    )
+    app.add_exception_handler(
+        OrderNotFound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={"message": "Order not found", "error_code": "order_not_found"},
         ),
     )
     app.add_exception_handler(

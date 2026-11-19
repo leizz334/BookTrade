@@ -8,6 +8,9 @@ from src.db.models import OrderStatus
 from src.listings.schemas import MAX_INTEGER
 
 
+MAX_ORDER_PAGE = 10_000
+
+
 class OrderCreateModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -35,3 +38,10 @@ class OrderModel(BaseModel):
     update_at: datetime
     expires_at: datetime
     item: OrderItemModel
+
+
+class OrderPage(BaseModel):
+    items: list[OrderModel]
+    page: int
+    page_size: int
+    has_next: bool

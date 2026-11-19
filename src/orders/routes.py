@@ -1,13 +1,14 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import RoleChecker, get_current_user
 from src.db.main import get_session
 from src.db.models import User
 
-from .schemas import OrderCreateModel, OrderModel
+from .schemas import MAX_ORDER_PAGE, OrderCreateModel, OrderModel, OrderPage
 from .service import OrderService
 
 
@@ -33,3 +34,18 @@ async def create_order(
     if not created:
         response.status_code = status.HTTP_200_OK
     return order
+
+
+@order_router.get("/me", response_model=OrderPage, dependencies=[buyer_roles])
+async def get_my_orders(
+    session: Session,
+    actor: Actor,
+    page: Annotated[int, Query(ge=1, le=MAX_ORDER_PAGE)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> OrderPage:
+    return await order_service.get_buyer_orders(actor.uid, page, page_size, session)
+
+
+@order_router.get("/{order_uid}", response_model=OrderModel, dependencies=[buyer_roles])
+async def get_order(order_uid: UUID, session: Session, actor: Actor) -> OrderModel:
+    return await order_service.get_order(order_uid, session, actor=actor)

@@ -7,19 +7,22 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, Listing, ListingStatus, Order, OrderItem, OrderStatus, User
 from src.errors import (
     IdempotencyConflict,
     InsufficientStock,
     ListingInactive,
     ListingNotFound,
+    OrderNotFound,
     SelfPurchase,
 )
 
-from .schemas import OrderCreateModel, OrderItemModel, OrderModel
+from .schemas import MAX_ORDER_PAGE, OrderCreateModel, OrderItemModel, OrderModel, OrderPage
 
 
 ORDER_TTL = timedelta(minutes=15)
+ORDERS_WITH_ITEMS = select(Order, OrderItem).join(OrderItem, OrderItem.order_uid == Order.uid)
 
 
 def request_fingerprint(data: OrderCreateModel) -> str:
@@ -53,11 +56,7 @@ class OrderService:
         # Claim the buyer's key before touching stock. A competing insert waits for this transaction.
         connection = await session.connection()
         if (await connection.execute(claim)).scalar_one_or_none() is None:
-            query = (
-                select(Order, OrderItem)
-                .join(OrderItem, OrderItem.order_uid == Order.uid)
-                .where(Order.buyer_uid == actor.uid, Order.idempotency_key == key)
-            )
+            query = ORDERS_WITH_ITEMS.where(Order.buyer_uid == actor.uid, Order.idempotency_key == key)
             existing, item = (await session.exec(query)).one()
             if existing.request_hash != fingerprint:
                 raise IdempotencyConflict()
@@ -110,3 +109,27 @@ class OrderService:
             unit_price_cents=snapshot.price_cents, quantity=data.quantity,
             total_cents=snapshot.price_cents * data.quantity,
         )
+
+    async def get_buyer_orders(
+        self, buyer_uid: UUID, page: int, page_size: int, session: AsyncSession,
+    ) -> OrderPage:
+        query = (
+            ORDERS_WITH_ITEMS.where(Order.buyer_uid == buyer_uid)
+            .order_by(Order.created_at.desc(), Order.uid.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size + 1)
+        )
+        rows = (await session.exec(query)).all()
+        return OrderPage(
+            items=[order_response(order, item) for order, item in rows[:page_size]],
+            page=page, page_size=page_size,
+            has_next=page < MAX_ORDER_PAGE and len(rows) > page_size,
+        )
+
+    async def get_order(self, uid: UUID, session: AsyncSession, *, actor: User) -> OrderModel:
+        row = (await session.exec(ORDERS_WITH_ITEMS.where(Order.uid == uid))).one_or_none()
+        if row is None:
+            raise OrderNotFound()
+        order, item = row
+        require_owner_or_admin(actor, order.buyer_uid)
+        return order_response(order, item)
