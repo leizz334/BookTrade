@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { ArrowUpRight, Search } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { catalog } from '../api/catalog'
+import { useResource } from '../lib/resource'
+import BookCard from '../components/BookCard.vue'
+import ResourceState from '../components/ResourceState.vue'
 import { useRouter } from 'vue-router'
 
 const query = ref('')
 const router = useRouter()
+const { data, busy, issue, reload } = useResource((signal) => catalog.list({ page_size: 4 }, signal))
+onMounted(reload)
 function search() { void router.push({ path: '/books', query: query.value.trim() ? { q: query.value.trim() } : {} }) }
 </script>
 
@@ -26,5 +32,15 @@ function search() { void router.push({ path: '/books', query: query.value.trim()
         <img src="/images/booktrade-hero-1280.jpg" alt="暖阳下以松绿和橘棕色装帧的书籍" width="1280" height="853" fetchpriority="high" />
       </picture>
     </div>
+  </section>
+  <section class="shell shelf">
+    <div class="section-heading">
+      <div><p class="eyebrow mb-2">社区书库</p><h2>新入书架</h2></div>
+      <RouterLink to="/books" class="button button-outline">浏览全部 <ArrowUpRight :size="16" /></RouterLink>
+    </div>
+    <ResourceState :busy="busy" :issue="issue" :empty="!data?.items.length" empty-text="书库暂时空着，欢迎提交第一条书目。" :tiles="4" @retry="reload">
+      <div class="book-grid"><BookCard v-for="book in data?.items" :key="book.uid" :book="book" /></div>
+      <template #empty><RouterLink class="button" to="/seller/books">提交书目</RouterLink></template>
+    </ResourceState>
   </section>
 </template>
