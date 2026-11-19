@@ -18,8 +18,10 @@ class UserService:
         statement = select(User).where(func.lower(func.btrim(User.email)) == email.strip().lower())
         return (await session.exec(statement)).first()
 
-    async def get_user_by_uid(self, uid: UUID, session: AsyncSession) -> User | None:
-        return await session.get(User, uid)
+    async def get_user_by_uid(
+        self, uid: UUID, session: AsyncSession, *, for_update: bool = False
+    ) -> User | None:
+        return await session.get(User, uid, with_for_update=for_update)
 
     async def create_user(self, user_data: UserCreateModel, session: AsyncSession) -> User:
         new_user = User(

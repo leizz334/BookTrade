@@ -66,5 +66,5 @@ class PasswordResetRequestModel(BaseModel):
 
 
 class PasswordResetConfirmModel(BaseModel):
-    new_password: str
-    confirm_new_password: str
+    new_password: NewPassword
+    confirm_new_password: NewPassword

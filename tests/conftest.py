@@ -10,6 +10,7 @@ from sqlalchemy.engine import make_url
 from src import app
 from src.config import Config
 from src.db.main import async_engine
+from src.db import redis as redis_store
 
 PASSWORD = "synthetic-auth-check"
 
@@ -31,7 +32,7 @@ def identity():
 
 
 @pytest.fixture
-def run_api(identity):
+def run_api(identity, monkeypatch):
     url = make_url(Config.DATABASE_URL)
     redis = urlsplit(Config.REDIS_URL)
     if (url.host, url.port, url.database, url.username) != (
@@ -40,6 +41,10 @@ def run_api(identity):
         "127.0.0.1", 16379, "/15", "booktrade:test:"
     ):
         pytest.skip("BookTrade integration tests require the isolated .env.test")
+
+    prefix = f"{Config.REDIS_KEY_PREFIX}auth:pytest:{uuid4()}:"
+    monkeypatch.setattr(redis_store, "AUTH_KEY_PREFIX", prefix)
+    monkeypatch.setattr(redis_store, "token_blocklist", redis_store.Redis.from_url(Config.REDIS_URL))
 
     def run(scenario):
         async def execute():
@@ -59,7 +64,13 @@ def run_api(identity):
                                 {"email": identity(kind)["email"]},
                             )
                 finally:
-                    await async_engine.dispose()
+                    try:
+                        keys = [key async for key in redis_store.token_blocklist.scan_iter(match=f"{prefix}*")]
+                        if keys:
+                            await redis_store.token_blocklist.delete(*keys)
+                    finally:
+                        await redis_store.token_blocklist.aclose()
+                        await async_engine.dispose()
 
         asyncio.run(execute())
 

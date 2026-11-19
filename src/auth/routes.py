@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta
+from hmac import compare_digest
 from html import escape
 
 from fastapi import APIRouter, Depends, status
-from fastapi.exceptions import HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
@@ -10,13 +10,14 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.main import get_session
 from src.db.models import User
-from src.db.redis import add_jti_to_blocklist
+from src.db.redis import consume_refresh_token, revoke_session
 
 from .dependencies import (
     AccessTokenBearer,
     RefreshTokenBearer,
     RoleChecker,
     get_current_user,
+    resolve_token_user,
 )
 from .schemas import (
     UserBooksModel,
@@ -29,23 +30,29 @@ from .schemas import (
 )
 from .service import UserService
 from .utils import (
-    create_access_token,
+    TokenClaims,
+    issue_session_tokens,
+    credential_fingerprint,
+    create_password_reset_token,
+    decode_password_reset_token,
     verify_password,
     generate_passwd_hash,
-    EmailTokenPurpose,
     create_email_token,
     decode_email_token,
 )
-from src.errors import InvalidCredentials, InvalidEmailToken, InvalidToken, VerificationUnavailable
+from src.errors import (
+    AccountNotVerified,
+    InvalidCredentials,
+    InvalidEmailToken,
+    PasswordMismatch,
+    VerificationUnavailable,
+)
 from src.config import Config
 from src.celery_tasks import send_email
 
 auth_router = APIRouter()
 user_service = UserService()
 role_checker = RoleChecker(["admin", "user"])
-
-
-REFRESH_TOKEN_EXPIRY = 2
 
 
 # Bearer Token
@@ -70,14 +77,13 @@ def enqueue_email(recipients: list[str], subject: str, body: str) -> None:
         raise VerificationUnavailable() from None
 
 
-def email_link(path: str, user_uid, purpose: EmailTokenPurpose) -> str:
+def email_link(path: str, token: str) -> str:
     base_url = Config.PUBLIC_BASE_URL or f"http://{Config.DOMAIN}"
-    token = create_email_token(user_uid, purpose)
     return escape(f"{base_url.rstrip('/')}/api/v1/auth/{path}/{token}", quote=True)
 
 
 def enqueue_verification(user: User) -> None:
-    link = email_link("verify", user.uid, "verify")
+    link = email_link("verify", create_email_token(user.uid, "verify"))
     enqueue_email([user.email.strip().lower()], "Verify your email", f'<a href="{link}">Verify email</a>')
 
 
@@ -95,7 +101,7 @@ async def resend_verification(
     login_data: UserLoginModel, session: AsyncSession = Depends(get_session)
 ):
     user = await user_service.get_user_by_email(login_data.email, session)
-    if user is None or not verify_password(login_data.password, user.password_hash):
+    if user is None or not await run_in_threadpool(verify_password, login_data.password, user.password_hash):
         raise InvalidCredentials()
     if not user.is_verified:
         enqueue_verification(user)
@@ -113,73 +119,49 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 
 
 @auth_router.post("/login")
-async def login_users(
-    login_data: UserLoginModel, session: AsyncSession = Depends(get_session)
+async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
+    user = await user_service.get_user_by_email(login_data.email, session)
+    if user is None or not await run_in_threadpool(verify_password, login_data.password, user.password_hash):
+        raise InvalidCredentials()
+    if not user.is_verified:
+        raise AccountNotVerified()
+    return JSONResponse(
+        content={
+            "message": "Login successful",
+            **issue_session_tokens(user),
+            "user": {"email": user.email, "uid": str(user.uid)},
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@auth_router.get("/refresh_token", deprecated=True)
+@auth_router.post("/refresh_token")
+async def get_new_access_token(
+    token: TokenClaims = Depends(RefreshTokenBearer()),
+    session: AsyncSession = Depends(get_session),
 ):
-    email = login_data.email
-    password = login_data.password
-
-    user = await user_service.get_user_by_email(email, session)
-
-    if user is not None:
-        password_valid = verify_password(password, user.password_hash)
-
-        if password_valid:
-            access_token = create_access_token(
-                user_data={
-                    "email": user.email,
-                    "user_uid": str(user.uid),
-                    "role": user.role,
-                }
-            )
-
-            refresh_token = create_access_token(
-                user_data={"email": user.email, "user_uid": str(user.uid)},
-                refresh=True,
-                expiry=timedelta(days=REFRESH_TOKEN_EXPIRY),
-            )
-
-            return JSONResponse(
-                content={
-                    "message": "Login successful",
-                    "access_token": access_token,
-                    "refresh_token": refresh_token,
-                    "user": {"email": user.email, "uid": str(user.uid)},
-                }
-            )
-
-    raise InvalidCredentials()
-
-
-@auth_router.get("/refresh_token")
-async def get_new_access_token(token_details: dict = Depends(RefreshTokenBearer())):
-    expiry_timestamp = token_details["exp"]
-
-    if datetime.fromtimestamp(expiry_timestamp) > datetime.now():
-        new_access_token = create_access_token(user_data=token_details["user"])
-
-        return JSONResponse(content={"access_token": new_access_token})
-
-    raise InvalidToken
+    user = await resolve_token_user(token, session)
+    await consume_refresh_token(token.jti, token.exp)
+    return JSONResponse(issue_session_tokens(user, token), headers={"Cache-Control": "no-store"})
 
 
 @auth_router.get("/me", response_model=UserBooksModel)
-async def get_current_user(
-    user=Depends(get_current_user), _: bool = Depends(role_checker)
+async def read_current_user(
+    user: User = Depends(get_current_user), _: bool = Depends(role_checker)
 ):
     return user
 
 
-@auth_router.get("/logout")
-async def revoke_token(token_details: dict = Depends(AccessTokenBearer())):
-    jti = token_details["jti"]
-
-    await add_jti_to_blocklist(jti)
-
-    return JSONResponse(
-        content={"message": "Logged Out Successfully"}, status_code=status.HTTP_200_OK
-    )
-
+@auth_router.get("/logout", deprecated=True)
+@auth_router.post("/logout")
+async def logout(
+    token: TokenClaims = Depends(AccessTokenBearer()),
+    session: AsyncSession = Depends(get_session),
+):
+    await resolve_token_user(token, session)
+    await revoke_session(token.sid, token.session_exp)
+    return JSONResponse({"message": "Logged out successfully"}, headers={"Cache-Control": "no-store"})
 
 
 @auth_router.post("/password-reset-request")
@@ -188,7 +170,7 @@ async def password_reset_request(
 ):
     user = await user_service.get_user_by_email(email_data.email, session)
     if user is not None:
-        link = email_link("password-reset-confirm", user.uid, "reset")
+        link = email_link("password-reset-confirm", create_password_reset_token(user))
         enqueue_email([email_data.email], "Reset your password", f'<a href="{link}">Reset password</a>')
     return {"message": "Please check your email for instructions to reset your password"}
 
@@ -198,11 +180,12 @@ async def reset_account_password(
     token: str, passwords: PasswordResetConfirmModel, session: AsyncSession = Depends(get_session)
 ):
     if passwords.new_password != passwords.confirm_new_password:
-        raise HTTPException(status_code=400, detail="Passwords do not match")
-    user = await user_service.get_user_by_uid(decode_email_token(token, "reset"), session)
-    if user is None:
+        raise PasswordMismatch()
+    claims = decode_password_reset_token(token)
+    user = await user_service.get_user_by_uid(claims.uid, session, for_update=True)
+    if user is None or not compare_digest(claims.credential, credential_fingerprint(user.password_hash)):
         raise InvalidEmailToken()
     await user_service.update_user(
-        user, {"password_hash": generate_passwd_hash(passwords.new_password)}, session
+        user, {"password_hash": await run_in_threadpool(generate_passwd_hash, passwords.new_password)}, session
     )
     return {"message": "Password reset successfully"}

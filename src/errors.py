@@ -1,5 +1,7 @@
 from typing import Any, Callable
 from fastapi.requests import Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI, status
 from sqlalchemy.exc import SQLAlchemyError
@@ -54,6 +56,14 @@ class InvalidCredentials(BooklyException):
     pass
 
 
+class AuthenticationUnavailable(BooklyException):
+    pass
+
+
+class PasswordMismatch(BooklyException):
+    pass
+
+
 class InsufficientPermission(BooklyException):
     """User does not have the neccessary permissions to perform an action."""
 
@@ -94,12 +104,41 @@ def create_exception_handler(
 
     async def exception_handler(request: Request, exc: BooklyException):
 
-        return JSONResponse(content=initial_detail, status_code=status_code)
+        headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+        return JSONResponse(content=initial_detail, status_code=status_code, headers=headers)
 
     return exception_handler
 
 
 def register_all_errors(app: FastAPI):
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        if not request.url.path.startswith("/api/v1/auth/"):
+            return await request_validation_exception_handler(request, exc)
+        detail = [
+            {key: error[key] for key in ("type", "loc", "msg")}
+            for error in exc.errors()
+        ]
+        return JSONResponse({"detail": detail}, status_code=422)
+
+    app.add_exception_handler(
+        AuthenticationUnavailable,
+        create_exception_handler(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            initial_detail={
+                "message": "Authentication temporarily unavailable",
+                "error_code": "authentication_unavailable",
+            },
+        ),
+    )
+    app.add_exception_handler(
+        PasswordMismatch,
+        create_exception_handler(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            initial_detail={"message": "Passwords do not match", "error_code": "password_mismatch"},
+        ),
+    )
+
     app.add_exception_handler(
         UserAlreadyExists,
         create_exception_handler(
@@ -151,7 +190,7 @@ def register_all_errors(app: FastAPI):
     app.add_exception_handler(
         InvalidCredentials,
         create_exception_handler(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             initial_detail={
                 "message": "Invalid Email Or Password",
                 "error_code": "invalid_email_or_password",
@@ -194,7 +233,7 @@ def register_all_errors(app: FastAPI):
     app.add_exception_handler(
         RefreshTokenRequired,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             initial_detail={
                 "message": "Please provide a valid refresh token",
                 "resolution": "Please get an refresh token",
@@ -205,7 +244,7 @@ def register_all_errors(app: FastAPI):
     app.add_exception_handler(
         InsufficientPermission,
         create_exception_handler(
-            status_code=status.HTTP_401_UNAUTHORIZED,
+            status_code=status.HTTP_403_FORBIDDEN,
             initial_detail={
                 "message": "You do not have enough permissions to perform this action",
                 "error_code": "insufficient_permissions",

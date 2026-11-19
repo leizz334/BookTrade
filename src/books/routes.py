@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import AccessTokenBearer, RoleChecker
+from src.auth.utils import TokenClaims
 from src.books.service import BookService
 from src.db.main import get_session
 
@@ -19,7 +20,7 @@ role_checker = Depends(RoleChecker(["admin", "user"]))
 @book_router.get("/", response_model=List[Book], dependencies=[role_checker])
 async def get_all_books(
     session: AsyncSession = Depends(get_session),
-    _: dict = Depends(acccess_token_bearer),
+    _: TokenClaims = Depends(acccess_token_bearer),
 ):
     books = await book_service.get_all_books(session)
     return books
@@ -31,7 +32,7 @@ async def get_all_books(
 async def get_user_book_submissions(
     user_uid: str,
     session: AsyncSession = Depends(get_session),
-    _: dict = Depends(acccess_token_bearer),
+    _: TokenClaims = Depends(acccess_token_bearer),
 ):
     books = await book_service.get_user_books(user_uid, session)
     return books
@@ -46,9 +47,9 @@ async def get_user_book_submissions(
 async def create_a_book(
     book_data: BookCreateModel,
     session: AsyncSession = Depends(get_session),
-    token_details: dict = Depends(acccess_token_bearer),
+    token_details: TokenClaims = Depends(acccess_token_bearer),
 ) -> dict:
-    user_id = token_details.get("user")["user_uid"]
+    user_id = token_details.sub
     new_book = await book_service.create_book(book_data, user_id, session)
     return new_book
 
@@ -59,7 +60,7 @@ async def create_a_book(
 async def get_book(
     book_uid: str,
     session: AsyncSession = Depends(get_session),
-    _: dict = Depends(acccess_token_bearer),
+    _: TokenClaims = Depends(acccess_token_bearer),
 ) -> dict:
     book = await book_service.get_book(book_uid, session)
 
@@ -74,7 +75,7 @@ async def update_book(
     book_uid: str,
     book_update_data: BookUpdateModel,
     session: AsyncSession = Depends(get_session),
-    _: dict = Depends(acccess_token_bearer),
+    _: TokenClaims = Depends(acccess_token_bearer),
 ) -> dict:
     updated_book = await book_service.update_book(book_uid, book_update_data, session)
 
@@ -90,7 +91,7 @@ async def update_book(
 async def delete_book(
     book_uid: str,
     session: AsyncSession = Depends(get_session),
-    _: dict = Depends(acccess_token_bearer),
+    _: TokenClaims = Depends(acccess_token_bearer),
 ):
     book_to_delete = await book_service.delete_book(book_uid, session)
 
