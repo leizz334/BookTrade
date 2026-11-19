@@ -1,6 +1,12 @@
-from pydantic import Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
+
+class RateLimitRule(BaseModel):
+    ip: int = Field(ge=1, le=100_000)
+    account: int = Field(ge=1, le=100_000)
+    window_seconds: int = Field(ge=1, le=86_400)
 
 
 class Settings(BaseSettings):
@@ -9,6 +15,11 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str
     REDIS_URL: str = "redis://localhost:6379/0"
     REDIS_KEY_PREFIX: str = ""
+    AUTH_LOGIN_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=30, account=8, window_seconds=60)
+    AUTH_RESEND_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=20, account=3, window_seconds=300)
+    AUTH_RESET_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=20, account=3, window_seconds=300)
+    AUTH_SIGNUP_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=20, account=3, window_seconds=300)
+    AUTH_SEND_MAIL_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=20, account=10, window_seconds=300)
     MAIL_USERNAME: str
     MAIL_PASSWORD: str
     MAIL_FROM: str

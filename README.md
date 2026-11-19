@@ -64,8 +64,10 @@ Ensure you have the following installed:
 Start the application:
 
 ```bash
-fastapi dev src/
+uvicorn src:app --reload --no-proxy-headers
 ```
+Authentication rate limits use the connection peer reported by the ASGI server. Keep proxy headers disabled unless a trusted reverse proxy replaces the incoming forwarding headers and direct access is blocked.
+
 Alternatively, you can run the application using Docker:
 ```bash
 docker compose up -d

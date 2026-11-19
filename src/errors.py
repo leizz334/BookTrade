@@ -56,6 +56,11 @@ class InvalidCredentials(BooklyException):
     pass
 
 
+class AuthenticationRateLimited(BooklyException):
+    def __init__(self, retry_after: int):
+        self.retry_after = retry_after
+
+
 class AuthenticationUnavailable(BooklyException):
     pass
 
@@ -175,6 +180,14 @@ def create_exception_handler(
 
 
 def register_all_errors(app: FastAPI):
+    @app.exception_handler(AuthenticationRateLimited)
+    async def auth_rate_limited(request: Request, exc: AuthenticationRateLimited):
+        return JSONResponse(
+            {"message": "Too many authentication requests", "error_code": "auth_rate_limited"},
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(exc.retry_after), "Cache-Control": "no-store"},
+        )
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         if not request.url.path.startswith("/api/v1/auth/"):

@@ -1,7 +1,7 @@
 from hmac import compare_digest
 from html import escape
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from kombu.exceptions import OperationalError
@@ -19,6 +19,7 @@ from .dependencies import (
     get_current_user,
     resolve_token_user,
 )
+from .rate_limit import enforce_rate_limit
 from .schemas import (
     UserBooksModel,
     UserCreateModel,
@@ -60,7 +61,8 @@ role_checker = RoleChecker(["admin", "user"])
 
 
 @auth_router.post("/send_mail", dependencies=[Depends(RoleChecker(["admin"]))])
-async def send_mail(emails: EmailModel):
+async def send_mail(emails: EmailModel, request: Request, actor: User = Depends(get_current_user)):
+    await enforce_rate_limit(request, "send-mail", str(actor.uid), Config.AUTH_SEND_MAIL_RATE_LIMIT)
     emails = emails.addresses
 
     html = "<h1>Welcome to the app</h1>"
@@ -90,8 +92,9 @@ def enqueue_verification(user: User) -> None:
 
 @auth_router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=SignupResponse)
 async def create_user_account(
-    user_data: UserCreateModel, session: AsyncSession = Depends(get_session)
+    user_data: UserCreateModel, request: Request, session: AsyncSession = Depends(get_session)
 ):
+    await enforce_rate_limit(request, "signup", user_data.email, Config.AUTH_SIGNUP_RATE_LIMIT)
     user = await user_service.create_user(user_data, session)
     await run_in_threadpool(enqueue_verification, user)
     return {"message": "Account created. Check your email to verify it.", "user": user}
@@ -99,8 +102,9 @@ async def create_user_account(
 
 @auth_router.post("/resend-verification")
 async def resend_verification(
-    login_data: ResendVerificationModel, session: AsyncSession = Depends(get_session)
+    login_data: ResendVerificationModel, request: Request, session: AsyncSession = Depends(get_session)
 ):
+    await enforce_rate_limit(request, "resend", login_data.email, Config.AUTH_RESEND_RATE_LIMIT)
     user = await user_service.get_user_by_email(login_data.email, session)
     if user is None or not await run_in_threadpool(verify_password, login_data.password, user.password_hash):
         raise InvalidCredentials()
@@ -120,7 +124,10 @@ async def verify_user_account(token: str, session: AsyncSession = Depends(get_se
 
 
 @auth_router.post("/login")
-async def login_users(login_data: UserLoginModel, session: AsyncSession = Depends(get_session)):
+async def login_users(
+    login_data: UserLoginModel, request: Request, session: AsyncSession = Depends(get_session),
+):
+    await enforce_rate_limit(request, "login", login_data.email, Config.AUTH_LOGIN_RATE_LIMIT)
     user = await user_service.get_user_by_email(login_data.email, session)
     if user is None or not await run_in_threadpool(verify_password, login_data.password, user.password_hash):
         raise InvalidCredentials()
@@ -167,8 +174,9 @@ async def logout(
 
 @auth_router.post("/password-reset-request")
 async def password_reset_request(
-    email_data: PasswordResetRequestModel, session: AsyncSession = Depends(get_session)
+    email_data: PasswordResetRequestModel, request: Request, session: AsyncSession = Depends(get_session)
 ):
+    await enforce_rate_limit(request, "reset", email_data.email, Config.AUTH_RESET_RATE_LIMIT)
     user = await user_service.get_user_by_email(email_data.email, session)
     if user is not None:
         link = email_link("password-reset-confirm", create_password_reset_token(user))
