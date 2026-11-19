@@ -25,6 +25,8 @@ export function buildRouter(auth: ReturnType<typeof useAuth>, history: RouterHis
       { path: '/verify/:token?', name: 'verify', component: accountView, meta: { title: '验证邮箱' } },
       { path: '/password-reset-confirm/:token', name: 'reset', component: accountView, meta: { title: '重置密码' } },
       { path: '/logout', name: 'logout', component: accountView, meta: { title: '退出登录', auth: true } },
+      { path: '/orders', name: 'orders', component: () => import('./views/OrdersView.vue'), meta: { title: '我的订单', auth: true } },
+      { path: '/orders/:uid', name: 'order', component: () => import('./views/OrderDetailView.vue'), meta: { title: '订单详情', auth: true } },
       { path: '/seller', component: () => import('./layouts/DashboardLayout.vue'), meta: { auth: true },
         children: [
           { path: '', name: 'seller', component: () => import('./views/SellerListingsView.vue'), meta: { title: '卖家中心' } },

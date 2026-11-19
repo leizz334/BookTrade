@@ -5,3 +5,8 @@ dist/
 playwright-report/
 test-results/
 coverage/
+
+
+# The repository's Python ignore rule also matches this TypeScript source directory.
+!/src/lib/
+!/src/lib/*.ts

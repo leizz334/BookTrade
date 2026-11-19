@@ -11,6 +11,7 @@ import BookCover from '../components/BookCover.vue'
 import ResourceState from '../components/ResourceState.vue'
 import ListingEditor from '../components/ListingEditor.vue'
 import type { ListingOperation } from '../api/market'
+import CheckoutPanel from '../components/CheckoutPanel.vue'
 import ConfirmBox from '../components/ConfirmBox.vue'
 
 const auth = useAuth()
@@ -45,6 +46,7 @@ async function deactivate() {
           <h1>{{ data.book.title }}</h1><p class="muted mt-3">{{ data.book.author }} · {{ data.book.publisher }}</p>
           <div class="offer-price mt-5">{{ formatCents(data.listing.price_cents) }}</div>
           <p class="muted mt-3 flex items-center gap-2"><PackageCheck :size="18" /> {{ data.listing.stock > 0 ? '可售 ' + data.listing.stock + ' 件' : '暂时缺货' }}</p>
+          <CheckoutPanel :key="data.listing.uid" :listing="data.listing" />
           <div class="flex gap-2 flex-wrap mt-6">
             <RouterLink class="button button-outline" :to="{ name: 'book', params: { uid: data.book.uid } }">查看书目和书评</RouterLink>
             <template v-if="canManage">

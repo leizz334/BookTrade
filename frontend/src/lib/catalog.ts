@@ -1,0 +1,20 @@
+export function boundedPage(value: unknown, max = 10_000): number {
+  if (typeof value !== 'string' || !/^\d{1,5}$/.test(value)) return 1
+  const page = Number(value)
+  return page >= 1 && page <= max ? page : 1
+}
+
+export function filterText(value: unknown, max = 100): string {
+  return typeof value === 'string' ? value.replaceAll(String.fromCharCode(0), '').trim().slice(0, max) : ''
+}
+
+export function languageLabel(language: string) {
+  const name: Record<string, string> = { zh: '中文', en: '英文', ja: '日文', fr: '法文', es: '西班牙文', english: '英文' }
+  return name[language.toLowerCase()] ?? language
+}
+
+export function displayDate(value?: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' }).format(date)
+}

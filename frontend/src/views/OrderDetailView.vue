@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { ArrowLeft, RefreshCw } from 'lucide-vue-next'
+import { useRoute } from 'vue-router'
+import { orders } from '../api/orders'
+import { describeError } from '../api/errors'
+import { formatCents } from '../lib/market'
+import { countdown, orderStatus, totalCents } from '../lib/orders'
+import { useAction, useResource } from '../lib/resource'
+import { useAuth } from '../stores/auth'
+import ConfirmBox from '../components/ConfirmBox.vue'
+import ResourceState from '../components/ResourceState.vue'
+
+const route = useRoute()
+const auth = useAuth()
+const uid = computed(() => String(route.params.uid ?? ''))
+const { data, busy, issue, reload } = useResource((signal) => orders.detail(uid.value, signal))
+const { actionBusy, perform } = useAction()
+const showCancel = ref(false)
+const refreshing = ref(false)
+const refreshIssue = ref('')
+const now = ref(Date.now())
+const left = computed(() => data.value ? countdown(data.value.expires_at, now.value) : '')
+const isPending = computed(() => data.value?.status === 'PENDING_PAYMENT')
+const canCancel = computed(() => isPending.value && data.value?.buyer_uid === auth.profile?.uid)
+let clock: number | undefined
+let poll: number | undefined
+let revision = 0
+watch(uid, () => {
+  revision++
+  showCancel.value = false
+  refreshIssue.value = ''
+  void reload()
+}, { immediate: true })
+
+async function refresh(silent = false) {
+  if (refreshing.value || busy.value || actionBusy.value) return
+  const expected = revision
+  refreshing.value = true
+  if (!silent) refreshIssue.value = ''
+  try {
+    const order = await orders.detail(uid.value)
+    if (revision === expected) {
+      data.value = order
+      refreshIssue.value = ''
+    }
+  } catch (error) {
+    if (!silent && revision === expected) refreshIssue.value = describeError(error).message
+  } finally { refreshing.value = false }
+}
+onMounted(() => {
+  clock = window.setInterval(() => { now.value = Date.now() }, 1000)
+  poll = window.setInterval(() => {
+    if (isPending.value && document.visibilityState === 'visible') void refresh(true)
+  }, 8000)
+})
+onScopeDispose(() => { clearInterval(clock); clearInterval(poll); revision++ })
+
+async function cancel() {
+  const expected = ++revision
+  const result = await perform(() => orders.cancel(uid.value), '订单已取消')
+  if (expected !== revision) return
+  showCancel.value = false
+  if (result.ok) data.value = result.result
+  else void refresh()
+}
+</script>
+
+<template>
+  <section class="shell page-space">
+    <RouterLink class="text-action mb-6" to="/orders"><ArrowLeft :size="16" /> 我的订单</RouterLink>
+    <ResourceState :busy="busy" :issue="issue" @retry="reload">
+      <div v-if="data" class="order-detail">
+        <header class="section-heading">
+          <div><p class="eyebrow mb-2">订单详情</p><h1>{{ data.item.book_title }}</h1></div>
+          <span class="status-pill" :data-state="data.status" role="status">{{ orderStatus[data.status] }}</span>
+        </header>
+        <p class="muted order-id">订单编号 {{ data.uid }}</p>
+        <dl class="order-breakdown">
+          <div><dt>下单单价</dt><dd>{{ formatCents(data.item.unit_price_cents) }}</dd></div>
+          <div><dt>购买数量</dt><dd>{{ data.item.quantity }} 件</dd></div>
+          <div><dt>订单总额</dt><dd class="offer-price">{{ formatCents(totalCents(data.item.unit_price_cents, data.item.quantity)) }}</dd></div>
+          <div><dt>支付截止</dt><dd>{{ new Date(data.expires_at).toLocaleString('zh-CN') }}</dd></div>
+        </dl>
+        <p v-if="isPending" class="checkout-box order-pending">
+          <strong>{{ left ? '剩余 ' + left : '已到支付截止时间' }}</strong>
+          <span class="muted">{{ left ? '支付结果由服务端确认，页面会自动更新订单状态。' : '正在等待服务端更新订单状态。' }}</span>
+        </p>
+        <p v-if="refreshIssue" class="error-line" role="alert">{{ refreshIssue }}</p>
+        <div class="flex gap-3 mt-5 flex-wrap">
+          <button class="button button-outline" type="button" :disabled="refreshing || actionBusy" @click="refresh()"><RefreshCw :size="16" /> {{ refreshing ? '正在刷新…' : '刷新订单状态' }}</button>
+          <button v-if="canCancel" class="button button-danger" type="button" :disabled="actionBusy" @click="showCancel = true">取消订单</button>
+        </div>
+      </div>
+    </ResourceState>
+    <ConfirmBox v-model="showCancel" title="取消这笔订单？" message="取消成功后，已占用的库存将返还给卖家。" action="确认取消" :busy="actionBusy" @confirm="cancel" />
+  </section>
+</template>
