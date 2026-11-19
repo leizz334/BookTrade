@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from random import randint
@@ -15,6 +16,9 @@ from .schemas import BookDetailModel
 logger = logging.getLogger(__name__)
 BookLoader = Callable[[], Awaitable[BookDetailModel | None]]
 FILL_LEASE_MS = 2000
+LOCK_WAIT_SECONDS = 0.2
+LOCK_POLL_SECONDS = 0.02
+NEGATIVE_TTL = 10
 FILL_IF_OWNED = """
 if redis.call('GET', KEYS[2]) == ARGV[1] then
     redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
@@ -69,50 +73,80 @@ class BookDetailCache:
             except RedisError as error:
                 redis_failure("invalidate", error)
 
-    async def get_or_load(self, book_uid: UUID, load: BookLoader) -> BookDetailModel | None:
-        key = self.key(book_uid)
+    async def lookup(self, book_uid: UUID) -> tuple[bool, BookDetailModel | None]:
+        raw = await self.redis.get(self.key(book_uid))
+        if raw is None:
+            return False, None
+        if raw in (b"null", "null"):
+            return True, None
         try:
-            raw = await self.redis.get(key)
+            cached = BookDetailModel.model_validate_json(raw)
+            if cached.uid == book_uid:
+                return True, cached
+        except ValidationError:
+            pass
+        cache_event("invalid_payload")
+        return False, None
+
+    async def get_or_load(self, book_uid: UUID, load: BookLoader) -> BookDetailModel | None:
+        try:
+            hit, cached = await self.lookup(book_uid)
         except RedisError as error:
             redis_failure("read", error)
             return await self.load_origin(load)
-
-        if raw is not None:
-            try:
-                cached = BookDetailModel.model_validate_json(raw)
-                if cached.uid == book_uid:
-                    cache_event("hit")
-                    return cached
-            except ValidationError:
-                pass
-            cache_event("invalid_payload")
+        if hit:
+            cache_event("negative_hit" if cached is None else "hit")
+            return cached
 
         cache_event("miss")
         lock = self.lock_key(book_uid)
         token = uuid4().hex
         try:
-            await self.redis.set(lock, token, px=FILL_LEASE_MS)
+            async with asyncio.timeout(LOCK_WAIT_SECONDS):
+                while not await self.redis.set(lock, token, nx=True, px=FILL_LEASE_MS):
+                    await asyncio.sleep(LOCK_POLL_SECONDS)
+                    hit, cached = await self.lookup(book_uid)
+                    if hit:
+                        cache_event("coalesced_hit")
+                        return cached
+        except TimeoutError:
+            cache_event("lock_timeout")
+            return await self.load_origin(load)
         except RedisError as error:
             redis_failure("lease", error)
             return await self.load_origin(load)
 
+        return await self.fill(book_uid, lock, token, load)
+
+    async def fill(self, book_uid: UUID, lock: str, token: str, load: BookLoader) -> BookDetailModel | None:
+        release_needed = True
         try:
+            try:
+                hit, cached = await self.lookup(book_uid)
+            except RedisError as error:
+                redis_failure("read_after_lease", error)
+                return await self.load_origin(load)
+            if hit:
+                cache_event("coalesced_hit")
+                return cached
+
             book = await self.load_origin(load)
-            if book is not None:
-                try:
-                    stored = await self.redis.eval(
-                        FILL_IF_OWNED, 2, key, lock, token, book.model_dump_json(), 120 + randint(-15, 15),
-                    )
-                    if not stored:
-                        cache_event("stale_fill_skipped")
-                except RedisError as error:
-                    redis_failure("fill", error)
+            encoded = book.model_dump_json() if book is not None else "null"
+            ttl = 120 + randint(-15, 15) if book is not None else NEGATIVE_TTL
+            try:
+                stored = await self.redis.eval(FILL_IF_OWNED, 2, self.key(book_uid), lock, token, encoded, ttl)
+                release_needed = False
+                if not stored:
+                    cache_event("stale_fill_skipped")
+            except RedisError as error:
+                redis_failure("fill", error)
             return book
         finally:
-            try:
-                await self.redis.eval(RELEASE_IF_OWNED, 1, lock, token)
-            except RedisError as error:
-                redis_failure("release", error)
+            if release_needed:
+                try:
+                    await self.redis.eval(RELEASE_IF_OWNED, 1, lock, token)
+                except RedisError as error:
+                    redis_failure("release", error)
 
     async def load_origin(self, load: BookLoader) -> BookDetailModel | None:
         cache_event("origin")
