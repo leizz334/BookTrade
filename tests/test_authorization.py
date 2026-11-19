@@ -147,7 +147,7 @@ def test_rbac_uses_current_database_role_and_restricts_generic_mail(run_api, ide
         assert len(deliveries) == 2
         assert (await client.get(f"{API}/reviews/", headers=headers)).status_code == 200
         await set_role(uid, "viewer")
-        assert (await client.get(f"{API}/books/", headers=headers)).status_code == 403
+        assert (await client.get(f"{API}/books/user/{uid}", headers=headers)).status_code == 403
         async with async_engine.begin() as connection:
             await connection.execute(text("DELETE FROM users WHERE uid = :uid"), {"uid": uid})
         assert (await client.get(f"{AUTH}/me", headers=headers)).status_code == 401

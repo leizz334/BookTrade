@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -13,6 +14,8 @@ PageCount = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
 
 
 class Book(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     uid: UUID
     title: str
     author: str
@@ -55,3 +58,24 @@ class BookUpdateModel(BaseModel):
         if not self.model_fields_set or any(getattr(self, field) is None for field in self.model_fields_set):
             raise ValueError("Provide at least one book field, and omit fields that should remain unchanged")
         return self
+
+
+
+@dataclass(frozen=True)
+class BookBrowseQuery:
+    page: int = 1
+    page_size: int = 20
+    q: str | None = None
+    author: str | None = None
+    language: str | None = None
+
+    @property
+    def offset(self) -> int:
+        return (self.page - 1) * self.page_size
+
+
+class BookPage(BaseModel):
+    items: list[Book]
+    page: int
+    page_size: int
+    has_next: bool

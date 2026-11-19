@@ -1,56 +1,46 @@
-from src.db.main import get_session
-from src.auth.dependencies import AccessTokenBearer, RoleChecker,RefreshTokenBearer
-from src.db.models import Book
-from src import app
-from fastapi.testclient import TestClient
-from datetime import datetime
 from unittest.mock import Mock
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
 import pytest
-import uuid
 
-mock_session = Mock()
-mock_user_service = Mock()
-mock_book_service =Mock()
+from src import app
+from src.auth.dependencies import get_current_user
+from src.books import routes
+from src.books.service import BookService
+from src.db.main import get_session
+from src.db.models import User
 
-def get_mock_session():
-    yield mock_session
 
+@pytest.fixture
+def actor():
+    return User(uid=uuid4(), role="user", is_verified=True)
 
-access_token_bearer = AccessTokenBearer()
-refresh_token_bearer = RefreshTokenBearer()
-role_checker = RoleChecker(['admin'])
 
 @pytest.fixture
 def fake_session():
-    return mock_session
+    return object()
 
 
 @pytest.fixture
-def fake_user_service():
-    return mock_user_service
+def fake_book_service(monkeypatch):
+    service = Mock(spec=BookService)
+    monkeypatch.setattr(routes, "book_service", service)
+    return service
 
 
 @pytest.fixture
-def fake_book_service():
-    return mock_book_service
-
-@pytest.fixture
-def test_client(monkeypatch):
-    monkeypatch.setitem(app.dependency_overrides, get_session, get_mock_session)
-    monkeypatch.setitem(app.dependency_overrides, role_checker, Mock())
-    monkeypatch.setitem(app.dependency_overrides, refresh_token_bearer, Mock())
-    return TestClient(app)
+def test_client(actor, fake_session, fake_book_service, monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, get_session, lambda: fake_session)
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
+    with TestClient(app, base_url="http://localhost") as client:
+        yield client
 
 
 @pytest.fixture
 def test_book():
-    return Book(
-        uid=uuid.uuid4(),
-        user_uid=uuid.uuid4(),
-        title="sample title",
-        description="sample description",
-        page_count=200,
-        language="English",
-        published_date=datetime.now(),
-        update_at=datetime.now()
-    )
+    return {
+        "uid": str(uuid4()), "title": "Test Title", "author": "Test Author",
+        "publisher": "Test Publications", "published_date": "2024-12-10",
+        "language": "English", "page_count": 215, "created_at": None, "update_at": None,
+    }

@@ -1,34 +1,44 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlmodel import desc, select
+from sqlalchemy import func, or_
+from sqlalchemy.orm import lazyload
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, User
 from src.errors import BookNotFound
 
-from .schemas import BookCreateModel, BookUpdateModel
+from .schemas import BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
 
 
 class BookService:
-    async def get_all_books(self, session: AsyncSession):
-        statement = select(Book).order_by(desc(Book.created_at))
-
-        result = await session.exec(statement)
-
-        return result.all()
-
-    async def get_user_books(self, user_uid: UUID, session: AsyncSession):
+    async def get_page(
+        self, query: BookBrowseQuery, session: AsyncSession, *, owner_uid: UUID | None = None
+    ) -> BookPage:
+        statement = select(Book).options(lazyload(Book.reviews), lazyload(Book.tags))
+        if owner_uid is not None:
+            statement = statement.where(Book.user_uid == owner_uid)
+        if query.q is not None:
+            statement = statement.where(or_(
+                Book.title.icontains(query.q, autoescape=True),
+                Book.author.icontains(query.q, autoescape=True),
+            ))
+        if query.author is not None:
+            statement = statement.where(Book.author.icontains(query.author, autoescape=True))
+        if query.language is not None:
+            statement = statement.where(func.lower(Book.language) == query.language.lower())
         statement = (
-            select(Book)
-            .where(Book.user_uid == user_uid)
-            .order_by(desc(Book.created_at))
+            statement.order_by(Book.created_at.desc().nulls_last(), Book.uid.desc())
+            .offset(query.offset)
+            .limit(query.page_size + 1)
         )
-
-        result = await session.exec(statement)
-
-        return result.all()
+        books = (await session.exec(statement)).all()
+        return BookPage(
+            items=books[:query.page_size], page=query.page, page_size=query.page_size,
+            has_next=len(books) > query.page_size,
+        )
 
     async def get_book(self, book_uid: UUID, session: AsyncSession, *, for_update: bool = False):
         return await session.get(Book, book_uid, with_for_update=for_update)
