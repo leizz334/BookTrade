@@ -7,6 +7,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
+from src.books.cache import book_detail_cache
 from src.books.service import BookService
 from src.db.models import TAG_NAME_WHITESPACE_SQL, Book, BookTag, Tag, User
 from src.errors import BookNotFound, TagAlreadyExists, TagNotFound
@@ -47,6 +48,7 @@ class TagService:
         await connection.execute(links.on_conflict_do_nothing(index_elements=["book_id", "tag_id"]))
         await session.refresh(book, ["tags", "reviews"])
         await session.commit()
+        await book_detail_cache.invalidate(book.uid)
         return book
 
     async def get_tag_for_update(self, tag_uid: UUID, session: AsyncSession) -> Tag:
@@ -70,14 +72,21 @@ class TagService:
         await self.commit_unique_name(session)
         return tag
 
+    async def linked_book_uids(self, tag_uid: UUID, session: AsyncSession) -> list[UUID]:
+        return list((await session.exec(select(BookTag.book_id).where(BookTag.tag_id == tag_uid))).all())
+
     async def update_tag(self, tag_uid: UUID, data: TagCreateModel, session: AsyncSession) -> Tag:
         tag = await self.get_tag_for_update(tag_uid, session)
+        affected = await self.linked_book_uids(tag_uid, session)
         tag.name = data.name
         await self.commit_unique_name(session)
+        await book_detail_cache.invalidate(*affected)
         return tag
 
     async def delete_tag(self, tag_uid: UUID, session: AsyncSession):
         await self.get_tag_for_update(tag_uid, session)
+        affected = await self.linked_book_uids(tag_uid, session)
         connection = await session.connection()
         await connection.execute(delete(Tag.__table__).where(Tag.uid == tag_uid))
         await session.commit()
+        await book_detail_cache.invalidate(*affected)

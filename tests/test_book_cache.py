@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import event
 
 from src.auth import routes
+from src.books.cache import book_detail_cache
 from src.db.main import async_engine
 
 from test_authorization import API, book_resources, sign_in
@@ -45,8 +46,6 @@ def test_public_detail_uses_redis_json_and_recovers_after_expiry(run_api, identi
                 hit = await client.get(path)
                 assert hit.status_code == 200 and hit.json() == first.json()
                 assert len(statements) == source_selects
-
-                from src.books.cache import book_detail_cache
 
                 key = book_detail_cache.key(records["book"])
                 assert ":cache:book-detail:v1:" in key

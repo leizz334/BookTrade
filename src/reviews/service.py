@@ -5,6 +5,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
+from src.books.cache import book_detail_cache
 from src.books.service import BookService
 from src.db.models import Review, User
 from src.errors import BookNotFound, ReviewNotFound
@@ -24,6 +25,8 @@ class ReviewService:
         review = Review(**review_data.model_dump(), user_uid=actor.uid, book_uid=book.uid)
         session.add(review)
         await session.commit()
+        if review.book_uid is not None:
+            await book_detail_cache.invalidate(review.book_uid)
         return review
 
     async def get_review(self, review_uid: UUID, session: AsyncSession, *, for_update: bool = False) -> Review:
@@ -45,10 +48,15 @@ class ReviewService:
             setattr(review, field, value)
         review.update_at = datetime.now()
         await session.commit()
+        if review.book_uid is not None:
+            await book_detail_cache.invalidate(review.book_uid)
         return review
 
     async def delete_review(self, review_uid: UUID, session: AsyncSession, *, actor: User):
         review = await self.get_review(review_uid, session, for_update=True)
         require_owner_or_admin(actor, review.user_uid)
+        book_uid = review.book_uid
         await session.delete(review)
         await session.commit()
+        if book_uid is not None:
+            await book_detail_cache.invalidate(book_uid)

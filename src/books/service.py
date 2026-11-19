@@ -11,6 +11,7 @@ from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, User
 from src.errors import BookHasListings, BookNotFound
 
+from .cache import book_detail_cache
 from .schemas import MAX_BOOK_PAGE, BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
 
 
@@ -48,6 +49,7 @@ class BookService:
         book = Book(**book_data.model_dump(), user_uid=user_uid)
         session.add(book)
         await session.commit()
+        await book_detail_cache.invalidate(book.uid)
         return book
 
     async def update_book(
@@ -61,6 +63,7 @@ class BookService:
             setattr(book, field, value)
         book.update_at = datetime.now()
         await session.commit()
+        await book_detail_cache.invalidate(book_uid)
         return book
 
     async def delete_book(self, book_uid: UUID, session: AsyncSession, *, actor: User):
@@ -77,3 +80,4 @@ class BookService:
             if getattr(error.orig.__cause__, "constraint_name", None) == "fk_listings_book":
                 raise BookHasListings() from error
             raise
+        await book_detail_cache.invalidate(book_uid)
