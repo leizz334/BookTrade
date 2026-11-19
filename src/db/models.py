@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import List, Optional
 
 import sqlalchemy.dialects.postgresql as pg
-from sqlalchemy import Index, text
+from sqlalchemy import ForeignKey, Index, text
 from sqlmodel import Column, Field, Relationship, SQLModel
 
 
@@ -41,7 +41,7 @@ class User(SQLModel, table=True):
 
 
 class BookTag(SQLModel, table=True):
-    book_id: uuid.UUID = Field(default=None, foreign_key="books.uid", primary_key=True)
+    book_id: uuid.UUID = Field(sa_column=Column(pg.UUID, ForeignKey("books.uid", ondelete="CASCADE"), primary_key=True))
     tag_id: uuid.UUID = Field(default=None, foreign_key="tags.uid", primary_key=True)
 
 
@@ -78,7 +78,7 @@ class Book(SQLModel, table=True):
     update_at: datetime = Field(sa_column=Column(pg.TIMESTAMP, default=datetime.now))
     user: Optional[User] = Relationship(back_populates="books")
     reviews: List["Review"] = Relationship(
-        back_populates="book", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="book", sa_relationship_kwargs={"lazy": "selectin", "passive_deletes": "all"}
     )
     tags: List[Tag] = Relationship(
         link_model=BookTag,
@@ -98,7 +98,9 @@ class Review(SQLModel, table=True):
     rating: int = Field(lt=5)
     review_text: str = Field(sa_column=Column(pg.VARCHAR, nullable=False))
     user_uid: Optional[uuid.UUID] = Field(default=None, foreign_key="users.uid")
-    book_uid: Optional[uuid.UUID] = Field(default=None, foreign_key="books.uid")
+    book_uid: Optional[uuid.UUID] = Field(
+        default=None, sa_column=Column(pg.UUID, ForeignKey("books.uid", ondelete="CASCADE"), nullable=True)
+    )
     created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP, default=datetime.now))
     update_at: datetime = Field(sa_column=Column(pg.TIMESTAMP, default=datetime.now))
     user: Optional[User] = Relationship(back_populates="reviews")

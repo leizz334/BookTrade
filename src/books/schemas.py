@@ -1,42 +1,57 @@
-import uuid
 from datetime import date, datetime
-from typing import List
+from typing import Annotated
+from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from src.reviews.schemas import ReviewModel
 from src.tags.schemas import TagModel
 
+BookText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+Language = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=35)]
+PageCount = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
+
 
 class Book(BaseModel):
-    uid: uuid.UUID
+    uid: UUID
     title: str
     author: str
     publisher: str
     published_date: date
     page_count: int
     language: str
-    created_at: datetime
-    update_at: datetime
+    created_at: datetime | None
+    update_at: datetime | None
 
 
 class BookDetailModel(Book):
-    reviews: List[ReviewModel]
-    tags:List[TagModel]
+    reviews: list[ReviewModel]
+    tags: list[TagModel]
 
 
 class BookCreateModel(BaseModel):
-    title: str
-    author: str
-    publisher: str
-    published_date: str
-    page_count: int
-    language: str
+    model_config = ConfigDict(extra="forbid")
+
+    title: BookText
+    author: BookText
+    publisher: BookText
+    published_date: date
+    page_count: PageCount
+    language: Language
 
 
 class BookUpdateModel(BaseModel):
-    title: str
-    author: str
-    publisher: str
-    page_count: int
-    language: str
+    model_config = ConfigDict(extra="forbid")
+
+    title: BookText | None = None
+    author: BookText | None = None
+    publisher: BookText | None = None
+    published_date: date | None = None
+    page_count: PageCount | None = None
+    language: Language | None = None
+
+    @model_validator(mode="after")
+    def require_changes(self):
+        if not self.model_fields_set or any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Provide at least one book field, and omit fields that should remain unchanged")
+        return self

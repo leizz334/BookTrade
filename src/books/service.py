@@ -6,6 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, User
+from src.errors import BookNotFound
 
 from .schemas import BookCreateModel, BookUpdateModel
 
@@ -18,7 +19,7 @@ class BookService:
 
         return result.all()
 
-    async def get_user_books(self, user_uid: str, session: AsyncSession):
+    async def get_user_books(self, user_uid: UUID, session: AsyncSession):
         statement = (
             select(Book)
             .where(Book.user_uid == user_uid)
@@ -29,62 +30,32 @@ class BookService:
 
         return result.all()
 
-    async def get_book(self, book_uid: str, session: AsyncSession):
-        statement = select(Book).where(Book.uid == book_uid)
+    async def get_book(self, book_uid: UUID, session: AsyncSession, *, for_update: bool = False):
+        return await session.get(Book, book_uid, with_for_update=for_update)
 
-        result = await session.exec(statement)
-
-        book = result.first()
-
-        return book if book is not None else None
-
-    async def create_book(
-        self, book_data: BookCreateModel, user_uid: UUID, session: AsyncSession
-    ):
-        book_data_dict = book_data.model_dump()
-
-        new_book = Book(**book_data_dict)
-
-        new_book.published_date = datetime.strptime(
-            book_data_dict["published_date"], "%Y-%m-%d"
-        )
-
-        new_book.user_uid = user_uid
-
-        session.add(new_book)
-
+    async def create_book(self, book_data: BookCreateModel, user_uid: UUID, session: AsyncSession):
+        book = Book(**book_data.model_dump(), user_uid=user_uid)
+        session.add(book)
         await session.commit()
-
-        return new_book
+        return book
 
     async def update_book(
-        self, book_uid: str, update_data: BookUpdateModel, session: AsyncSession, *, actor: User
+        self, book_uid: UUID, update_data: BookUpdateModel, session: AsyncSession, *, actor: User
     ):
-        book_to_update = await self.get_book(book_uid, session)
+        book = await self.get_book(book_uid, session, for_update=True)
+        if book is None:
+            raise BookNotFound()
+        require_owner_or_admin(actor, book.user_uid)
+        for field, value in update_data.model_dump(exclude_unset=True).items():
+            setattr(book, field, value)
+        book.update_at = datetime.now()
+        await session.commit()
+        return book
 
-        if book_to_update is not None:
-            require_owner_or_admin(actor, book_to_update.user_uid)
-            update_data_dict = update_data.model_dump()
-
-            for k, v in update_data_dict.items():
-                setattr(book_to_update, k, v)
-
-            await session.commit()
-
-            return book_to_update
-        else:
-            return None
-
-    async def delete_book(self, book_uid: str, session: AsyncSession, *, actor: User):
-        book_to_delete = await self.get_book(book_uid, session)
-
-        if book_to_delete is not None:
-            require_owner_or_admin(actor, book_to_delete.user_uid)
-            await session.delete(book_to_delete)
-
-            await session.commit()
-
-            return {}
-
-        else:
-            return None
+    async def delete_book(self, book_uid: UUID, session: AsyncSession, *, actor: User):
+        book = await self.get_book(book_uid, session, for_update=True)
+        if book is None:
+            raise BookNotFound()
+        require_owner_or_admin(actor, book.user_uid)
+        await session.delete(book)
+        await session.commit()
