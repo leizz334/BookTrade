@@ -60,7 +60,9 @@ def test_dispatch_offloads_publishing_and_uses_stored_recipient(run_api, identit
 
 def test_account_migration_can_generate_offline_sql():
     output = StringIO()
-    config = Config("alembic.ini", output_buffer=output)
+    # Offline SQL generation in this process must preserve the test runner loggers.
+    config = Config(output_buffer=output)
+    config.set_main_option("script_location", "migrations")
     command.upgrade(config, "a04d79012711:b734db4c1e01", sql=True)
     sql = output.getvalue()
     assert "Resolve duplicate normalized users.email" in sql

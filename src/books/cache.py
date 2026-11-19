@@ -2,6 +2,8 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from random import randint
+from time import perf_counter
+from typing import TypeVar
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -19,6 +21,8 @@ FILL_LEASE_MS = 2000
 LOCK_WAIT_SECONDS = 0.2
 LOCK_POLL_SECONDS = 0.02
 NEGATIVE_TTL = 10
+REDIS_OPERATION_SECONDS = 0.15
+T = TypeVar("T")
 FILL_IF_OWNED = """
 if redis.call('GET', KEYS[2]) == ARGV[1] then
     redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
@@ -39,11 +43,16 @@ def cache_redis(url: str) -> Redis:
     return Redis.from_url(url, socket_connect_timeout=0.1, socket_timeout=0.1)
 
 
-def cache_event(name: str) -> None:
-    logger.debug("Book detail cache %s", name, extra={"cache_event": name})
+def cache_event(name: str, **fields: float) -> None:
+    logger.debug("Book detail cache %s", name, extra={"cache_event": name, **fields})
 
 
-def redis_failure(operation: str, error: RedisError) -> None:
+async def redis_operation(operation: Awaitable[T]) -> T:
+    async with asyncio.timeout(REDIS_OPERATION_SECONDS):
+        return await operation
+
+
+def redis_failure(operation: str, error: RedisError | TimeoutError) -> None:
     logger.warning(
         "Book detail cache Redis %s failed (%s)", operation, type(error).__name__,
         extra={"cache_event": "redis_error", "cache_operation": operation},
@@ -69,12 +78,12 @@ class BookDetailCache:
                 for key in (self.key(uid), self.lock_key(uid))
             ]
             try:
-                await self.redis.delete(*keys)
-            except RedisError as error:
+                await redis_operation(self.redis.delete(*keys))
+            except (RedisError, TimeoutError) as error:
                 redis_failure("invalidate", error)
 
     async def lookup(self, book_uid: UUID) -> tuple[bool, BookDetailModel | None]:
-        raw = await self.redis.get(self.key(book_uid))
+        raw = await redis_operation(self.redis.get(self.key(book_uid)))
         if raw is None:
             return False, None
         if raw in (b"null", "null"):
@@ -91,7 +100,7 @@ class BookDetailCache:
     async def get_or_load(self, book_uid: UUID, load: BookLoader) -> BookDetailModel | None:
         try:
             hit, cached = await self.lookup(book_uid)
-        except RedisError as error:
+        except (RedisError, TimeoutError) as error:
             redis_failure("read", error)
             return await self.load_origin(load)
         if hit:
@@ -123,7 +132,7 @@ class BookDetailCache:
         try:
             try:
                 hit, cached = await self.lookup(book_uid)
-            except RedisError as error:
+            except (RedisError, TimeoutError) as error:
                 redis_failure("read_after_lease", error)
                 return await self.load_origin(load)
             if hit:
@@ -134,23 +143,28 @@ class BookDetailCache:
             encoded = book.model_dump_json() if book is not None else "null"
             ttl = 120 + randint(-15, 15) if book is not None else NEGATIVE_TTL
             try:
-                stored = await self.redis.eval(FILL_IF_OWNED, 2, self.key(book_uid), lock, token, encoded, ttl)
+                stored = await redis_operation(
+                    self.redis.eval(FILL_IF_OWNED, 2, self.key(book_uid), lock, token, encoded, ttl)
+                )
                 release_needed = False
                 if not stored:
                     cache_event("stale_fill_skipped")
-            except RedisError as error:
+            except (RedisError, TimeoutError) as error:
                 redis_failure("fill", error)
             return book
         finally:
             if release_needed:
                 try:
-                    await self.redis.eval(RELEASE_IF_OWNED, 1, lock, token)
-                except RedisError as error:
+                    await redis_operation(self.redis.eval(RELEASE_IF_OWNED, 1, lock, token))
+                except (RedisError, TimeoutError) as error:
                     redis_failure("release", error)
 
     async def load_origin(self, load: BookLoader) -> BookDetailModel | None:
-        cache_event("origin")
-        return await load()
+        start = perf_counter()
+        try:
+            return await load()
+        finally:
+            cache_event("origin", cache_origin_ms=(perf_counter() - start) * 1000)
 
 
 book_detail_cache = BookDetailCache(cache_redis(Config.REDIS_URL), Config.REDIS_KEY_PREFIX)
