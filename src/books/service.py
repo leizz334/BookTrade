@@ -10,7 +10,7 @@ from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, User
 from src.errors import BookNotFound
 
-from .schemas import BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
+from .schemas import MAX_BOOK_PAGE, BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
 
 
 class BookService:
@@ -37,11 +37,11 @@ class BookService:
         books = (await session.exec(statement)).all()
         return BookPage(
             items=books[:query.page_size], page=query.page, page_size=query.page_size,
-            has_next=len(books) > query.page_size,
+            has_next=query.page < MAX_BOOK_PAGE and len(books) > query.page_size,
         )
 
     async def get_book(self, book_uid: UUID, session: AsyncSession, *, for_update: bool = False):
-        return await session.get(Book, book_uid, with_for_update=for_update)
+        return await session.get(Book, book_uid, with_for_update=for_update, populate_existing=for_update)
 
     async def create_book(self, book_data: BookCreateModel, user_uid: UUID, session: AsyncSession):
         book = Book(**book_data.model_dump(), user_uid=user_uid)

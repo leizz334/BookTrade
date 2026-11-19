@@ -4,10 +4,13 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import text
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth import routes
 from src.books.schemas import BookCreateModel, BookUpdateModel
+from src.books.service import BookService
 from src.db.main import async_engine
+from src.db.models import User
 
 from test_authorization import API, book_resources, sign_in, snapshot
 
@@ -37,7 +40,9 @@ def test_book_create_patch_detail_and_errors(run_api, identity, monkeypatch):
         owner, headers = await sign_in(client, identity())
         try:
             assert (await client.post(f"{API}/books/", json=BOOK)).status_code == 401
-            assert (await client.post(f"{API}/books/", headers=headers, json={**BOOK, "page_count": 0})).status_code == 422
+            for invalid in ({"page_count": 0}, {"published_date": 0}, {"title": "Invalid\x00title"}):
+                response = await client.post(f"{API}/books/", headers=headers, json={**BOOK, **invalid})
+                assert response.status_code == 422
             created = await client.post(f"{API}/books/", headers=headers, json=BOOK)
             assert created.status_code == 201, created.text
             book = created.json()
@@ -92,5 +97,42 @@ def test_deleting_book_removes_reviews_and_links_but_preserves_shared_tag(run_ap
                 async with async_engine.begin() as connection:
                     await connection.execute(text("DELETE FROM booktag WHERE book_id=:second"), linked)
                     await connection.execute(text("DELETE FROM books WHERE uid=:second"), linked)
+
+    run_api(scenario)
+
+
+
+@pytest.mark.parametrize("value", (0, "2024-01-01T00:00:00"))
+def test_book_contract_rejects_non_calendar_dates(value):
+    with pytest.raises(ValidationError):
+        BookCreateModel(**{**BOOK, "published_date": value})
+    with pytest.raises(ValidationError):
+        BookUpdateModel(published_date=value)
+
+
+def test_book_contract_rejects_nul_in_text():
+    with pytest.raises(ValidationError):
+        BookCreateModel(**{**BOOK, "title": "Invalid\x00title"})
+    with pytest.raises(ValidationError):
+        BookUpdateModel(language="en\x00")
+
+
+def test_patch_refreshes_book_after_acquiring_lock(run_api, identity, monkeypatch):
+    monkeypatch.setattr(routes.send_email, "delay", lambda *args: None)
+
+    async def scenario(client):
+        owner, _ = await sign_in(client, identity())
+        async with book_resources(owner) as records:
+            async with AsyncSession(async_engine, expire_on_commit=False) as session:
+                actor = await session.get(User, owner)
+                cached_book = actor.books[0]
+                assert cached_book.title == "Original title"
+                async with async_engine.begin() as other:
+                    await other.execute(text("UPDATE books SET title='Concurrent edit' WHERE uid=:book"), records)
+                updated = await BookService().update_book(
+                    records["book"], BookUpdateModel(title="Original title"), session, actor=actor
+                )
+                assert updated.title == "Original title"
+            assert (await snapshot(records))[0] == "Original title"
 
     run_api(scenario)

@@ -8,21 +8,24 @@ from src.auth.dependencies import RoleChecker, get_current_user
 from src.books.service import BookService
 from src.db.main import get_session
 from src.db.models import User
-
-from .schemas import Book, BookBrowseQuery, BookCreateModel, BookDetailModel, BookPage, BookUpdateModel
 from src.errors import BookNotFound
+
+from .schemas import (
+    MAX_BOOK_PAGE, Book, BookBrowseQuery, BookCreateModel, BookDetailModel, BookPage, BookUpdateModel,
+)
 
 book_router = APIRouter()
 book_service = BookService()
 role_checker = Depends(RoleChecker(["admin", "user"]))
+FILTER_PATTERN = r"^[^\x00]*[^\x00\s\x1c-\x1f][^\x00]*$"
 
 
 def browse_query(
-    page: Annotated[int, Query(ge=1, le=10_000)] = 1,
+    page: Annotated[int, Query(ge=1, le=MAX_BOOK_PAGE)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-    q: Annotated[str | None, Query(max_length=100, pattern=r"\S")] = None,
-    author: Annotated[str | None, Query(max_length=100, pattern=r"\S")] = None,
-    language: Annotated[str | None, Query(max_length=35, pattern=r"\S")] = None,
+    q: Annotated[str | None, Query(max_length=100, pattern=FILTER_PATTERN)] = None,
+    author: Annotated[str | None, Query(max_length=100, pattern=FILTER_PATTERN)] = None,
+    language: Annotated[str | None, Query(max_length=35, pattern=FILTER_PATTERN)] = None,
 ) -> BookBrowseQuery:
     return BookBrowseQuery(
         page, page_size, q.strip() if q else None, author.strip() if author else None,
@@ -84,7 +87,6 @@ async def update_book(
     actor: User = Depends(get_current_user),
 ) -> dict:
     return await book_service.update_book(book_uid, book_update_data, session, actor=actor)
-
 
 
 @book_router.delete(

@@ -29,6 +29,11 @@ def test_review_contract_checks_rating_and_text_and_has_partial_update():
         ReviewUpdateModel(review_text=None)
 
 
+def test_review_contract_rejects_nul_in_text():
+    with pytest.raises(ValidationError):
+        ReviewCreateModel(rating=3, review_text="Invalid\x00review")
+
+
 def test_review_lifecycle_persists_relationship_and_enforces_author_or_admin(run_api, identity, monkeypatch):
     monkeypatch.setattr(routes.send_email, "delay", lambda *args: None)
 
@@ -76,7 +81,10 @@ def test_review_missing_resources_and_bad_inputs_do_not_write(run_api, identity,
             missing = await client.post(f"{API}/reviews/book/{uuid4()}", headers=headers, json=valid)
             assert missing.status_code == 404 and missing.json()["error_code"] == "book_not_found"
             assert (await client.post(f"{API}/reviews/book/bad", headers=headers, json=valid)).status_code == 422
-            for payload in ({**valid, "rating": 0}, {"rating": 3, "review_text": " "}, {**valid, "user_uid": str(uuid4())}):
+            for payload in (
+                {**valid, "rating": 0}, {**valid, "review_text": " "}, {**valid, "review_text": "Invalid\x00body"},
+                {**valid, "user_uid": str(uuid4())},
+            ):
                 denied = await client.post(f"{API}/reviews/book/{records['book']}", headers=headers, json=payload)
                 assert denied.status_code == 422
             target = f"{API}/reviews/{uuid4()}"

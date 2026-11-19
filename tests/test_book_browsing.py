@@ -1,16 +1,19 @@
+import asyncio
+from datetime import date
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 from sqlalchemy import text
 
 from src.auth import routes
+from src.books.schemas import BookBrowseQuery
+from src.books.service import BookService
 from src.db.main import async_engine
 
 from test_authorization import API, sign_in
 
 
 def test_browse_query_uses_one_based_page_offsets():
-    from src.books.schemas import BookBrowseQuery
-
     assert BookBrowseQuery().offset == 0
     assert BookBrowseQuery(page=3, page_size=12).offset == 24
 
@@ -61,10 +64,30 @@ def test_public_browse_has_stable_pages_and_filters(run_api, identity, monkeypat
     run_api(scenario)
 
 
-def test_browse_rejects_invalid_pagination(run_api):
+def test_browse_rejects_invalid_pagination_and_filters(run_api):
     async def scenario(client):
-        for query in ({"page": 0}, {"page": 10001}, {"page_size": 0}, {"page_size": 101}, {"q": "  "}):
+        for query in (
+            {"page": 0}, {"page": 10001}, {"page_size": 0}, {"page_size": 101}, {"q": "  "},
+            {"q": "a\x00b"}, {"author": "a\x00b"}, {"language": "a\x00b"},
+        ):
             response = await client.get(f"{API}/books/", params=query)
             assert response.status_code == 422, response.text
 
     run_api(scenario)
+
+
+
+def test_browse_does_not_advertise_pages_past_maximum():
+    book = {
+        "uid": uuid4(), "title": "Book", "author": "Author", "publisher": "Publisher",
+        "published_date": date(2024, 1, 1), "page_count": 10, "language": "en",
+        "created_at": None, "update_at": None,
+    }
+    rows = Mock()
+    rows.all.return_value = [book, {**book, "uid": uuid4()}]
+    session = Mock(exec=AsyncMock(return_value=rows))
+    service = BookService()
+    before_limit = asyncio.run(service.get_page(BookBrowseQuery(page=9_999, page_size=1), session))
+    assert before_limit.has_next is True
+    last_page = asyncio.run(service.get_page(BookBrowseQuery(page=10_000, page_size=1), session))
+    assert len(last_page.items) == 1 and last_page.has_next is False
