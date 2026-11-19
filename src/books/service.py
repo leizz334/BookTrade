@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, or_
+from sqlalchemy import delete, func, or_
 from sqlalchemy.orm import lazyload
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -67,5 +67,6 @@ class BookService:
         if book is None:
             raise BookNotFound()
         require_owner_or_admin(actor, book.user_uid)
-        await session.delete(book)
+        connection = await session.connection()
+        await connection.execute(delete(Book.__table__).where(Book.uid == book_uid))
         await session.commit()

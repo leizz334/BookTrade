@@ -277,7 +277,7 @@ def register_all_errors(app: FastAPI):
     app.add_exception_handler(
         TagAlreadyExists,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             initial_detail={
                 "message": "Tag Already exists",
                 "error_code": "tag_exists",

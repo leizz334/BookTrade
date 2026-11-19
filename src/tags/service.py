@@ -1,115 +1,83 @@
-from fastapi import status
-from fastapi.exceptions import HTTPException
-from sqlmodel import desc, select
+from uuid import UUID
+
+from sqlalchemy import delete, func, literal_column
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.books.service import BookService
-from src.db.models import Tag, User
+from src.db.models import TAG_NAME_WHITESPACE_SQL, Book, BookTag, Tag, User
+from src.errors import BookNotFound, TagAlreadyExists, TagNotFound
 
 from .schemas import TagAddModel, TagCreateModel
-from src.errors import BookNotFound, TagNotFound, TagAlreadyExists
 
 book_service = BookService()
 
 
-server_error = HTTPException(
-    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Something went wrong"
-)
-
-
 class TagService:
-
     async def get_tags(self, session: AsyncSession):
-        """Get all tags"""
-
-        statement = select(Tag).order_by(desc(Tag.created_at))
-
-        result = await session.exec(statement)
-
-        return result.all()
+        statement = select(Tag).order_by(Tag.created_at.desc().nulls_last(), Tag.uid.desc())
+        return (await session.exec(statement)).all()
 
     async def add_tags_to_book(
-        self, book_uid: str, tag_data: TagAddModel, session: AsyncSession, *, actor: User
-    ):
-        """Add tags to a book"""
-
-        book = await book_service.get_book(book_uid=book_uid, session=session)
-
-        if not book:
+        self, book_uid: UUID, tag_data: TagAddModel, session: AsyncSession, *, actor: User
+    ) -> Book:
+        book = await book_service.get_book(book_uid, session, for_update=True)
+        if book is None:
             raise BookNotFound()
         require_owner_or_admin(actor, book.user_uid)
 
-        for tag_item in tag_data.tags:
-            result = await session.exec(select(Tag).where(Tag.name == tag_item.name))
-
-            tag = result.one_or_none()
-            if not tag:
-                tag = Tag(name=tag_item.name)
-
-            book.tags.append(tag)
-        session.add(book)
-        await session.commit()
-        await session.refresh(book)
-        return book
-
-    async def get_tag_by_uid(self, tag_uid: str, session: AsyncSession):
-        """Get tag by uid"""
-
-        statement = select(Tag).where(Tag.uid == tag_uid)
-
-        result = await session.exec(statement)
-
-        return result.first()
-
-    async def add_tag(self, tag_data: TagCreateModel, session: AsyncSession):
-        """Create a tag"""
-
-        statement = select(Tag).where(Tag.name == tag_data.name)
-
-        result = await session.exec(statement)
-
-        tag = result.first()
-
-        if tag:
-            raise TagAlreadyExists()
-        new_tag = Tag(name=tag_data.name)
-
-        session.add(new_tag)
-
-        await session.commit()
-
-        return new_tag
-
-    async def update_tag(
-        self, tag_uid, tag_update_data: TagCreateModel, session: AsyncSession
-    ):
-        """Update a tag"""
-
-        tag = await self.get_tag_by_uid(tag_uid, session)
-
-        if not tag:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-
-        update_data_dict = tag_update_data.model_dump()
-
-        for k, v in update_data_dict.items():
-            setattr(tag, k, v)
-
-            await session.commit()
-
-            await session.refresh(tag)
-
-        return tag
-
-    async def delete_tag(self, tag_uid: str, session: AsyncSession):
-        """Delete a tag"""
-
-        tag = await self.get_tag_by_uid(tag_uid, session)
-
-        if not tag:
+        # Normalize requested names with the same PostgreSQL lower() used by the unique index.
+        connection = await session.connection()
+        normalized = await connection.execute(select(*(func.lower(item.name) for item in tag_data.tags)))
+        names = set(normalized.one())
+        query = (
+            select(Tag.uid)
+            .where(func.lower(func.btrim(Tag.name, literal_column(TAG_NAME_WHITESPACE_SQL))).in_(names))
+            .order_by(Tag.uid)
+            .with_for_update(read=True, key_share=True)
+        )
+        tag_ids = (await session.exec(query)).all()
+        if len(tag_ids) != len(names):
             raise TagNotFound()
 
-        await session.delete(tag)
+        links = insert(BookTag).values([{"book_id": book.uid, "tag_id": tag_id} for tag_id in tag_ids])
+        await connection.execute(links.on_conflict_do_nothing(index_elements=["book_id", "tag_id"]))
+        await session.refresh(book, ["tags", "reviews"])
+        await session.commit()
+        return book
 
+    async def get_tag_for_update(self, tag_uid: UUID, session: AsyncSession) -> Tag:
+        tag = await session.get(Tag, tag_uid, with_for_update=True, populate_existing=True)
+        if tag is None:
+            raise TagNotFound()
+        return tag
+
+    async def commit_unique_name(self, session: AsyncSession) -> None:
+        try:
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            if getattr(error.orig.__cause__, "constraint_name", None) == "uq_tags_name_normalized":
+                raise TagAlreadyExists() from error
+            raise
+
+    async def add_tag(self, tag_data: TagCreateModel, session: AsyncSession) -> Tag:
+        tag = Tag(name=tag_data.name)
+        session.add(tag)
+        await self.commit_unique_name(session)
+        return tag
+
+    async def update_tag(self, tag_uid: UUID, data: TagCreateModel, session: AsyncSession) -> Tag:
+        tag = await self.get_tag_for_update(tag_uid, session)
+        tag.name = data.name
+        await self.commit_unique_name(session)
+        return tag
+
+    async def delete_tag(self, tag_uid: UUID, session: AsyncSession):
+        await self.get_tag_for_update(tag_uid, session)
+        connection = await session.connection()
+        await connection.execute(delete(Tag.__table__).where(Tag.uid == tag_uid))
         await session.commit()

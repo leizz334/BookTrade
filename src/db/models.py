@@ -7,6 +7,10 @@ from sqlalchemy import ForeignKey, Index, text
 from sqlmodel import Column, Field, Relationship, SQLModel
 
 
+# Unicode White_Space, matching Pydantic's strip_whitespace for tag names.
+TAG_NAME_WHITESPACE_SQL = r"U&'\0009\000A\000B\000C\000D\0020\0085\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000'"
+
+
 class User(SQLModel, table=True):
     __tablename__ = "users"
     __table_args__ = (
@@ -42,11 +46,12 @@ class User(SQLModel, table=True):
 
 class BookTag(SQLModel, table=True):
     book_id: uuid.UUID = Field(sa_column=Column(pg.UUID, ForeignKey("books.uid", ondelete="CASCADE"), primary_key=True))
-    tag_id: uuid.UUID = Field(default=None, foreign_key="tags.uid", primary_key=True)
+    tag_id: uuid.UUID = Field(sa_column=Column(pg.UUID, ForeignKey("tags.uid", ondelete="CASCADE"), primary_key=True))
 
 
 class Tag(SQLModel, table=True):
     __tablename__ = "tags"
+    __table_args__ = (Index("uq_tags_name_normalized", text(f"lower(btrim(name, {TAG_NAME_WHITESPACE_SQL}))"), unique=True),)
     uid: uuid.UUID = Field(
         sa_column=Column(pg.UUID, nullable=False, primary_key=True, default=uuid.uuid4)
     )
