@@ -1,79 +1,54 @@
-import logging
+from datetime import datetime
+from uuid import UUID
 
-from fastapi import status
-from fastapi.exceptions import HTTPException
-from sqlmodel import desc, select
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
-from src.auth.service import UserService
 from src.books.service import BookService
 from src.db.models import Review, User
-from src.errors import ReviewNotFound
+from src.errors import BookNotFound, ReviewNotFound
 
-from .schemas import ReviewCreateModel
+from .schemas import ReviewCreateModel, ReviewUpdateModel
 
 book_service = BookService()
-user_service = UserService()
 
 
 class ReviewService:
     async def add_review_to_book(
-        self,
-        user_email: str,
-        book_uid: str,
-        review_data: ReviewCreateModel,
-        session: AsyncSession,
-    ):
-        try:
-            book = await book_service.get_book(book_uid=book_uid, session=session)
-            user = await user_service.get_user_by_email(
-                email=user_email, session=session
-            )
-            review_data_dict = review_data.model_dump()
-            if not book:
-                raise HTTPException(
-                    detail="Book not found", status_code=status.HTTP_404_NOT_FOUND
-                )
+        self, book_uid: UUID, review_data: ReviewCreateModel, session: AsyncSession, *, actor: User
+    ) -> Review:
+        book = await book_service.get_book(book_uid, session, for_update=True)
+        if book is None:
+            raise BookNotFound()
+        review = Review(**review_data.model_dump(), user_uid=actor.uid, book_uid=book.uid)
+        session.add(review)
+        await session.commit()
+        return review
 
-            if not user:
-                raise HTTPException(
-                    detail="User not found", status_code=status.HTTP_404_NOT_FOUND
-                )
-
-            new_review = Review(**review_data_dict, user=user, book=book)
-
-            session.add(new_review)
-
-            await session.commit()
-
-            return new_review
-
-        except Exception as e:
-            logging.exception(e)
-            raise HTTPException(
-                detail="Oops... something went wrong!",
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-    async def get_review(self, review_uid: str, session: AsyncSession):
-        statement = select(Review).where(Review.uid == review_uid)
-
-        result = await session.exec(statement)
-
-        return result.first()
-
-    async def get_all_reviews(self, session: AsyncSession):
-        statement = select(Review).order_by(desc(Review.created_at))
-
-        result = await session.exec(statement)
-
-        return result.all()
-
-    async def delete_review(self, review_uid: str, session: AsyncSession, *, actor: User):
-        review = await self.get_review(review_uid, session)
+    async def get_review(self, review_uid: UUID, session: AsyncSession, *, for_update: bool = False) -> Review:
+        review = await session.get(Review, review_uid, with_for_update=for_update, populate_existing=for_update)
         if review is None:
             raise ReviewNotFound()
+        return review
+
+    async def get_all_reviews(self, session: AsyncSession):
+        query = select(Review).order_by(Review.created_at.desc().nulls_last(), Review.uid.desc())
+        return (await session.exec(query)).all()
+
+    async def update_review(
+        self, review_uid: UUID, data: ReviewUpdateModel, session: AsyncSession, *, actor: User
+    ) -> Review:
+        review = await self.get_review(review_uid, session, for_update=True)
+        require_owner_or_admin(actor, review.user_uid)
+        for field, value in data.model_dump(exclude_unset=True).items():
+            setattr(review, field, value)
+        review.update_at = datetime.now()
+        await session.commit()
+        return review
+
+    async def delete_review(self, review_uid: UUID, session: AsyncSession, *, actor: User):
+        review = await self.get_review(review_uid, session, for_update=True)
         require_owner_or_admin(actor, review.user_uid)
         await session.delete(review)
         await session.commit()

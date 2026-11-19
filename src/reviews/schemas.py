@@ -1,20 +1,38 @@
-import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Annotated
+from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+Rating = Annotated[int, Field(strict=True, ge=1, le=5)]
+ReviewText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class ReviewModel(BaseModel):
-    uid: uuid.UUID
-    rating: int = Field(lt=5)
+    uid: UUID
+    rating: int
     review_text: str
-    user_uid: Optional[uuid.UUID]
-    book_uid: Optional[uuid.UUID]
-    created_at: datetime
-    update_at: datetime
+    user_uid: UUID | None
+    book_uid: UUID | None
+    created_at: datetime | None
+    update_at: datetime | None
 
 
 class ReviewCreateModel(BaseModel):
-    rating: int = Field(lt=5)
-    review_text: str
+    model_config = ConfigDict(extra="forbid")
+
+    rating: Rating
+    review_text: ReviewText
+
+
+class ReviewUpdateModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rating: Rating | None = None
+    review_text: ReviewText | None = None
+
+    @model_validator(mode="after")
+    def require_changes(self):
+        if not self.model_fields_set or any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Provide at least one review field, and omit fields that should remain unchanged")
+        return self
