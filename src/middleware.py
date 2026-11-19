@@ -18,7 +18,12 @@ def register_middleware(app: FastAPI):
         response = await call_next(request)
         processing_time = time.time() - start_time
 
-        message = f"{request.client.host}:{request.client.port} - {request.method} - {request.url.path} - {response.status_code} completed after {processing_time}s"
+        path = request.url.path
+        for prefix in ("/api/v1/auth/verify/", "/api/v1/auth/password-reset-confirm/"):
+            if path.startswith(prefix):
+                path = prefix + "[redacted]"
+                break
+        message = f"{request.client.host}:{request.client.port} - {request.method} - {path} - {response.status_code} completed after {processing_time}s"
 
         print(message)
         return response

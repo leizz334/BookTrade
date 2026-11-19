@@ -1,47 +1,45 @@
+from uuid import UUID
+
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.models import User
+from src.errors import UserAlreadyExists
 
 from .schemas import UserCreateModel
 from .utils import generate_passwd_hash
 
 
 class UserService:
-    async def get_user_by_email(self, email: str, session: AsyncSession):
-        statement = select(User).where(User.email == email)
+    async def get_user_by_email(self, email: str, session: AsyncSession) -> User | None:
+        statement = select(User).where(func.lower(func.btrim(User.email)) == email.strip().lower())
+        return (await session.exec(statement)).first()
 
-        result = await session.exec(statement)
+    async def get_user_by_uid(self, uid: UUID, session: AsyncSession) -> User | None:
+        return await session.get(User, uid)
 
-        user = result.first()
-
-        return user
-
-    async def user_exists(self, email, session: AsyncSession):
-        user = await self.get_user_by_email(email, session)
-
-        return True if user is not None else False
-
-    async def create_user(self, user_data: UserCreateModel, session: AsyncSession):
-        user_data_dict = user_data.model_dump()
-
-        new_user = User(**user_data_dict)
-
-        new_user.password_hash = generate_passwd_hash(user_data_dict["password"])
-        new_user.role = "user"
-
+    async def create_user(self, user_data: UserCreateModel, session: AsyncSession) -> User:
+        new_user = User(
+            **user_data.model_dump(exclude={"password"}),
+            password_hash=await run_in_threadpool(generate_passwd_hash, user_data.password),
+            role="user",
+        )
         session.add(new_user)
-
-        await session.commit()
-
+        try:
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            constraint = getattr(error.orig.__cause__, "constraint_name", None)
+            if constraint in {"uq_users_email_normalized", "uq_users_username_normalized"}:
+                raise UserAlreadyExists() from error
+            raise
         return new_user
 
-
-    async def update_user(self, user:User , user_data: dict,session:AsyncSession):
-
-        for k, v in user_data.items():
-            setattr(user, k, v)
-
+    async def update_user(self, user: User, user_data: dict, session: AsyncSession) -> User:
+        for key, value in user_data.items():
+            setattr(user, key, value)
         await session.commit()
-
         return user

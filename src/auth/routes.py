@@ -1,11 +1,15 @@
 from datetime import datetime, timedelta
+from html import escape
 
-from fastapi import APIRouter, Depends, status, BackgroundTasks
+from fastapi import APIRouter, Depends, status
 from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
+from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.main import get_session
+from src.db.models import User
 from src.db.redis import add_jti_to_blocklist
 
 from .dependencies import (
@@ -17,6 +21,7 @@ from .dependencies import (
 from .schemas import (
     UserBooksModel,
     UserCreateModel,
+    SignupResponse,
     UserLoginModel,
     EmailModel,
     PasswordResetRequestModel,
@@ -27,10 +32,11 @@ from .utils import (
     create_access_token,
     verify_password,
     generate_passwd_hash,
-    create_url_safe_token,
-    decode_url_safe_token,
+    EmailTokenPurpose,
+    create_email_token,
+    decode_email_token,
 )
-from src.errors import UserAlreadyExists, UserNotFound, InvalidCredentials, InvalidToken
+from src.errors import InvalidCredentials, InvalidEmailToken, InvalidToken, VerificationUnavailable
 from src.config import Config
 from src.celery_tasks import send_email
 
@@ -57,71 +63,53 @@ async def send_mail(emails: EmailModel):
     return {"message": "Email sent successfully"}
 
 
-@auth_router.post("/signup", status_code=status.HTTP_201_CREATED)
-async def create_user_Account(
-    user_data: UserCreateModel,
-    bg_tasks: BackgroundTasks,
-    session: AsyncSession = Depends(get_session),
+def enqueue_email(recipients: list[str], subject: str, body: str) -> None:
+    try:
+        send_email.delay(recipients, subject, body)
+    except (OperationalError, RedisError, OSError):
+        raise VerificationUnavailable() from None
+
+
+def email_link(path: str, user_uid, purpose: EmailTokenPurpose) -> str:
+    base_url = Config.PUBLIC_BASE_URL or f"http://{Config.DOMAIN}"
+    token = create_email_token(user_uid, purpose)
+    return escape(f"{base_url.rstrip('/')}/api/v1/auth/{path}/{token}", quote=True)
+
+
+def enqueue_verification(user: User) -> None:
+    link = email_link("verify", user.uid, "verify")
+    enqueue_email([user.email.strip().lower()], "Verify your email", f'<a href="{link}">Verify email</a>')
+
+
+@auth_router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=SignupResponse)
+async def create_user_account(
+    user_data: UserCreateModel, session: AsyncSession = Depends(get_session)
 ):
-    """
-    Create user account using email, username, first_name, last_name
-    params:
-        user_data: UserCreateModel
-    """
-    email = user_data.email
+    user = await user_service.create_user(user_data, session)
+    enqueue_verification(user)
+    return {"message": "Account created. Check your email to verify it.", "user": user}
 
-    user_exists = await user_service.user_exists(email, session)
 
-    if user_exists:
-        raise UserAlreadyExists()
-
-    new_user = await user_service.create_user(user_data, session)
-
-    token = create_url_safe_token({"email": email})
-
-    link = f"http://{Config.DOMAIN}/api/v1/auth/verify/{token}"
-
-    html = f"""
-    <h1>Verify your Email</h1>
-    <p>Please click this <a href="{link}">link</a> to verify your email</p>
-    """
-
-    emails = [email]
-
-    subject = "Verify Your email"
-
-    send_email.delay(emails, subject, html)
-
-    return {
-        "message": "Account Created! Check email to verify your account",
-        "user": new_user,
-    }
+@auth_router.post("/resend-verification")
+async def resend_verification(
+    login_data: UserLoginModel, session: AsyncSession = Depends(get_session)
+):
+    user = await user_service.get_user_by_email(login_data.email, session)
+    if user is None or not verify_password(login_data.password, user.password_hash):
+        raise InvalidCredentials()
+    if not user.is_verified:
+        enqueue_verification(user)
+    return {"message": "Verification requested if the account still needs it."}
 
 
 @auth_router.get("/verify/{token}")
 async def verify_user_account(token: str, session: AsyncSession = Depends(get_session)):
-
-    token_data = decode_url_safe_token(token)
-
-    user_email = token_data.get("email")
-
-    if user_email:
-        user = await user_service.get_user_by_email(user_email, session)
-
-        if not user:
-            raise UserNotFound()
-
+    user = await user_service.get_user_by_uid(decode_email_token(token, "verify"), session)
+    if user is None:
+        raise InvalidEmailToken()
+    if not user.is_verified:
         await user_service.update_user(user, {"is_verified": True}, session)
-
-        return JSONResponse(
-            content={"message": "Account verified successfully"},
-            status_code=status.HTTP_200_OK,
-        )
-
-    return JSONResponse(
-        content={"message": "Error occured during verification"},
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-    )
+    return {"message": "Account verified successfully"}
 
 
 @auth_router.post("/login")
@@ -195,61 +183,26 @@ async def revoke_token(token_details: dict = Depends(AccessTokenBearer())):
 
 
 @auth_router.post("/password-reset-request")
-async def password_reset_request(email_data: PasswordResetRequestModel):
-    email = email_data.email
-
-    token = create_url_safe_token({"email": email})
-
-    link = f"http://{Config.DOMAIN}/api/v1/auth/password-reset-confirm/{token}"
-
-    html_message = f"""
-    <h1>Reset Your Password</h1>
-    <p>Please click this <a href="{link}">link</a> to Reset Your Password</p>
-    """
-    subject = "Reset Your Password"
-
-    send_email.delay([email], subject, html_message)
-    return JSONResponse(
-        content={
-            "message": "Please check your email for instructions to reset your password",
-        },
-        status_code=status.HTTP_200_OK,
-    )
+async def password_reset_request(
+    email_data: PasswordResetRequestModel, session: AsyncSession = Depends(get_session)
+):
+    user = await user_service.get_user_by_email(email_data.email, session)
+    if user is not None:
+        link = email_link("password-reset-confirm", user.uid, "reset")
+        enqueue_email([email_data.email], "Reset your password", f'<a href="{link}">Reset password</a>')
+    return {"message": "Please check your email for instructions to reset your password"}
 
 
 @auth_router.post("/password-reset-confirm/{token}")
 async def reset_account_password(
-    token: str,
-    passwords: PasswordResetConfirmModel,
-    session: AsyncSession = Depends(get_session),
+    token: str, passwords: PasswordResetConfirmModel, session: AsyncSession = Depends(get_session)
 ):
-    new_password = passwords.new_password
-    confirm_password = passwords.confirm_new_password
-
-    if new_password != confirm_password:
-        raise HTTPException(
-            detail="Passwords do not match", status_code=status.HTTP_400_BAD_REQUEST
-        )
-
-    token_data = decode_url_safe_token(token)
-
-    user_email = token_data.get("email")
-
-    if user_email:
-        user = await user_service.get_user_by_email(user_email, session)
-
-        if not user:
-            raise UserNotFound()
-
-        passwd_hash = generate_passwd_hash(new_password)
-        await user_service.update_user(user, {"password_hash": passwd_hash}, session)
-
-        return JSONResponse(
-            content={"message": "Password reset Successfully"},
-            status_code=status.HTTP_200_OK,
-        )
-
-    return JSONResponse(
-        content={"message": "Error occured during password reset."},
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    if passwords.new_password != passwords.confirm_new_password:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
+    user = await user_service.get_user_by_uid(decode_email_token(token, "reset"), session)
+    if user is None:
+        raise InvalidEmailToken()
+    await user_service.update_user(
+        user, {"password_hash": generate_passwd_hash(passwords.new_password)}, session
     )
+    return {"message": "Password reset successfully"}

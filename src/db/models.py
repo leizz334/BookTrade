@@ -3,11 +3,16 @@ from datetime import date, datetime
 from typing import List, Optional
 
 import sqlalchemy.dialects.postgresql as pg
+from sqlalchemy import Index, text
 from sqlmodel import Column, Field, Relationship, SQLModel
 
 
 class User(SQLModel, table=True):
     __tablename__ = "users"
+    __table_args__ = (
+        Index("uq_users_email_normalized", text("lower(btrim(email))"), unique=True),
+        Index("uq_users_username_normalized", text("lower(btrim(username))"), unique=True),
+    )
     uid: uuid.UUID = Field(
         sa_column=Column(pg.UUID, nullable=False, primary_key=True, default=uuid.uuid4)
     )

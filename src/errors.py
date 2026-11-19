@@ -40,6 +40,14 @@ class UserAlreadyExists(BooklyException):
     pass
 
 
+class InvalidEmailToken(BooklyException):
+    pass
+
+
+class VerificationUnavailable(BooklyException):
+    pass
+
+
 class InvalidCredentials(BooklyException):
     """User has provided wrong email or password during log in."""
 
@@ -95,14 +103,31 @@ def register_all_errors(app: FastAPI):
     app.add_exception_handler(
         UserAlreadyExists,
         create_exception_handler(
-            status_code=status.HTTP_403_FORBIDDEN,
+            status_code=status.HTTP_409_CONFLICT,
             initial_detail={
-                "message": "User with email already exists",
+                "message": "Email or username already exists",
                 "error_code": "user_exists",
             },
         ),
     )
 
+    app.add_exception_handler(
+        InvalidEmailToken,
+        create_exception_handler(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            initial_detail={"message": "Invalid or expired email link", "error_code": "invalid_email_token"},
+        ),
+    )
+    app.add_exception_handler(
+        VerificationUnavailable,
+        create_exception_handler(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            initial_detail={
+                "message": "Email queue unavailable. Retry the email request.",
+                "error_code": "verification_unavailable",
+            },
+        ),
+    )
     app.add_exception_handler(
         UserNotFound,
         create_exception_handler(
@@ -243,7 +268,6 @@ def register_all_errors(app: FastAPI):
 
     @app.exception_handler(SQLAlchemyError)
     async def database__error(request, exc):
-        print(str(exc))
         return JSONResponse(
             content={
                 "message": "Oops! Something went wrong",

@@ -1,31 +1,34 @@
 import uuid
 from datetime import datetime
-from typing import List
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, StringConstraints
 
 from src.books.schemas import Book
 from src.reviews.schemas import ReviewModel
 
 
-class UserCreateModel(BaseModel):
-    first_name: str = Field(max_length=25)
-    last_name: str = Field(max_length=25)
-    username: str = Field(max_length=8)
-    email: str = Field(max_length=40)
-    password: str = Field(min_length=6)
+def validate_password_length(password: str) -> str:
+    if len(password.encode("utf-8")) > 72 or not password.strip() or "\x00" in password:
+        raise ValueError("Password must contain nonblank text and use at most 72 UTF-8 bytes")
+    return password
 
-    model_config = {
-        "json_schema_extra": {
-            "example": {
-                "first_name": "John",
-                "last_name": "Doe",
-                "username": "johndoe",
-                "email": "johndoe123@co.com",
-                "password": "testpass123",
-            }
-        }
-    }
+
+AccountEmail = Annotated[EmailStr, AfterValidator(str.lower)]
+AccountName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=25)]
+NewPassword = Annotated[str, Field(min_length=8), AfterValidator(validate_password_length)]
+ExistingPassword = Annotated[str, Field(min_length=1), AfterValidator(validate_password_length)]
+Username = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_]{1,8}$")
+]
+
+
+class UserCreateModel(BaseModel):
+    first_name: AccountName
+    last_name: AccountName
+    username: Username
+    email: AccountEmail
+    password: NewPassword
 
 
 class UserModel(BaseModel):
@@ -35,27 +38,31 @@ class UserModel(BaseModel):
     first_name: str
     last_name: str
     is_verified: bool
-    password_hash: str = Field(exclude=True)
     created_at: datetime
     update_at: datetime
 
 
 class UserBooksModel(UserModel):
-    books: List[Book]
-    reviews: List[ReviewModel]
+    books: list[Book]
+    reviews: list[ReviewModel]
+
+
+class SignupResponse(BaseModel):
+    message: str
+    user: UserModel
 
 
 class UserLoginModel(BaseModel):
-    email: str = Field(max_length=40)
-    password: str = Field(min_length=6)
+    email: AccountEmail
+    password: ExistingPassword
 
 
 class EmailModel(BaseModel):
-    addresses : List[str]
+    addresses: list[str]
 
 
 class PasswordResetRequestModel(BaseModel):
-    email: str
+    email: AccountEmail
 
 
 class PasswordResetConfirmModel(BaseModel):

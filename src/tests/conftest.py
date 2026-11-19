@@ -20,11 +20,6 @@ access_token_bearer = AccessTokenBearer()
 refresh_token_bearer = RefreshTokenBearer()
 role_checker = RoleChecker(['admin'])
 
-app.dependency_overrides[get_session] = get_mock_session
-app.dependency_overrides[role_checker] = Mock()
-app.dependency_overrides[refresh_token_bearer]= Mock()
-
-
 @pytest.fixture
 def fake_session():
     return mock_session
@@ -40,7 +35,10 @@ def fake_book_service():
     return mock_book_service
 
 @pytest.fixture
-def test_client():
+def test_client(monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, get_session, get_mock_session)
+    monkeypatch.setitem(app.dependency_overrides, role_checker, Mock())
+    monkeypatch.setitem(app.dependency_overrides, refresh_token_bearer, Mock())
     return TestClient(app)
 
 

@@ -1,12 +1,15 @@
 import logging
 import uuid
 from datetime import datetime, timedelta
-from itsdangerous import URLSafeTimedSerializer
+from typing import Literal
+
+from itsdangerous import BadData, URLSafeTimedSerializer
 
 import jwt
 from passlib.context import CryptContext
 
 from src.config import Config
+from src.errors import InvalidEmailToken
 
 passwd_context = CryptContext(schemes=["bcrypt"])
 
@@ -56,22 +59,21 @@ def decode_token(token: str) -> dict:
         logging.exception(e)
         return None
 
-serializer = URLSafeTimedSerializer(
-    secret_key=Config.JWT_SECRET, salt="email-configuration"
-)
+EmailTokenPurpose = Literal["verify", "reset"]
+EMAIL_TOKEN_TTL = {"verify": 24 * 60 * 60, "reset": 30 * 60}
 
-def create_url_safe_token(data: dict):
 
-    token = serializer.dumps(data)
+def email_token_serializer(purpose: EmailTokenPurpose) -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(Config.JWT_SECRET, salt=f"booktrade.email.{purpose}")
 
-    return token
 
-def decode_url_safe_token(token:str):
+def create_email_token(user_uid: uuid.UUID, purpose: EmailTokenPurpose) -> str:
+    return email_token_serializer(purpose).dumps(str(user_uid))
+
+
+def decode_email_token(token: str, purpose: EmailTokenPurpose) -> uuid.UUID:
     try:
-        token_data = serializer.loads(token)
-
-        return token_data
-    
-    except Exception as e:
-        logging.error(str(e))
-        
+        payload = email_token_serializer(purpose).loads(token, max_age=EMAIL_TOKEN_TTL[purpose])
+        return uuid.UUID(payload)
+    except (BadData, ValueError, TypeError, AttributeError):
+        raise InvalidEmailToken() from None
