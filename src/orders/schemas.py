@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -45,3 +45,22 @@ class OrderPage(BaseModel):
     page: int
     page_size: int
     has_next: bool
+
+
+
+class SimulatedPaymentModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    order_uid: UUID
+    txn_id: Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")]
+    amount_cents: Annotated[int, Field(strict=True, gt=0, le=MAX_INTEGER**2)]
+
+
+class PaymentReceipt(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    order_uid: UUID
+    txn_id: str
+    amount_cents: int
+    paid_at: datetime
+    status: Literal[OrderStatus.PAID] = OrderStatus.PAID

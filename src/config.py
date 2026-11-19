@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     VALIDATE_CERTS: bool = True
     DOMAIN: str
     PUBLIC_BASE_URL: str = ""
+    SIMULATED_PAYMENT_SECRET: SecretStr | None = None
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

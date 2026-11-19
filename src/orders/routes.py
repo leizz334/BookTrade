@@ -1,15 +1,21 @@
+from hmac import compare_digest
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi.security import APIKeyHeader
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import RoleChecker, get_current_user
+from src.config import Config
 from src.db.main import get_session
 from src.db.models import User
+from src.errors import InvalidPaymentSignature, SimulatedPaymentUnavailable
 
-from .schemas import MAX_ORDER_PAGE, OrderCreateModel, OrderModel, OrderPage
-from .service import OrderService
+from .schemas import (
+    MAX_ORDER_PAGE, OrderCreateModel, OrderModel, OrderPage, PaymentReceipt, SimulatedPaymentModel,
+)
+from .service import OrderService, payment_signature
 
 
 order_router = APIRouter()
@@ -20,6 +26,23 @@ Actor = Annotated[User, Depends(get_current_user)]
 IdempotencyKey = Annotated[
     str, Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[\x21-\x7e]+$")
 ]
+
+payment_signature_header = APIKeyHeader(name="X-Simulated-Payment-Signature", auto_error=False)
+
+
+@order_router.post("/payments/simulated", response_model=PaymentReceipt)
+async def confirm_simulated_payment(
+    data: SimulatedPaymentModel,
+    session: Session,
+    signature: Annotated[str | None, Depends(payment_signature_header)],
+) -> PaymentReceipt:
+    configured = Config.SIMULATED_PAYMENT_SECRET
+    secret = configured.get_secret_value() if configured is not None else ""
+    if len(secret.encode("utf-8")) < 32:
+        raise SimulatedPaymentUnavailable()
+    if not signature or not signature.isascii() or not compare_digest(signature, payment_signature(data, secret)):
+        raise InvalidPaymentSignature()
+    return await order_service.confirm_payment(data, session)
 
 
 @order_router.post(

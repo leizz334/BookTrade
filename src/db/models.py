@@ -223,3 +223,21 @@ class OrderItem(SQLModel, table=True):
     unit_price_cents: int
     quantity: int
     total_cents: int = Field(sa_column=Column(BigInteger, nullable=False))
+
+
+
+class OrderPayment(SQLModel, table=True):
+    __tablename__ = "order_payments"
+    __table_args__ = (
+        UniqueConstraint("order_uid", name="uq_order_payments_order_uid"),
+        CheckConstraint("amount_cents > 0", name="ck_order_payments_amount"),
+    )
+
+    txn_id: str = Field(sa_column=Column(String(128), primary_key=True))
+    order_uid: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID, ForeignKey("orders.uid", name="fk_order_payments_order", ondelete="CASCADE"), nullable=False
+        )
+    )
+    amount_cents: int = Field(sa_column=Column(BigInteger, nullable=False))
+    paid_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))

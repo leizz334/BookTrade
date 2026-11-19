@@ -1,34 +1,52 @@
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from hmac import digest
 from uuid import UUID, uuid4
 
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
-from src.db.models import Book, Listing, ListingStatus, Order, OrderItem, OrderStatus, User
+from src.db.models import Book, Listing, ListingStatus, Order, OrderItem, OrderPayment, OrderStatus, User
 from src.errors import (
     IdempotencyConflict,
     InsufficientPermission,
     InsufficientStock,
     ListingInactive,
     ListingNotFound,
+    OrderExpired,
     OrderNotFound,
     OrderStateConflict,
+    PaymentAmountMismatch,
+    PaymentTxnConflict,
     SelfPurchase,
 )
 
-from .schemas import MAX_ORDER_PAGE, OrderCreateModel, OrderItemModel, OrderModel, OrderPage
+from .schemas import (
+    MAX_ORDER_PAGE, OrderCreateModel, OrderItemModel, OrderModel, OrderPage, PaymentReceipt, SimulatedPaymentModel,
+)
 
 
 ORDER_TTL = timedelta(minutes=15)
 ORDERS_WITH_ITEMS = select(Order, OrderItem).join(OrderItem, OrderItem.order_uid == Order.uid)
+LOCKED_ORDERS = ORDERS_WITH_ITEMS.with_for_update(of=Order).execution_options(populate_existing=True)
 
 
 def request_fingerprint(data: OrderCreateModel) -> str:
     return sha256(f"{data.listing_uid}:{data.quantity}".encode("ascii")).hexdigest()
+
+
+def payment_signature(data: SimulatedPaymentModel, secret: str) -> str:
+    message = f"{data.order_uid}:{data.txn_id}:{data.amount_cents}".encode("ascii")
+    return digest(secret.encode("utf-8"), message, "sha256").hex()
+
+
+def payment_receipt(payment: OrderPayment, data: SimulatedPaymentModel) -> PaymentReceipt:
+    if payment.order_uid != data.order_uid or payment.amount_cents != data.amount_cents:
+        raise PaymentTxnConflict()
+    return PaymentReceipt.model_validate(payment)
 
 
 def needs_cancellation(status: str) -> bool:
@@ -146,11 +164,7 @@ class OrderService:
 
     async def cancel_order(self, uid: UUID, session: AsyncSession, *, actor: User) -> OrderModel:
         # Lock the order before inspecting its state or touching the listing's reservation.
-        query = (
-            ORDERS_WITH_ITEMS.where(Order.uid == uid, Order.buyer_uid == actor.uid)
-            .with_for_update(of=Order)
-            .execution_options(populate_existing=True)
-        )
+        query = LOCKED_ORDERS.where(Order.uid == uid, Order.buyer_uid == actor.uid)
         row = (await session.exec(query)).one_or_none()
         if row is None:
             existing = (await session.exec(select(Order.uid).where(Order.uid == uid))).one_or_none()
@@ -163,24 +177,64 @@ class OrderService:
             return order_response(order, item)
 
         now = datetime.now(UTC)
-        listings = Listing.__table__.c
-        # Return the reservation to the original listing, including listings that are no longer active.
-        restock = (
-            update(Listing.__table__)
-            .where(listings.uid == item.listing_uid, listings.reserved_stock >= item.quantity)
-            .values(
-                stock=listings.stock + item.quantity,
-                reserved_stock=listings.reserved_stock - item.quantity,
-                update_at=now,
-            )
-            .returning(listings.uid)
-        )
-        connection = await session.connection()
-        if (await connection.execute(restock)).scalar_one_or_none() is None:
-            raise RuntimeError("Order reservation does not match listing inventory")
+        await self.settle_reservation(item, session, now=now, return_stock=True)
         order.status = OrderStatus.CANCELLED
         order.update_at = now
         await session.flush()
         result = order_response(order, item)
         await session.commit()
         return result
+
+    async def settle_reservation(
+        self, item: OrderItem, session: AsyncSession, *, now: datetime, return_stock: bool,
+    ) -> None:
+        listings = Listing.__table__.c
+        changes = {"reserved_stock": listings.reserved_stock - item.quantity, "update_at": now}
+        if return_stock:
+            changes["stock"] = listings.stock + item.quantity
+        release = (
+            update(Listing.__table__)
+            .where(listings.uid == item.listing_uid, listings.reserved_stock >= item.quantity)
+            .values(**changes)
+            .returning(listings.uid)
+        )
+        connection = await session.connection()
+        if (await connection.execute(release)).scalar_one_or_none() is None:
+            raise RuntimeError("Order reservation does not match listing inventory")
+
+    async def confirm_payment(self, data: SimulatedPaymentModel, session: AsyncSession) -> PaymentReceipt:
+        row = (await session.exec(LOCKED_ORDERS.where(Order.uid == data.order_uid))).one_or_none()
+        if row is None:
+            raise OrderNotFound()
+        order, item = row
+
+        prior = await session.get(OrderPayment, data.txn_id)
+        if prior is not None:
+            return payment_receipt(prior, data)
+        if order.status != OrderStatus.PENDING_PAYMENT:
+            raise OrderStateConflict()
+        now = (await session.exec(select(func.clock_timestamp()))).one()
+        if now >= order.expires_at:
+            raise OrderExpired()
+        if data.amount_cents != item.total_cents:
+            raise PaymentAmountMismatch()
+
+        payment = OrderPayment(**data.model_dump(), paid_at=now)
+        claim = (
+            insert(OrderPayment.__table__)
+            .values(**payment.model_dump())
+            .on_conflict_do_nothing(index_elements=[OrderPayment.txn_id])
+            .returning(OrderPayment.txn_id)
+        )
+        connection = await session.connection()
+        if (await connection.execute(claim)).scalar_one_or_none() is None:
+            # A payment for a different order may have claimed this transaction ID concurrently.
+            return payment_receipt(await session.get_one(OrderPayment, data.txn_id), data)
+
+        await self.settle_reservation(item, session, now=now, return_stock=False)
+        order.status = OrderStatus.PAID
+        order.update_at = now
+        await session.flush()
+        receipt = payment_receipt(payment, data)
+        await session.commit()
+        return receipt

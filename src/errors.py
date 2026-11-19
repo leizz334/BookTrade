@@ -116,6 +116,26 @@ class OrderStateConflict(BooklyException):
     pass
 
 
+class InvalidPaymentSignature(BooklyException):
+    pass
+
+
+class SimulatedPaymentUnavailable(BooklyException):
+    pass
+
+
+class OrderExpired(BooklyException):
+    pass
+
+
+class PaymentAmountMismatch(BooklyException):
+    pass
+
+
+class PaymentTxnConflict(BooklyException):
+    pass
+
+
 class ReviewNotFound(BooklyException):
     pass
 
@@ -377,6 +397,26 @@ def register_all_errors(app: FastAPI):
                 "error_code": "order_state_conflict",
             },
         ),
+    )
+    app.add_exception_handler(
+        InvalidPaymentSignature,
+        create_exception_handler(401, {"message": "Invalid simulated payment signature", "error_code": "invalid_payment_signature"}),
+    )
+    app.add_exception_handler(
+        SimulatedPaymentUnavailable,
+        create_exception_handler(503, {"message": "Simulated payment is unavailable", "error_code": "simulated_payment_unavailable"}),
+    )
+    app.add_exception_handler(
+        OrderExpired,
+        create_exception_handler(409, {"message": "Order has expired", "error_code": "order_expired"}),
+    )
+    app.add_exception_handler(
+        PaymentAmountMismatch,
+        create_exception_handler(409, {"message": "Payment amount does not match order", "error_code": "payment_amount_mismatch"}),
+    )
+    app.add_exception_handler(
+        PaymentTxnConflict,
+        create_exception_handler(409, {"message": "Transaction ID was used for a different payment", "error_code": "payment_txn_conflict"}),
     )
     app.add_exception_handler(
         ReviewNotFound,
