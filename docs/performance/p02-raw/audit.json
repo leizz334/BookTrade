@@ -1,0 +1,224 @@
+{
+  "trials": {
+    "browse": {
+      "requests": 944,
+      "failures": 0,
+      "rps": 148.32498244377945,
+      "p50_ms": 29.0,
+      "p95_ms": 110.0,
+      "p99_ms": 310.0,
+      "outcomes": {
+        "catalog 200": 236,
+        "detail-cold 200": 236,
+        "detail-hot 200": 236,
+        "listing 200": 236
+      },
+      "users": 8,
+      "limit_seconds": 7,
+      "elapsed_seconds": 9.034
+    },
+    "hot": {
+      "requests": 1428,
+      "failures": 0,
+      "rps": 222.81377922877985,
+      "p50_ms": 9.0,
+      "p95_ms": 16.0,
+      "p99_ms": 70.0,
+      "outcomes": {
+        "detail-hot 200": 1428
+      },
+      "users": 8,
+      "limit_seconds": 7,
+      "elapsed_seconds": 8.813
+    },
+    "bypass": {
+      "requests": 883,
+      "failures": 0,
+      "rps": 141.32618072754335,
+      "p50_ms": 20.0,
+      "p95_ms": 110.0,
+      "p99_ms": 190.0,
+      "outcomes": {
+        "detail-bypass 200": 883
+      },
+      "users": 8,
+      "limit_seconds": 7,
+      "elapsed_seconds": 8.757
+    },
+    "login": {
+      "requests": 647,
+      "failures": 0,
+      "rps": 157.62499835184983,
+      "p50_ms": 24.0,
+      "p95_ms": 120.0,
+      "p99_ms": 830.0,
+      "outcomes": {
+        "login 200": 12,
+        "login 429": 635
+      },
+      "users": 12,
+      "limit_seconds": 5,
+      "elapsed_seconds": 6.82
+    },
+    "race": {
+      "requests": 100,
+      "failures": 0,
+      "rps": 58.469568892763654,
+      "p50_ms": 1400.0,
+      "p95_ms": 1700.0,
+      "p99_ms": 1700.0,
+      "outcomes": {
+        "place 201": 10,
+        "place 409": 90
+      },
+      "users": 100,
+      "limit_seconds": 20,
+      "elapsed_seconds": 4.868
+    },
+    "duplicate": {
+      "requests": 24,
+      "failures": 0,
+      "rps": 32.543027255913465,
+      "p50_ms": 700.0,
+      "p95_ms": 710.0,
+      "p99_ms": 710.0,
+      "outcomes": {
+        "duplicate 200": 23,
+        "duplicate 201": 1
+      },
+      "users": 24,
+      "limit_seconds": 15,
+      "elapsed_seconds": 4.201
+    },
+    "cancel": {
+      "requests": 100,
+      "failures": 0,
+      "rps": 80.23216288435336,
+      "p50_ms": 980.0,
+      "p95_ms": 1200.0,
+      "p99_ms": 1200.0,
+      "outcomes": {
+        "cancel 200": 100
+      },
+      "users": 100,
+      "limit_seconds": 20,
+      "elapsed_seconds": 4.593
+    }
+  },
+  "inventory": {
+    "race": {
+      "available": 0,
+      "reserved": 10,
+      "pending_orders": 10,
+      "paid_units": 0,
+      "cancelled_orders": 0
+    },
+    "idempotency": {
+      "available": 8,
+      "reserved": 2,
+      "pending_orders": 1,
+      "paid_units": 0,
+      "cancelled_orders": 0
+    },
+    "after_cancel": {
+      "available": 1,
+      "reserved": 9,
+      "pending_orders": 9,
+      "paid_units": 0,
+      "cancelled_orders": 1
+    },
+    "race_after_final_cancels": {
+      "available": 10,
+      "reserved": 0,
+      "pending_orders": 0,
+      "paid_units": 0,
+      "cancelled_orders": 10
+    },
+    "idempotency_after_final_cancels": {
+      "available": 10,
+      "reserved": 0,
+      "pending_orders": 0,
+      "paid_units": 0,
+      "cancelled_orders": 1
+    }
+  },
+  "http_conflicting_replay": 409,
+  "sql_by_profile": {
+    "": {
+      "statements": 70,
+      "selects": 49,
+      "sql_ms": 88.31310010282323,
+      "peak_checked_out": 1
+    },
+    "catalog": {
+      "statements": 236,
+      "selects": 236,
+      "sql_ms": 1664.073400082998,
+      "peak_checked_out": 7
+    },
+    "detail-cold": {
+      "statements": 708,
+      "selects": 708,
+      "sql_ms": 4103.726900124457,
+      "peak_checked_out": 8
+    },
+    "listing": {
+      "statements": 236,
+      "selects": 236,
+      "sql_ms": 1661.7779002408497,
+      "peak_checked_out": 6
+    },
+    "detail-bypass": {
+      "statements": 2649,
+      "selects": 2649,
+      "sql_ms": 8679.470599861816,
+      "peak_checked_out": 8
+    },
+    "login": {
+      "statements": 36,
+      "selects": 36,
+      "sql_ms": 2108.1591999391094,
+      "peak_checked_out": 12
+    },
+    "place": {
+      "statements": 600,
+      "selects": 390,
+      "sql_ms": 15094.415598898195,
+      "peak_checked_out": 15
+    },
+    "duplicate": {
+      "statements": 121,
+      "selects": 95,
+      "sql_ms": 3351.3072999194264,
+      "peak_checked_out": 15
+    },
+    "cancel": {
+      "statements": 402,
+      "selects": 400,
+      "sql_ms": 10865.71739934152,
+      "peak_checked_out": 15
+    }
+  },
+  "database_stats_delta": {
+    "xact_commit": 349,
+    "xact_rollback": 1826,
+    "blks_read": 0,
+    "blks_hit": 108435,
+    "tup_returned": 543539,
+    "tup_fetched": 48905,
+    "temp_bytes": 0
+  },
+  "conditions": {
+    "postgresql": "16.16",
+    "python": "3.11.18",
+    "locust": "2.37.14",
+    "cpu_count": 16,
+    "books": 2000,
+    "users": 6,
+    "listings": 3,
+    "o05": "PASS",
+    "openapi": 200,
+    "server_workers": 1,
+    "redis_database": 15
+  }
+}
