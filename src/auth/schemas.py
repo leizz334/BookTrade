@@ -17,7 +17,8 @@ def validate_password_length(password: str) -> str:
 AccountEmail = Annotated[EmailStr, AfterValidator(str.lower)]
 AccountName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=25)]
 NewPassword = Annotated[str, Field(min_length=8), AfterValidator(validate_password_length)]
-ExistingPassword = Annotated[str, Field(min_length=1), AfterValidator(validate_password_length)]
+ExistingPassword = Annotated[str, Field(min_length=6, max_length=4096)]
+StoredAccountEmail = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254)]
 Username = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_]{1,8}$")
 ]
@@ -53,12 +54,16 @@ class SignupResponse(BaseModel):
 
 
 class UserLoginModel(BaseModel):
-    email: AccountEmail
+    email: StoredAccountEmail
     password: ExistingPassword
 
 
+class ResendVerificationModel(UserLoginModel):
+    email: AccountEmail
+
+
 class EmailModel(BaseModel):
-    addresses: list[AccountEmail] = Field(min_length=1, max_length=10)
+    addresses: list[str]
 
 
 class PasswordResetRequestModel(BaseModel):

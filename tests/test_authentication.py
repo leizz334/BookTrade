@@ -54,7 +54,7 @@ def test_auth_errors_and_current_account_status(run_api, identity, monkeypatch):
         assert anonymous.status_code == 401 and anonymous.headers["www-authenticate"] == "Bearer"
         wrong = await login(client, {**account, "password": "incorrect-password"})
         assert wrong.status_code == 401 and wrong.json()["error_code"] == "invalid_email_or_password"
-        bad_input = await login(client, {**account, "password": "validation-secret" * 8})
+        bad_input = await login(client, {**account, "password": "validation-secret" * 300})
         assert bad_input.status_code == 422 and "validation-secret" not in bad_input.text
         await set_verified(account["email"], True)
         response = await login(client, account)

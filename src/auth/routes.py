@@ -26,6 +26,7 @@ from .schemas import (
     UserLoginModel,
     EmailModel,
     PasswordResetRequestModel,
+    ResendVerificationModel,
     PasswordResetConfirmModel,
 )
 from .service import UserService
@@ -84,7 +85,7 @@ def email_link(path: str, token: str) -> str:
 
 def enqueue_verification(user: User) -> None:
     link = email_link("verify", create_email_token(user.uid, "verify"))
-    enqueue_email([user.email.strip().lower()], "Verify your email", f'<a href="{link}">Verify email</a>')
+    enqueue_email([user.email.strip()], "Verify your email", f'<a href="{link}">Verify email</a>')
 
 
 @auth_router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=SignupResponse)
@@ -92,19 +93,19 @@ async def create_user_account(
     user_data: UserCreateModel, session: AsyncSession = Depends(get_session)
 ):
     user = await user_service.create_user(user_data, session)
-    enqueue_verification(user)
+    await run_in_threadpool(enqueue_verification, user)
     return {"message": "Account created. Check your email to verify it.", "user": user}
 
 
 @auth_router.post("/resend-verification")
 async def resend_verification(
-    login_data: UserLoginModel, session: AsyncSession = Depends(get_session)
+    login_data: ResendVerificationModel, session: AsyncSession = Depends(get_session)
 ):
     user = await user_service.get_user_by_email(login_data.email, session)
     if user is None or not await run_in_threadpool(verify_password, login_data.password, user.password_hash):
         raise InvalidCredentials()
     if not user.is_verified:
-        enqueue_verification(user)
+        await run_in_threadpool(enqueue_verification, user)
     return {"message": "Verification requested if the account still needs it."}
 
 
@@ -171,7 +172,9 @@ async def password_reset_request(
     user = await user_service.get_user_by_email(email_data.email, session)
     if user is not None:
         link = email_link("password-reset-confirm", create_password_reset_token(user))
-        enqueue_email([email_data.email], "Reset your password", f'<a href="{link}">Reset password</a>')
+        await run_in_threadpool(
+            enqueue_email, [user.email.strip()], "Reset your password", f'<a href="{link}">Reset password</a>'
+        )
     return {"message": "Please check your email for instructions to reset your password"}
 
 

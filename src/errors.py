@@ -139,7 +139,11 @@ def register_all_errors(app: FastAPI):
         PasswordMismatch,
         create_exception_handler(
             status_code=status.HTTP_400_BAD_REQUEST,
-            initial_detail={"message": "Passwords do not match", "error_code": "password_mismatch"},
+            initial_detail={
+                "message": "Passwords do not match",
+                "error_code": "password_mismatch",
+                "detail": "Passwords do not match",
+            },
         ),
     )
 

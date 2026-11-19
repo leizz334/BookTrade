@@ -11,13 +11,17 @@ depends_on = None
 
 
 def upgrade():
-    connection = op.get_bind()
     for field in ("email", "username"):
         identity = f"lower(btrim({field}))"
-        if connection.scalar(sa.text(
-            f"SELECT EXISTS (SELECT 1 FROM users GROUP BY {identity} HAVING count(*) > 1)"
-        )):
-            raise RuntimeError(f"Resolve duplicate normalized users.{field} before upgrading")
+        op.execute(f"""
+            DO $booktrade_auth$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM users GROUP BY {identity} HAVING count(*) > 1) THEN
+                    RAISE EXCEPTION 'Resolve duplicate normalized users.{field} before upgrading';
+                END IF;
+            END;
+            $booktrade_auth$
+        """)
         op.create_index(
             f"uq_users_{field}_normalized", "users", [sa.text(identity)], unique=True
         )

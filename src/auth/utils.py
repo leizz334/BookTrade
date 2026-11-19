@@ -33,7 +33,10 @@ def generate_passwd_hash(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return passwd_context.verify(password, password_hash)
+    try:
+        return passwd_context.verify(password, password_hash)
+    except (TypeError, ValueError):
+        return False
 
 
 def credential_fingerprint(password_hash: str) -> str:
