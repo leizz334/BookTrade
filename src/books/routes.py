@@ -3,24 +3,22 @@ from typing import List
 from fastapi import APIRouter, Depends, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.auth.dependencies import AccessTokenBearer, RoleChecker
-from src.auth.utils import TokenClaims
+from src.auth.dependencies import RoleChecker, get_current_user
 from src.books.service import BookService
 from src.db.main import get_session
+from src.db.models import User
 
 from .schemas import Book, BookCreateModel, BookDetailModel, BookUpdateModel
 from src.errors import BookNotFound
 
 book_router = APIRouter()
 book_service = BookService()
-acccess_token_bearer = AccessTokenBearer()
 role_checker = Depends(RoleChecker(["admin", "user"]))
 
 
 @book_router.get("/", response_model=List[Book], dependencies=[role_checker])
 async def get_all_books(
     session: AsyncSession = Depends(get_session),
-    _: TokenClaims = Depends(acccess_token_bearer),
 ):
     books = await book_service.get_all_books(session)
     return books
@@ -32,7 +30,6 @@ async def get_all_books(
 async def get_user_book_submissions(
     user_uid: str,
     session: AsyncSession = Depends(get_session),
-    _: TokenClaims = Depends(acccess_token_bearer),
 ):
     books = await book_service.get_user_books(user_uid, session)
     return books
@@ -47,10 +44,9 @@ async def get_user_book_submissions(
 async def create_a_book(
     book_data: BookCreateModel,
     session: AsyncSession = Depends(get_session),
-    token_details: TokenClaims = Depends(acccess_token_bearer),
+    actor: User = Depends(get_current_user),
 ) -> dict:
-    user_id = token_details.sub
-    new_book = await book_service.create_book(book_data, user_id, session)
+    new_book = await book_service.create_book(book_data, actor.uid, session)
     return new_book
 
 
@@ -60,7 +56,6 @@ async def create_a_book(
 async def get_book(
     book_uid: str,
     session: AsyncSession = Depends(get_session),
-    _: TokenClaims = Depends(acccess_token_bearer),
 ) -> dict:
     book = await book_service.get_book(book_uid, session)
 
@@ -75,9 +70,9 @@ async def update_book(
     book_uid: str,
     book_update_data: BookUpdateModel,
     session: AsyncSession = Depends(get_session),
-    _: TokenClaims = Depends(acccess_token_bearer),
+    actor: User = Depends(get_current_user),
 ) -> dict:
-    updated_book = await book_service.update_book(book_uid, book_update_data, session)
+    updated_book = await book_service.update_book(book_uid, book_update_data, session, actor=actor)
 
     if updated_book is None:
         raise BookNotFound()
@@ -91,9 +86,9 @@ async def update_book(
 async def delete_book(
     book_uid: str,
     session: AsyncSession = Depends(get_session),
-    _: TokenClaims = Depends(acccess_token_bearer),
+    actor: User = Depends(get_current_user),
 ):
-    book_to_delete = await book_service.delete_book(book_uid, session)
+    book_to_delete = await book_service.delete_book(book_uid, session, actor=actor)
 
     if book_to_delete is None:
         raise BookNotFound()

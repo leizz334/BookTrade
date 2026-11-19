@@ -3,8 +3,9 @@ from fastapi.exceptions import HTTPException
 from sqlmodel import desc, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.auth.dependencies import require_owner_or_admin
 from src.books.service import BookService
-from src.db.models import Tag
+from src.db.models import Tag, User
 
 from .schemas import TagAddModel, TagCreateModel
 from src.errors import BookNotFound, TagNotFound, TagAlreadyExists
@@ -29,7 +30,7 @@ class TagService:
         return result.all()
 
     async def add_tags_to_book(
-        self, book_uid: str, tag_data: TagAddModel, session: AsyncSession
+        self, book_uid: str, tag_data: TagAddModel, session: AsyncSession, *, actor: User
     ):
         """Add tags to a book"""
 
@@ -37,6 +38,7 @@ class TagService:
 
         if not book:
             raise BookNotFound()
+        require_owner_or_admin(actor, book.user_uid)
 
         for tag_item in tag_data.tags:
             result = await session.exec(select(Tag).where(Tag.name == tag_item.name))
@@ -103,7 +105,7 @@ class TagService:
     async def delete_tag(self, tag_uid: str, session: AsyncSession):
         """Delete a tag"""
 
-        tag = self.get_tag_by_uid(tag_uid,session)
+        tag = await self.get_tag_by_uid(tag_uid, session)
 
         if not tag:
             raise TagNotFound()

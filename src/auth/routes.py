@@ -58,16 +58,16 @@ role_checker = RoleChecker(["admin", "user"])
 # Bearer Token
 
 
-@auth_router.post("/send_mail")
+@auth_router.post("/send_mail", dependencies=[Depends(RoleChecker(["admin"]))])
 async def send_mail(emails: EmailModel):
     emails = emails.addresses
 
     html = "<h1>Welcome to the app</h1>"
     subject = "Welcome to our app"
 
-    send_email.delay(emails, subject, html)
+    await run_in_threadpool(enqueue_email, emails, subject, html)
 
-    return {"message": "Email sent successfully"}
+    return {"message": "Email queued successfully"}
 
 
 def enqueue_email(recipients: list[str], subject: str, body: str) -> None:

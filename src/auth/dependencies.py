@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from hmac import compare_digest
+from uuid import UUID
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPBearer
@@ -75,3 +76,10 @@ class RoleChecker:
         if current_user.role not in self.allowed_roles:
             raise InsufficientPermission()
         return True
+
+
+
+def require_owner_or_admin(actor: User, owner_uid: UUID | None) -> None:
+    if actor.role == "admin" or (actor.role == "user" and owner_uid is not None and actor.uid == owner_uid):
+        return
+    raise InsufficientPermission()

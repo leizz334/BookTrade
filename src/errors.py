@@ -76,6 +76,10 @@ class BookNotFound(BooklyException):
     pass
 
 
+class ReviewNotFound(BooklyException):
+    pass
+
+
 class TagNotFound(BooklyException):
     """Tag Not found"""
 
@@ -249,6 +253,13 @@ def register_all_errors(app: FastAPI):
                 "message": "You do not have enough permissions to perform this action",
                 "error_code": "insufficient_permissions",
             },
+        ),
+    )
+    app.add_exception_handler(
+        ReviewNotFound,
+        create_exception_handler(
+            status_code=status.HTTP_404_NOT_FOUND,
+            initial_detail={"message": "Review not found", "error_code": "review_not_found"},
         ),
     )
     app.add_exception_handler(

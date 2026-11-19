@@ -5,9 +5,11 @@ from fastapi.exceptions import HTTPException
 from sqlmodel import desc, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.auth.dependencies import require_owner_or_admin
 from src.auth.service import UserService
 from src.books.service import BookService
-from src.db.models import Review
+from src.db.models import Review, User
+from src.errors import ReviewNotFound
 
 from .schemas import ReviewCreateModel
 
@@ -68,20 +70,10 @@ class ReviewService:
 
         return result.all()
 
-    async def delete_review_to_from_book(
-        self, review_uid: str, user_email: str, session: AsyncSession
-    ):
-        user = await user_service.get_user_by_email(user_email, session)
-
+    async def delete_review(self, review_uid: str, session: AsyncSession, *, actor: User):
         review = await self.get_review(review_uid, session)
-
-        if not review or (review.user != user):
-            raise HTTPException(
-                detail="Cannot delete this review",
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
-
-        session.delete(review)
-
+        if review is None:
+            raise ReviewNotFound()
+        require_owner_or_admin(actor, review.user_uid)
+        await session.delete(review)
         await session.commit()
-

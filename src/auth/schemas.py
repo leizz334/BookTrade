@@ -58,7 +58,7 @@ class UserLoginModel(BaseModel):
 
 
 class EmailModel(BaseModel):
-    addresses: list[str]
+    addresses: list[AccountEmail] = Field(min_length=1, max_length=10)
 
 
 class PasswordResetRequestModel(BaseModel):

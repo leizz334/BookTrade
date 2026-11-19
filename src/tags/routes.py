@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 
-from src.auth.dependencies import RoleChecker
+from src.auth.dependencies import RoleChecker, get_current_user
 from src.books.schemas import Book
 from src.db.main import get_session
+from src.db.models import User
 
 from .schemas import TagAddModel, TagCreateModel, TagModel
 from .service import TagService
@@ -14,6 +15,7 @@ from .service import TagService
 tags_router = APIRouter()
 tag_service = TagService()
 user_role_checker = Depends(RoleChecker(["user", "admin"]))
+admin_role_checker = Depends(RoleChecker(["admin"]))
 
 
 @tags_router.get("/", response_model=List[TagModel], dependencies=[user_role_checker])
@@ -42,18 +44,21 @@ async def add_tag(
     "/book/{book_uid}/tags", response_model=Book, dependencies=[user_role_checker]
 )
 async def add_tags_to_book(
-    book_uid: str, tag_data: TagAddModel, session: AsyncSession = Depends(get_session)
+    book_uid: str,
+    tag_data: TagAddModel,
+    session: AsyncSession = Depends(get_session),
+    actor: User = Depends(get_current_user),
 ) -> Book:
 
     book_with_tag = await tag_service.add_tags_to_book(
-        book_uid=book_uid, tag_data=tag_data, session=session
+        book_uid=book_uid, tag_data=tag_data, session=session, actor=actor
     )
 
     return book_with_tag
 
 
 @tags_router.put(
-    "/{tag_uid}", response_model=TagModel, dependencies=[user_role_checker]
+    "/{tag_uid}", response_model=TagModel, dependencies=[admin_role_checker]
 )
 async def update_tag(
     tag_uid: str,
@@ -68,7 +73,7 @@ async def update_tag(
 @tags_router.delete(
     "/{tag_uid}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[user_role_checker],
+    dependencies=[admin_role_checker],
 )
 async def delete_tag(
     tag_uid: str, session: AsyncSession = Depends(get_session)

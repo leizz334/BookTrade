@@ -1,9 +1,11 @@
 from datetime import datetime
+from uuid import UUID
 
 from sqlmodel import desc, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.db.models import Book
+from src.auth.dependencies import require_owner_or_admin
+from src.db.models import Book, User
 
 from .schemas import BookCreateModel, BookUpdateModel
 
@@ -37,7 +39,7 @@ class BookService:
         return book if book is not None else None
 
     async def create_book(
-        self, book_data: BookCreateModel, user_uid: str, session: AsyncSession
+        self, book_data: BookCreateModel, user_uid: UUID, session: AsyncSession
     ):
         book_data_dict = book_data.model_dump()
 
@@ -56,11 +58,12 @@ class BookService:
         return new_book
 
     async def update_book(
-        self, book_uid: str, update_data: BookUpdateModel, session: AsyncSession
+        self, book_uid: str, update_data: BookUpdateModel, session: AsyncSession, *, actor: User
     ):
         book_to_update = await self.get_book(book_uid, session)
 
         if book_to_update is not None:
+            require_owner_or_admin(actor, book_to_update.user_uid)
             update_data_dict = update_data.model_dump()
 
             for k, v in update_data_dict.items():
@@ -72,10 +75,11 @@ class BookService:
         else:
             return None
 
-    async def delete_book(self, book_uid: str, session: AsyncSession):
+    async def delete_book(self, book_uid: str, session: AsyncSession, *, actor: User):
         book_to_delete = await self.get_book(book_uid, session)
 
         if book_to_delete is not None:
+            require_owner_or_admin(actor, book_to_delete.user_uid)
             await session.delete(book_to_delete)
 
             await session.commit()
