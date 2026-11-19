@@ -16,6 +16,8 @@ export function buildRouter(auth: ReturnType<typeof useAuth>, history: RouterHis
       { path: '/', name: 'home', component: () => import('./views/HomeView.vue'), meta: { title: '发现好书' } },
       { path: '/books', name: 'catalog', component: () => import('./views/CatalogView.vue'), meta: { title: '探寻书目' } },
       { path: '/books/:uid', name: 'book', component: () => import('./views/BookDetailView.vue'), meta: { title: '图书详情' } },
+      { path: '/market', name: 'market', component: () => import('./views/MarketView.vue'), meta: { title: '二手书市' } },
+      { path: '/listings/:uid', name: 'listing', component: () => import('./views/ListingDetailView.vue'), meta: { title: '商品详情' } },
       { path: '/login', name: 'login', component: accountView, meta: { title: '登录' } },
       { path: '/signup', name: 'signup', component: accountView, meta: { title: '注册' } },
       { path: '/forgot', name: 'forgot', component: accountView, meta: { title: '找回密码' } },
@@ -25,7 +27,7 @@ export function buildRouter(auth: ReturnType<typeof useAuth>, history: RouterHis
       { path: '/logout', name: 'logout', component: accountView, meta: { title: '退出登录', auth: true } },
       { path: '/seller', component: () => import('./layouts/DashboardLayout.vue'), meta: { auth: true },
         children: [
-          { path: '', name: 'seller', component: () => import('./views/EntryView.vue'), meta: { title: '卖家中心' } },
+          { path: '', name: 'seller', component: () => import('./views/SellerListingsView.vue'), meta: { title: '卖家中心' } },
           { path: 'books', name: 'seller-books', component: () => import('./views/SellerBooksView.vue'), meta: { title: '我的书目' } },
           { path: 'tags', name: 'seller-tags', component: () => import('./views/TagsAdminView.vue'), meta: { title: '标签管理', admin: true } },
         ] },

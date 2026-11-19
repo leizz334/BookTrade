@@ -101,6 +101,7 @@ async function linkTag() {
             </div>
             <div class="flex gap-3 flex-wrap mt-6">
               <RouterLink to="/market" class="button button-outline">查看二手书市</RouterLink>
+              <RouterLink v-if="auth.authenticated" :to="{ name: 'seller', query: { book: book.uid } }" class="button">上架此书</RouterLink>
               <template v-if="editable">
                 <button class="button button-outline" type="button" @click="editor = true"><Pencil :size="16" /> 编辑书目</button>
                 <button class="button button-outline" type="button" @click="chooseTags">关联标签</button>
