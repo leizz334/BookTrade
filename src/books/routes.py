@@ -10,6 +10,7 @@ from src.db.main import get_session
 from src.db.models import User
 from src.errors import BookNotFound
 
+from .cache import book_detail_cache
 from .schemas import (
     MAX_BOOK_PAGE, Book, BookBrowseQuery, BookCreateModel, BookDetailModel, BookPage, BookUpdateModel,
 )
@@ -70,13 +71,15 @@ async def create_a_book(
 async def get_book(
     book_uid: UUID,
     session: AsyncSession = Depends(get_session),
-) -> dict:
-    book = await book_service.get_book(book_uid, session)
+) -> BookDetailModel:
+    async def load() -> BookDetailModel | None:
+        book = await book_service.get_book(book_uid, session)
+        return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
 
-    if book:
-        return book
-    else:
+    detail = await book_detail_cache.get_or_load(book_uid, load)
+    if detail is None:
         raise BookNotFound()
+    return detail
 
 
 @book_router.patch("/{book_uid}", response_model=Book, dependencies=[role_checker])

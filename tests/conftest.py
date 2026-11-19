@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from src import app
+from src.books.cache import book_detail_cache, cache_redis
 from src.config import Config
 from src.db.main import async_engine
 from src.db import redis as redis_store
@@ -46,6 +47,10 @@ def run_api(identity, monkeypatch):
     monkeypatch.setattr(redis_store, "AUTH_KEY_PREFIX", prefix)
     monkeypatch.setattr(redis_store, "token_blocklist", redis_store.Redis.from_url(Config.REDIS_URL))
 
+    cache_prefix = f"{Config.REDIS_KEY_PREFIX}pytest:{uuid4()}:"
+    monkeypatch.setattr(book_detail_cache, "prefix", cache_prefix)
+    monkeypatch.setattr(book_detail_cache, "redis", cache_redis(Config.REDIS_URL))
+
     def run(scenario):
         async def execute():
             async with async_engine.connect() as connection:
@@ -69,8 +74,15 @@ def run_api(identity, monkeypatch):
                         if keys:
                             await redis_store.token_blocklist.delete(*keys)
                     finally:
-                        await redis_store.token_blocklist.aclose()
-                        await async_engine.dispose()
+                        try:
+                            cache = book_detail_cache.redis
+                            cache_keys = [key async for key in cache.scan_iter(match=f"{cache_prefix}*")]
+                            if cache_keys:
+                                await cache.delete(*cache_keys)
+                        finally:
+                            await redis_store.token_blocklist.aclose()
+                            await book_detail_cache.redis.aclose()
+                            await async_engine.dispose()
 
         asyncio.run(execute())
 
