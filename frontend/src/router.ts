@@ -1,9 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import type { RouterHistory } from 'vue-router'
 import type { useAuth } from './stores/auth'
 
-export function buildRouter(auth: ReturnType<typeof useAuth>) {
+const accountView = () => import('./views/AuthView.vue')
+
+export function buildRouter(auth: ReturnType<typeof useAuth>, history: RouterHistory = createWebHistory()) {
   const router = createRouter({
-    history: createWebHistory(),
+    history,
     scrollBehavior(to, from, saved) {
       if (saved) return saved
       if (to.path === from.path) return
@@ -11,7 +14,13 @@ export function buildRouter(auth: ReturnType<typeof useAuth>) {
     },
     routes: [
       { path: '/', name: 'home', component: () => import('./views/HomeView.vue'), meta: { title: '发现好书' } },
-      { path: '/login', name: 'login', component: () => import('./views/EntryView.vue'), meta: { title: '登录' } },
+      { path: '/login', name: 'login', component: accountView, meta: { title: '登录' } },
+      { path: '/signup', name: 'signup', component: accountView, meta: { title: '注册' } },
+      { path: '/forgot', name: 'forgot', component: accountView, meta: { title: '找回密码' } },
+      { path: '/resend', name: 'resend', component: accountView, meta: { title: '重发验证' } },
+      { path: '/verify/:token?', name: 'verify', component: accountView, meta: { title: '验证邮箱' } },
+      { path: '/password-reset-confirm/:token', name: 'reset', component: accountView, meta: { title: '重置密码' } },
+      { path: '/logout', name: 'logout', component: accountView, meta: { title: '退出登录', auth: true } },
       { path: '/seller', component: () => import('./layouts/DashboardLayout.vue'), meta: { auth: true },
         children: [{ path: '', name: 'seller', component: () => import('./views/EntryView.vue'), meta: { title: '卖家中心' } }] },
       { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('./views/EntryView.vue'), meta: { title: '页面不存在' } },

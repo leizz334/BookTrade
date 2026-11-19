@@ -14,6 +14,10 @@ watch(() => auth.authenticated, (active) => {
 </script>
 
 <template>
-  <PublicLayout><RouterView /></PublicLayout>
+  <PublicLayout>
+    <RouterView v-slot="{ Component, route: current }">
+      <component :is="Component" :key="current.name" />
+    </RouterView>
+  </PublicLayout>
   <Toast position="bottom-right" />
 </template>
