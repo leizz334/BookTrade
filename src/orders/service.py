@@ -3,7 +3,7 @@ from hashlib import sha256
 from hmac import digest
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, update
+from sqlalchemy import func, literal_column, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -176,31 +176,57 @@ class OrderService:
         if not needs_cancellation(order.status):
             return order_response(order, item)
 
-        now = datetime.now(UTC)
-        await self.settle_reservation(item, session, now=now, return_stock=True)
-        order.status = OrderStatus.CANCELLED
-        order.update_at = now
-        await session.flush()
+        await self.cancel_locked_order(order, item, session)
         result = order_response(order, item)
         await session.commit()
         return result
 
+    async def cancel_locked_order(self, order: Order, item: OrderItem, session: AsyncSession) -> None:
+        cancelled_at = await self.settle_reservation(item, session, return_stock=True)
+        order.status = OrderStatus.CANCELLED
+        order.update_at = cancelled_at
+        await session.flush()
+
+    async def cancel_next_expired(self, session: AsyncSession) -> float | None:
+        query = (
+            LOCKED_ORDERS.where(
+                Order.status == literal_column("'PENDING_PAYMENT'"),
+                Order.expires_at <= func.statement_timestamp(),
+            )
+            .order_by(Order.expires_at, Order.uid)
+            .limit(1)
+            .with_for_update(of=Order, skip_locked=True)
+        )
+        row = (await session.exec(query)).one_or_none()
+        if row is None:
+            return None
+        order, item = row
+        await self.cancel_locked_order(order, item, session)
+        delay = (order.update_at - order.expires_at).total_seconds()
+        await session.commit()
+        return delay
+
     async def settle_reservation(
-        self, item: OrderItem, session: AsyncSession, *, now: datetime, return_stock: bool,
-    ) -> None:
+        self, item: OrderItem, session: AsyncSession, *, return_stock: bool,
+    ) -> datetime:
         listings = Listing.__table__.c
-        changes = {"reserved_stock": listings.reserved_stock - item.quantity, "update_at": now}
+        changes = {
+            "reserved_stock": listings.reserved_stock - item.quantity,
+            "update_at": func.clock_timestamp(),
+        }
         if return_stock:
             changes["stock"] = listings.stock + item.quantity
         release = (
             update(Listing.__table__)
             .where(listings.uid == item.listing_uid, listings.reserved_stock >= item.quantity)
             .values(**changes)
-            .returning(listings.uid)
+            .returning(func.clock_timestamp())
         )
         connection = await session.connection()
-        if (await connection.execute(release)).scalar_one_or_none() is None:
+        updated_at = (await connection.execute(release)).scalar_one_or_none()
+        if updated_at is None:
             raise RuntimeError("Order reservation does not match listing inventory")
+        return updated_at
 
     async def confirm_payment(self, data: SimulatedPaymentModel, session: AsyncSession) -> PaymentReceipt:
         row = (await session.exec(LOCKED_ORDERS.where(Order.uid == data.order_uid))).one_or_none()
@@ -231,9 +257,16 @@ class OrderService:
             # A payment for a different order may have claimed this transaction ID concurrently.
             return payment_receipt(await session.get_one(OrderPayment, data.txn_id), data)
 
-        await self.settle_reservation(item, session, now=now, return_stock=False)
+        paid_at = await self.settle_reservation(item, session, return_stock=False)
+        # A callback can cross the deadline while waiting for transaction or inventory locks.
+        if paid_at >= order.expires_at:
+            raise OrderExpired()
+        await connection.execute(
+            update(OrderPayment.__table__).where(OrderPayment.txn_id == data.txn_id).values(paid_at=paid_at)
+        )
+        payment.paid_at = paid_at
         order.status = OrderStatus.PAID
-        order.update_at = now
+        order.update_at = paid_at
         await session.flush()
         receipt = payment_receipt(payment, data)
         await session.commit()

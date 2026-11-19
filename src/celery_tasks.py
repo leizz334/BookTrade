@@ -1,10 +1,26 @@
-from celery import Celery
-from src.mail import mail, create_message
+import asyncio
+
 from asgiref.sync import async_to_sync
+from celery import Celery
+from celery.utils.log import get_task_logger
+
+from src.config import Config
+from src.mail import create_message, mail
+from src.orders.tasks import scan_expired_orders
 
 c_app = Celery()
 
 c_app.config_from_object("src.config")
+
+EXPIRY_TASK = "booktrade.orders.expire"
+logger = get_task_logger(__name__)
+c_app.conf.beat_schedule = {
+    "expire-unpaid-orders": {
+        "task": EXPIRY_TASK,
+        "schedule": Config.ORDER_EXPIRY_INTERVAL_SECONDS,
+        "options": {"expires": Config.ORDER_EXPIRY_INTERVAL_SECONDS * 3},
+    },
+}
 
 
 @c_app.task()
@@ -14,3 +30,16 @@ def send_email(recipients: list[str], subject: str, body: str):
 
     async_to_sync(mail.send_message)(message)
     print("Email sent")
+
+
+@c_app.task(name=EXPIRY_TASK, ignore_result=True, acks_late=True, reject_on_worker_lost=True)
+def expire_orders(batch_size: int | None = None) -> dict[str, int | float]:
+    limit = Config.ORDER_EXPIRY_BATCH_SIZE if batch_size is None else batch_size
+    if not 1 <= limit <= 500:
+        raise ValueError("Order expiry batch size must be between 1 and 500")
+    result = asyncio.run(scan_expired_orders(limit))
+    logger.info(
+        "Expired orders cancelled=%d max_delay_seconds=%.3f",
+        result["cancelled_count"], result["max_delay_seconds"],
+    )
+    return result

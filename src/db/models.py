@@ -180,6 +180,10 @@ class Order(SQLModel, table=True):
         CheckConstraint("status IN ('PENDING_PAYMENT', 'PAID', 'CANCELLED')", name="ck_orders_status"),
         CheckConstraint("expires_at > created_at", name="ck_orders_expiry"),
         Index("ix_orders_buyer_created_uid", "buyer_uid", "created_at", "uid"),
+        Index(
+            "ix_orders_pending_expiry", "expires_at", "uid",
+            postgresql_where=text("status = 'PENDING_PAYMENT'"),
+        ),
     )
 
     uid: uuid.UUID = Field(

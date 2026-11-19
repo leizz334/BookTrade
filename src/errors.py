@@ -163,12 +163,12 @@ class AccountNotVerified(Exception):
     pass
 
 def create_exception_handler(
-    status_code: int, initial_detail: Any
+    status_code: int, initial_detail: Any, *, authentication_challenge: str = "Bearer",
 ) -> Callable[[Request, Exception], JSONResponse]:
 
     async def exception_handler(request: Request, exc: BooklyException):
 
-        headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+        headers = {"WWW-Authenticate": authentication_challenge} if status_code == 401 else None
         return JSONResponse(content=initial_detail, status_code=status_code, headers=headers)
 
     return exception_handler
@@ -400,7 +400,10 @@ def register_all_errors(app: FastAPI):
     )
     app.add_exception_handler(
         InvalidPaymentSignature,
-        create_exception_handler(401, {"message": "Invalid simulated payment signature", "error_code": "invalid_payment_signature"}),
+        create_exception_handler(
+            401, {"message": "Invalid simulated payment signature", "error_code": "invalid_payment_signature"},
+            authentication_challenge='HMAC realm="simulated-payment"',
+        ),
     )
     app.add_exception_handler(
         SimulatedPaymentUnavailable,

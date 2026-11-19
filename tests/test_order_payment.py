@@ -84,6 +84,7 @@ def test_callback_requires_signature_and_calculates_amount_from_snapshot(
             for auth in ({}, buyer_headers, admin_headers, {SIGNATURE_HEADER: "0" * 64}):
                 rejected = await pay(client, payload, auth)
                 assert rejected.status_code == 401 and rejected.json()["error_code"] == "invalid_payment_signature"
+                assert rejected.headers["WWW-Authenticate"] == 'HMAC realm="simulated-payment"'
             wrong_amount = {**payload, "amount_cents": 1}
             assert (await pay(client, wrong_amount, signed_headers(payload))).status_code == 401
             rejected = await pay(client, wrong_amount)

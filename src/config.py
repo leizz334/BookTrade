@@ -1,4 +1,4 @@
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     DOMAIN: str
     PUBLIC_BASE_URL: str = ""
     SIMULATED_PAYMENT_SECRET: SecretStr | None = None
+    ORDER_EXPIRY_INTERVAL_SECONDS: int = Field(default=30, ge=1, le=3600)
+    ORDER_EXPIRY_BATCH_SIZE: int = Field(default=100, ge=1, le=500)
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
