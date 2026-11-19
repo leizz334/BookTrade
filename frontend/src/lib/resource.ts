@@ -29,7 +29,7 @@ export function useResource<T>(loader: (signal: AbortSignal) => Promise<T>) {
   return { data, busy, issue, reload }
 }
 
-export function useAction() {
+export function useAction({ inlineError = false } = {}) {
   const toast = useToast()
   const busy = ref(false)
   const issue = ref('')
@@ -43,7 +43,7 @@ export function useAction() {
       return { ok: true as const, result }
     } catch (error) {
       issue.value = describeError(error).message
-      toast.add({ severity: 'error', summary: issue.value, life: 4200 })
+      if (!inlineError) toast.add({ severity: 'error', summary: issue.value, life: 4200 })
       return { ok: false as const }
     } finally { busy.value = false }
   }

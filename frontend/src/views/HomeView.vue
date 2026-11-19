@@ -52,7 +52,7 @@ function search() { void router.push({ path: '/books', query: query.value.trim()
         <div><p class="eyebrow mb-2">二手书市</p><h2>继续流转的好书</h2></div>
         <RouterLink to="/market" class="button button-outline">前往书市 <ArrowUpRight :size="16" /></RouterLink>
       </div>
-      <ListingGallery v-if="hasFeatured" />
+      <ListingGallery v-if="hasFeatured" :limit="4" />
       <p v-else class="muted">使用卖家分享的链接查看商品、价格与库存。</p>
     </div>
   </section>

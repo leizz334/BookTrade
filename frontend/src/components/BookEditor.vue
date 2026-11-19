@@ -15,7 +15,7 @@ const fields: { name: 'title' | 'author' | 'publisher' | 'language'; label: stri
   { name: 'title', label: '书名', max: 255 }, { name: 'author', label: '作者', max: 255 },
   { name: 'publisher', label: '出版社', max: 255 }, { name: 'language', label: '语言', max: 35 },
 ]
-const { perform, actionBusy, actionIssue } = useAction()
+const { perform, actionBusy, actionIssue } = useAction({ inlineError: true })
 watch(visible, (open) => {
   if (!open) return
   const book = props.book

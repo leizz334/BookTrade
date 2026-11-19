@@ -20,6 +20,10 @@ app.use(pinia)
 const auth = useAuth(pinia)
 installSession({ access: () => auth.tokens?.access_token, epoch: () => auth.epoch, refresh: auth.refresh })
 app.use(buildRouter(auth))
-app.use(PrimeVue, { theme: { preset, options: { darkModeSelector: '.booktrade-dark' } }, ripple: false })
+app.use(PrimeVue, {
+  theme: { preset, options: { darkModeSelector: '.booktrade-dark' } },
+  locale: { aria: { close: '关闭' }, emptyMessage: '暂无记录' },
+  ripple: false,
+})
 app.use(ToastService)
 app.mount('#app')

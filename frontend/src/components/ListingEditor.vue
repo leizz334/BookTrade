@@ -15,7 +15,7 @@ const title = { create: '发布商品', price: '修改价格', restock: '补货'
 const book = ref('')
 const price = ref('')
 const quantity = ref<number | string>(0)
-const { actionBusy, actionIssue, perform } = useAction()
+const { actionBusy, actionIssue, perform } = useAction({ inlineError: true })
 
 watch(open, (visible) => {
   if (!visible) return

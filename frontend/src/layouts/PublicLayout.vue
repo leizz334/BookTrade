@@ -7,7 +7,11 @@ import { useAuth } from '../stores/auth'
 const auth = useAuth()
 const route = useRoute()
 const mobile = ref(false)
-watch(() => route.fullPath, () => { mobile.value = false })
+const menu = ref<HTMLDetailsElement>()
+watch(() => route.fullPath, () => {
+  mobile.value = false
+  if (menu.value) menu.value.open = false
+})
 </script>
 
 <template>
@@ -24,7 +28,7 @@ watch(() => route.fullPath, () => { mobile.value = false })
       </nav>
       <div class="header-actions">
         <RouterLink to="/books" class="icon-button header-search" aria-label="搜索书目"><Search :size="19" /></RouterLink>
-        <details v-if="auth.authenticated" class="account-menu">
+        <details v-if="auth.authenticated" ref="menu" class="account-menu">
           <summary><CircleUserRound :size="19" /><span>{{ auth.profile?.first_name }}</span></summary>
           <div class="account-links">
             <RouterLink to="/orders">我的订单</RouterLink>

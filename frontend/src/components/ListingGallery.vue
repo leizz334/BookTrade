@@ -8,8 +8,8 @@ import { featuredIds, formatCents } from '../lib/market'
 import { useResource } from '../lib/resource'
 import BookCover from './BookCover.vue'
 import ResourceState from './ResourceState.vue'
-defineProps<{ showEmpty?: boolean }>()
-const enabled = featuredIds()
+const props = defineProps<{ showEmpty?: boolean; limit?: number }>()
+const enabled = featuredIds().slice(0, props.limit ?? 8)
 const { data, busy, issue, reload } = useResource(async (signal) => {
   const results = await Promise.all(enabled.map(async (uid) => {
     try {
@@ -27,7 +27,7 @@ onMounted(reload)
 
 <template>
   <ResourceState v-if="enabled.length || showEmpty" :busy="busy" :issue="issue" :empty="!data?.length" :tiles="enabled.length || 1"
-    empty-text="暫无精选商品，可使用商品编号查看分享的在售商品。" @retry="reload">
+    empty-text="暂无精选商品，可使用商品编号查看分享的在售商品。" @retry="reload">
     <div class="book-grid">
       <RouterLink v-for="{ book, listing } in data" :key="listing.uid" class="book-card" :to="{ name: 'listing', params: { uid: listing.uid } }">
         <BookCover :uid="book.uid" :title="book.title" :author="book.author" />
