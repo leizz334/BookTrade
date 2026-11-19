@@ -49,3 +49,8 @@ async def get_my_orders(
 @order_router.get("/{order_uid}", response_model=OrderModel, dependencies=[buyer_roles])
 async def get_order(order_uid: UUID, session: Session, actor: Actor) -> OrderModel:
     return await order_service.get_order(order_uid, session, actor=actor)
+
+
+@order_router.post("/{order_uid}/cancel", response_model=OrderModel, dependencies=[buyer_roles])
+async def cancel_order(order_uid: UUID, session: Session, actor: Actor) -> OrderModel:
+    return await order_service.cancel_order(order_uid, session, actor=actor)

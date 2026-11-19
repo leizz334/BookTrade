@@ -112,6 +112,10 @@ class OrderNotFound(BooklyException):
     pass
 
 
+class OrderStateConflict(BooklyException):
+    pass
+
+
 class ReviewNotFound(BooklyException):
     pass
 
@@ -362,6 +366,16 @@ def register_all_errors(app: FastAPI):
         create_exception_handler(
             status_code=status.HTTP_404_NOT_FOUND,
             initial_detail={"message": "Order not found", "error_code": "order_not_found"},
+        ),
+    )
+    app.add_exception_handler(
+        OrderStateConflict,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={
+                "message": "Order cannot be cancelled from its current status",
+                "error_code": "order_state_conflict",
+            },
         ),
     )
     app.add_exception_handler(

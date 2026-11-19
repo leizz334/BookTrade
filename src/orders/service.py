@@ -11,10 +11,12 @@ from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, Listing, ListingStatus, Order, OrderItem, OrderStatus, User
 from src.errors import (
     IdempotencyConflict,
+    InsufficientPermission,
     InsufficientStock,
     ListingInactive,
     ListingNotFound,
     OrderNotFound,
+    OrderStateConflict,
     SelfPurchase,
 )
 
@@ -27,6 +29,14 @@ ORDERS_WITH_ITEMS = select(Order, OrderItem).join(OrderItem, OrderItem.order_uid
 
 def request_fingerprint(data: OrderCreateModel) -> str:
     return sha256(f"{data.listing_uid}:{data.quantity}".encode("ascii")).hexdigest()
+
+
+def needs_cancellation(status: str) -> bool:
+    if status == OrderStatus.CANCELLED:
+        return False
+    if status != OrderStatus.PENDING_PAYMENT:
+        raise OrderStateConflict()
+    return True
 
 
 def order_response(order: Order, item: OrderItem) -> OrderModel:
@@ -133,3 +143,44 @@ class OrderService:
         order, item = row
         require_owner_or_admin(actor, order.buyer_uid)
         return order_response(order, item)
+
+    async def cancel_order(self, uid: UUID, session: AsyncSession, *, actor: User) -> OrderModel:
+        # Lock the order before inspecting its state or touching the listing's reservation.
+        query = (
+            ORDERS_WITH_ITEMS.where(Order.uid == uid, Order.buyer_uid == actor.uid)
+            .with_for_update(of=Order)
+            .execution_options(populate_existing=True)
+        )
+        row = (await session.exec(query)).one_or_none()
+        if row is None:
+            existing = (await session.exec(select(Order.uid).where(Order.uid == uid))).one_or_none()
+            if existing is None:
+                raise OrderNotFound()
+            raise InsufficientPermission()
+
+        order, item = row
+        if not needs_cancellation(order.status):
+            return order_response(order, item)
+
+        now = datetime.now(UTC)
+        listings = Listing.__table__.c
+        # Return the reservation to the original listing, including listings that are no longer active.
+        restock = (
+            update(Listing.__table__)
+            .where(listings.uid == item.listing_uid, listings.reserved_stock >= item.quantity)
+            .values(
+                stock=listings.stock + item.quantity,
+                reserved_stock=listings.reserved_stock - item.quantity,
+                update_at=now,
+            )
+            .returning(listings.uid)
+        )
+        connection = await session.connection()
+        if (await connection.execute(restock)).scalar_one_or_none() is None:
+            raise RuntimeError("Order reservation does not match listing inventory")
+        order.status = OrderStatus.CANCELLED
+        order.update_at = now
+        await session.flush()
+        result = order_response(order, item)
+        await session.commit()
+        return result
