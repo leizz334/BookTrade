@@ -7,9 +7,25 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, Listing, ListingStatus, User
-from src.errors import BookNotFound, ListingAlreadyActive, ListingNotFound
+from src.errors import (
+    BookNotFound,
+    InsufficientStock,
+    ListingAlreadyActive,
+    ListingInactive,
+    ListingNotFound,
+    StockLimitExceeded,
+)
 
-from .schemas import MAX_LISTING_PAGE, ListingCreateModel, ListingPage, ListingPriceModel
+from .schemas import MAX_INTEGER, MAX_LISTING_PAGE, ListingCreateModel, ListingPage, ListingPriceModel
+
+
+def adjusted_stock(available: int, delta: int) -> int:
+    result = available + delta
+    if result < 0:
+        raise InsufficientStock()
+    if result > MAX_INTEGER:
+        raise StockLimitExceeded()
+    return result
 
 
 class ListingService:
@@ -79,5 +95,19 @@ class ListingService:
         if listing.status == ListingStatus.ACTIVE:
             listing.status = ListingStatus.INACTIVE
             listing.update_at = datetime.now(UTC)
+        await session.commit()
+        return listing
+
+
+
+    async def adjust_stock(
+        self, uid: UUID, delta: int, session: AsyncSession, *, actor: User,
+    ) -> Listing:
+        listing = await self.lock_listing_for_management(uid, session, actor=actor)
+        if listing.status != ListingStatus.ACTIVE:
+            raise ListingInactive()
+        # Apply the delta to available units while holding the same row lock as other stock writers.
+        listing.stock = adjusted_stock(listing.stock, delta)
+        listing.update_at = datetime.now(UTC)
         await session.commit()
         return listing

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.db.models import ListingStatus
 
@@ -10,6 +10,7 @@ from src.db.models import ListingStatus
 MAX_LISTING_PAGE = 10_000
 MAX_INTEGER = 2_147_483_647
 PriceCents = Annotated[int, Field(strict=True, gt=0, le=MAX_INTEGER)]
+InitialStock = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
 
 
 class ListingCreateModel(BaseModel):
@@ -17,12 +18,32 @@ class ListingCreateModel(BaseModel):
 
     book_uid: UUID
     price_cents: PriceCents
+    stock: InitialStock = 0
 
 
 class ListingPriceModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     price_cents: PriceCents
+
+
+class StockRestockModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    quantity: Annotated[int, Field(strict=True, gt=0, le=MAX_INTEGER)]
+
+
+class StockAdjustmentModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    delta: Annotated[int, Field(strict=True, ge=-MAX_INTEGER, le=MAX_INTEGER)]
+
+    @field_validator("delta")
+    @classmethod
+    def require_change(cls, delta: int) -> int:
+        if delta == 0:
+            raise ValueError("Stock adjustment must be nonzero")
+        return delta
 
 
 class ListingModel(BaseModel):
@@ -32,6 +53,7 @@ class ListingModel(BaseModel):
     book_uid: UUID
     seller_uid: UUID
     price_cents: int
+    stock: int
     status: ListingStatus
     created_at: datetime
     update_at: datetime

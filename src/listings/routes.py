@@ -8,7 +8,15 @@ from src.auth.dependencies import RoleChecker, get_current_user
 from src.db.main import get_session
 from src.db.models import Listing, User
 
-from .schemas import MAX_LISTING_PAGE, ListingCreateModel, ListingModel, ListingPage, ListingPriceModel
+from .schemas import (
+    MAX_LISTING_PAGE,
+    ListingCreateModel,
+    ListingModel,
+    ListingPage,
+    ListingPriceModel,
+    StockAdjustmentModel,
+    StockRestockModel,
+)
 from .service import ListingService
 
 
@@ -53,3 +61,22 @@ async def update_listing_price(
 )
 async def deactivate_listing(listing_uid: UUID, session: Session, actor: Actor) -> Listing:
     return await listing_service.deactivate(listing_uid, session, actor=actor)
+
+
+
+@listing_router.post(
+    "/{listing_uid}/stock/restock", response_model=ListingModel, dependencies=[seller_roles],
+)
+async def restock_listing(
+    listing_uid: UUID, data: StockRestockModel, session: Session, actor: Actor,
+) -> Listing:
+    return await listing_service.adjust_stock(listing_uid, data.quantity, session, actor=actor)
+
+
+@listing_router.patch(
+    "/{listing_uid}/stock", response_model=ListingModel, dependencies=[seller_roles],
+)
+async def adjust_listing_stock(
+    listing_uid: UUID, data: StockAdjustmentModel, session: Session, actor: Actor,
+) -> Listing:
+    return await listing_service.adjust_stock(listing_uid, data.delta, session, actor=actor)

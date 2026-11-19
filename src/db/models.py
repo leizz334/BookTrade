@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import List, Optional
 
 import sqlalchemy.dialects.postgresql as pg
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, func, text
 from sqlmodel import Column, Field, Relationship, SQLModel
 
 
@@ -126,6 +126,7 @@ class Listing(SQLModel, table=True):
     __tablename__ = "listings"
     __table_args__ = (
         CheckConstraint("price_cents > 0", name="ck_listings_price_positive"),
+        CheckConstraint("stock >= 0", name="ck_listings_stock_nonnegative"),
         CheckConstraint("status IN ('ACTIVE', 'INACTIVE')", name="ck_listings_status"),
         Index(
             "uq_listings_active_seller_book", "seller_uid", "book_uid", unique=True,
@@ -149,6 +150,7 @@ class Listing(SQLModel, table=True):
         )
     )
     price_cents: int
+    stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     status: str = Field(
         default=ListingStatus.ACTIVE,
         sa_column=Column(pg.VARCHAR, nullable=False, server_default=ListingStatus.ACTIVE),

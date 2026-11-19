@@ -88,6 +88,18 @@ class ListingAlreadyActive(BooklyException):
     pass
 
 
+class ListingInactive(BooklyException):
+    pass
+
+
+class InsufficientStock(BooklyException):
+    pass
+
+
+class StockLimitExceeded(BooklyException):
+    pass
+
+
 class ReviewNotFound(BooklyException):
     pass
 
@@ -293,6 +305,27 @@ def register_all_errors(app: FastAPI):
                 "message": "Seller already has an active listing for this book",
                 "error_code": "listing_already_active",
             },
+        ),
+    )
+    app.add_exception_handler(
+        ListingInactive,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={"message": "Listing is inactive", "error_code": "listing_inactive"},
+        ),
+    )
+    app.add_exception_handler(
+        InsufficientStock,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={"message": "Not enough available stock", "error_code": "insufficient_stock"},
+        ),
+    )
+    app.add_exception_handler(
+        StockLimitExceeded,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={"message": "Stock limit exceeded", "error_code": "stock_limit_exceeded"},
         ),
     )
     app.add_exception_handler(
