@@ -100,6 +100,14 @@ class StockLimitExceeded(BooklyException):
     pass
 
 
+class IdempotencyConflict(BooklyException):
+    pass
+
+
+class SelfPurchase(BooklyException):
+    pass
+
+
 class ReviewNotFound(BooklyException):
     pass
 
@@ -326,6 +334,23 @@ def register_all_errors(app: FastAPI):
         create_exception_handler(
             status_code=status.HTTP_409_CONFLICT,
             initial_detail={"message": "Stock limit exceeded", "error_code": "stock_limit_exceeded"},
+        ),
+    )
+    app.add_exception_handler(
+        IdempotencyConflict,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={
+                "message": "Idempotency key was used for a different order",
+                "error_code": "idempotency_conflict",
+            },
+        ),
+    )
+    app.add_exception_handler(
+        SelfPurchase,
+        create_exception_handler(
+            status_code=status.HTTP_403_FORBIDDEN,
+            initial_detail={"message": "Sellers cannot order their own listing", "error_code": "self_purchase"},
         ),
     )
     app.add_exception_handler(

@@ -4,7 +4,7 @@ from enum import StrEnum
 from typing import List, Optional
 
 import sqlalchemy.dialects.postgresql as pg
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, func, text
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func, text
 from sqlmodel import Column, Field, Relationship, SQLModel
 
 
@@ -127,6 +127,8 @@ class Listing(SQLModel, table=True):
     __table_args__ = (
         CheckConstraint("price_cents > 0", name="ck_listings_price_positive"),
         CheckConstraint("stock >= 0", name="ck_listings_stock_nonnegative"),
+        CheckConstraint("reserved_stock >= 0", name="ck_listings_reserved_stock_nonnegative"),
+        CheckConstraint("CAST(stock AS bigint) + reserved_stock <= 2147483647", name="ck_listings_stock_capacity"),
         CheckConstraint("status IN ('ACTIVE', 'INACTIVE')", name="ck_listings_status"),
         Index(
             "uq_listings_active_seller_book", "seller_uid", "book_uid", unique=True,
@@ -151,6 +153,7 @@ class Listing(SQLModel, table=True):
     )
     price_cents: int
     stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    reserved_stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     status: str = Field(
         default=ListingStatus.ACTIVE,
         sa_column=Column(pg.VARCHAR, nullable=False, server_default=ListingStatus.ACTIVE),
@@ -161,3 +164,62 @@ class Listing(SQLModel, table=True):
     update_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     )
+
+
+
+class OrderStatus(StrEnum):
+    PENDING_PAYMENT = "PENDING_PAYMENT"
+    PAID = "PAID"
+    CANCELLED = "CANCELLED"
+
+
+class Order(SQLModel, table=True):
+    __tablename__ = "orders"
+    __table_args__ = (
+        UniqueConstraint("buyer_uid", "idempotency_key", name="uq_orders_buyer_idempotency_key"),
+        CheckConstraint("status IN ('PENDING_PAYMENT', 'PAID', 'CANCELLED')", name="ck_orders_status"),
+        CheckConstraint("expires_at > created_at", name="ck_orders_expiry"),
+        Index("ix_orders_buyer_created_uid", "buyer_uid", "created_at", "uid"),
+    )
+
+    uid: uuid.UUID = Field(
+        sa_column=Column(pg.UUID, nullable=False, primary_key=True, default=uuid.uuid4)
+    )
+    buyer_uid: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID, ForeignKey("users.uid", name="fk_orders_buyer", ondelete="RESTRICT"), nullable=False
+        )
+    )
+    idempotency_key: str = Field(sa_column=Column(String(128), nullable=False))
+    request_hash: str = Field(sa_column=Column(String(64), nullable=False))
+    status: str = Field(sa_column=Column(String, nullable=False))
+    created_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    update_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    expires_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+
+
+class OrderItem(SQLModel, table=True):
+    __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_order_items_quantity"),
+        CheckConstraint("unit_price_cents > 0", name="ck_order_items_price"),
+        CheckConstraint("total_cents = CAST(unit_price_cents AS bigint) * quantity", name="ck_order_items_total"),
+        Index("ix_order_items_listing_uid", "listing_uid"),
+    )
+
+    order_uid: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID, ForeignKey("orders.uid", name="fk_order_items_order", ondelete="CASCADE"), primary_key=True
+        )
+    )
+    listing_uid: uuid.UUID = Field(
+        sa_column=Column(
+            pg.UUID, ForeignKey("listings.uid", name="fk_order_items_listing", ondelete="RESTRICT"), nullable=False
+        )
+    )
+    book_uid: uuid.UUID
+    seller_uid: uuid.UUID
+    book_title: str
+    unit_price_cents: int
+    quantity: int
+    total_cents: int = Field(sa_column=Column(BigInteger, nullable=False))

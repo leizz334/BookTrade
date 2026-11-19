@@ -19,11 +19,11 @@ from src.errors import (
 from .schemas import MAX_INTEGER, MAX_LISTING_PAGE, ListingCreateModel, ListingPage, ListingPriceModel
 
 
-def adjusted_stock(available: int, delta: int) -> int:
+def adjusted_stock(available: int, delta: int, *, reserved: int = 0) -> int:
     result = available + delta
     if result < 0:
         raise InsufficientStock()
-    if result > MAX_INTEGER:
+    if result + reserved > MAX_INTEGER:
         raise StockLimitExceeded()
     return result
 
@@ -98,8 +98,6 @@ class ListingService:
         await session.commit()
         return listing
 
-
-
     async def adjust_stock(
         self, uid: UUID, delta: int, session: AsyncSession, *, actor: User,
     ) -> Listing:
@@ -107,7 +105,7 @@ class ListingService:
         if listing.status != ListingStatus.ACTIVE:
             raise ListingInactive()
         # Apply the delta to available units while holding the same row lock as other stock writers.
-        listing.stock = adjusted_stock(listing.stock, delta)
+        listing.stock = adjusted_stock(listing.stock, delta, reserved=listing.reserved_stock)
         listing.update_at = datetime.now(UTC)
         await session.commit()
         return listing
