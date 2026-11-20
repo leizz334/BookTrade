@@ -8,6 +8,7 @@ import { displayDate, languageLabel } from '../lib/catalog'
 import { useAction, useResource } from '../lib/resource'
 import { useAuth } from '../stores/auth'
 import BookCover from '../components/BookCover.vue'
+import ListingGallery from '../components/ListingGallery.vue'
 import BookEditor from '../components/BookEditor.vue'
 import ConfirmBox from '../components/ConfirmBox.vue'
 import ResourceState from '../components/ResourceState.vue'
@@ -100,7 +101,7 @@ async function linkTag() {
               <span v-for="tag in book.tags" :key="tag.uid" class="book-language"><Bookmark :size="13" class="inline" /> {{ tag.name }}</span>
             </div>
             <div class="flex gap-3 flex-wrap mt-6">
-              <RouterLink to="/market" class="button button-outline">查看二手书市</RouterLink>
+              <a href="#book-offers" class="button button-outline">查看在售商品</a>
               <RouterLink v-if="auth.authenticated" :to="{ name: 'seller', query: { book: book.uid } }" class="button">上架此书</RouterLink>
               <template v-if="editable">
                 <button class="button button-outline" type="button" @click="editor = true"><Pencil :size="16" /> 编辑书目</button>
@@ -110,6 +111,14 @@ async function linkTag() {
             </div>
           </div>
         </div>
+        <section id="book-offers" class="review-section">
+          <div class="section-heading">
+            <div><h2>在售商品</h2><p class="muted mt-2">比较这本书的卖家与报价。</p></div>
+            <RouterLink class="button button-outline" :to="{ name: 'market', query: { book_uid: book.uid } }">全部报价</RouterLink>
+          </div>
+          <ListingGallery :book-uid="book.uid" :limit="3" />
+        </section>
+
         <section class="review-section">
           <div class="section-heading">
             <div><p class="eyebrow mb-2">阅读笔记</p><h2>社区书评 <span class="muted text-sm">({{ book.reviews.length }})</span></h2></div>

@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { ArrowLeft, PackageCheck } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { market } from '../api/market'
-import { catalog } from '../api/catalog'
 import { useAction, useResource } from '../lib/resource'
 import { formatCents } from '../lib/market'
 import { useAuth } from '../stores/auth'
@@ -18,11 +17,8 @@ const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
 const uid = computed(() => String(route.params.uid ?? ''))
-const { data, busy, issue, reload } = useResource(async (signal) => {
-  const listing = await market.detail(uid.value, signal)
-  return { listing, book: await catalog.detail(listing.book_uid, signal) }
-})
-const canManage = computed(() => auth.authenticated && (auth.role === 'admin' || auth.profile?.uid === data.value?.listing.seller_uid))
+const { data, busy, issue, reload } = useResource((signal) => market.detail(uid.value, signal))
+const canManage = computed(() => auth.authenticated && (auth.role === 'admin' || auth.profile?.uid === data.value?.seller_uid))
 const editor = ref(false)
 const confirm = ref(false)
 const operation = ref<ListingOperation>('price')
@@ -44,9 +40,10 @@ async function deactivate() {
         <div class="detail-summary">
           <p class="eyebrow mb-3">商品详情</p>
           <h1>{{ data.book.title }}</h1><p class="muted mt-3">{{ data.book.author }} · {{ data.book.publisher }}</p>
-          <div class="offer-price mt-5">{{ formatCents(data.listing.price_cents) }}</div>
-          <p class="muted mt-3 flex items-center gap-2"><PackageCheck :size="18" /> {{ data.listing.stock > 0 ? '可售 ' + data.listing.stock + ' 件' : '暂时缺货' }}</p>
-          <CheckoutPanel :key="data.listing.uid" :listing="data.listing" />
+          <p class="muted mt-3">卖家 {{ data.seller_username }}</p>
+          <div class="offer-price mt-5">{{ formatCents(data.price_cents) }}</div>
+          <p class="muted mt-3 flex items-center gap-2"><PackageCheck :size="18" /> {{ data.stock > 0 ? '可售 ' + data.stock + ' 件' : '暂时缺货' }}</p>
+          <CheckoutPanel :key="data.uid" :listing="data" />
           <div class="flex gap-2 flex-wrap mt-6">
             <RouterLink class="button button-outline" :to="{ name: 'book', params: { uid: data.book.uid } }">查看书目和书评</RouterLink>
             <template v-if="canManage">
@@ -59,7 +56,7 @@ async function deactivate() {
         </div>
       </div>
     </ResourceState>
-    <ListingEditor v-model="editor" :operation="operation" :listing="data?.listing" @saved="reload" />
+    <ListingEditor v-model="editor" :operation="operation" :listing="data" @saved="reload" />
     <ConfirmBox v-model="confirm" title="下架该商品？" message="下架后，新买家无法提交订单。" action="确认下架" :busy="actionBusy" @confirm="deactivate" />
   </section>
 </template>

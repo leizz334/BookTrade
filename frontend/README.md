@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-打开 `http://127.0.0.1:5180`。Vite 将 `/api` 转发到默认后端 `http://127.0.0.1:8013`。可在环境中设置 `BACKEND_URL`，或把 `.env.example` 复制为 `.env.local` 后修改。公开精选商品可通过 `VITE_FEATURED_LISTINGS` 配置多个逗号分隔的在售商品 UUID。普通用户可通过卖家分享链接浏览商品。站点使用书名和作者生成封面样式，OpenAPI 未提供封面图片或分类字段。按作者和语言筛选，书名和作者可用于搜索。
+打开 `http://127.0.0.1:5180`。Vite 将 `/api` 转发到默认后端 `http://127.0.0.1:8013`。可在环境中设置 `BACKEND_URL`，或把 `.env.example` 复制为 `.env.local` 后修改。公开书市从实时商品列表读取数据，也可使用卖家分享链接直接查看对应商品。站点使用书名和作者生成封面样式，OpenAPI 未提供封面图片或分类字段。按作者和语言筛选，书名和作者可用于搜索。
 
 ```powershell
 npm run typecheck
@@ -64,7 +64,6 @@ python -m dotenv -f .env.test run --no-override -- python -m uvicorn src:app --h
 **窗口 2**，在 `frontend/` 启动 Vite。如果现有开发服务占用端口，可改用其他本地端口，同时更新 `PUBLIC_BASE_URL`、`BACKEND_URL` 和测试的 `BOOKTRADE_E2E_URL`。
 
 ```powershell
-$env:VITE_FEATURED_LISTINGS = ((Get-Content -Raw -Encoding utf8 .e2e-fixture.json | ConvertFrom-Json).featured -join ',')
 npm run dev
 ```
 
@@ -77,7 +76,7 @@ npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-Playwright 报告位于本地 `playwright-report/`。验证和重置链接从隔离 Celery 队列读取，测试期间无需启动该前缀的 Worker 或发送真实邮件。签名回调在 Node 测试进程中生成，实际页面向 FastAPI 查询订单状态。为得到全新的测试账号与商品，重新执行前应先在窗口 1 停止该测试 API，再运行清理命令和播种命令，并重启 Vite 以读取新商品 UUID。
+Playwright 报告位于本地 `playwright-report/`。验证和重置链接从隔离 Celery 队列读取，测试期间无需启动该前缀的 Worker 或发送真实邮件。签名回调在 Node 测试进程中生成，实际页面向 FastAPI 查询订单状态。为得到全新的测试账号与商品，重新执行前应先在窗口 1 停止该测试 API，再运行清理命令和播种命令。
 
 ```powershell
 python -m dotenv -f .env.test run --no-override -- python -m frontend.e2e.fixtures cleanup
@@ -92,5 +91,5 @@ python -m dotenv -f .env.test run -- python -m pytest -q
 - 浏览器导航到邮件中的验证或重置链接时，Vite 开发和预览服务将接收 HTML 的 `GET /api/v1/auth/verify/<token>`、`GET /api/v1/auth/password-reset-confirm/<token>` 跳转到对应 Vue 页面。JSON 请求和 POST 继续转发给 FastAPI。独立静态托管时应在同源网关复用上述规则，并为 Vue 路由提供 SPA 回退。现有 FastAPI 中间件已对验证和重置链接的 Token 脱敏，生产部署时还须核对网关日志。
 - 同源代理避免浏览器跨域配置。实际部署应使用 HTTPS，让 JWT 和用于幂等键的 Web Crypto 在安全上下文中工作。
 - 支付模拟凭证只配置在服务端和隔离验收进程中。买家页展示支付截止时间和 API 返回的状态。超时取消和返库仍由现有 Celery 任务处理。
-- 后端只有公开商品详情与卖家本人列表，书市用配置的精选商品和分享链接展示商品。下架商品继续出现在卖家的列表中，公开详情由后端返回 404。
+- 公开商品 `GET /api/v1/listings/` 支持分页、书目、关键词、库存、价格筛选与排序，返回书目摘要及卖家用户名。原详情默认响应仍可用，`include_context=true` 提供额外信息。下架商品保留在卖家列表中，公开详情返回 404。
 - D-01 集中处理完整 E2E、CI、生产部署验证和 OpenAPI 冻结。

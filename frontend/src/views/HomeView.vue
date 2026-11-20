@@ -3,14 +3,12 @@ import { ArrowUpRight, Search } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
 import { catalog } from '../api/catalog'
 import { useResource } from '../lib/resource'
-import { featuredIds } from '../lib/market'
 import ListingGallery from '../components/ListingGallery.vue'
 import BookCard from '../components/BookCard.vue'
 import ResourceState from '../components/ResourceState.vue'
 import { useRouter } from 'vue-router'
 
 const query = ref('')
-const hasFeatured = featuredIds().length > 0
 const router = useRouter()
 const { data, busy, issue, reload } = useResource((signal) => catalog.list({ page_size: 4 }, signal))
 onMounted(reload)
@@ -52,8 +50,7 @@ function search() { void router.push({ path: '/books', query: query.value.trim()
         <div><p class="eyebrow mb-2">二手书市</p><h2>继续流转的好书</h2></div>
         <RouterLink to="/market" class="button button-outline">前往书市 <ArrowUpRight :size="16" /></RouterLink>
       </div>
-      <ListingGallery v-if="hasFeatured" :limit="4" />
-      <p v-else class="muted">使用卖家分享的链接查看商品、价格与库存。</p>
+      <ListingGallery :limit="4" />
     </div>
   </section>
 </template>

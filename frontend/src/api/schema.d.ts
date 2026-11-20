@@ -349,7 +349,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Browse Listings */
+        get: operations["browse_listings_api_v1_listings__get"];
         put?: never;
         /** Create Listing */
         post: operations["create_listing_api_v1_listings__post"];
@@ -834,6 +835,53 @@ export interface components {
              * @constant
              */
             status: "PAID";
+        };
+        /** PublicListingModel */
+        PublicListingModel: {
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /**
+             * Book Uid
+             * Format: uuid
+             */
+            book_uid: string;
+            /**
+             * Seller Uid
+             * Format: uuid
+             */
+            seller_uid: string;
+            /** Price Cents */
+            price_cents: number;
+            /** Stock */
+            stock: number;
+            status: components["schemas"]["ListingStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Update At
+             * Format: date-time
+             */
+            update_at: string;
+            book: components["schemas"]["Book"];
+            /** Seller Username */
+            seller_username: string;
+        };
+        /** PublicListingPage */
+        PublicListingPage: {
+            /** Items */
+            items: components["schemas"]["PublicListingModel"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Has Next */
+            has_next: boolean;
         };
         /** ResendVerificationModel */
         ResendVerificationModel: {
@@ -1863,6 +1911,43 @@ export interface operations {
             };
         };
     };
+    browse_listings_api_v1_listings__get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                book_uid?: string | null;
+                q?: string | null;
+                in_stock?: boolean | null;
+                max_price_cents?: number | null;
+                sort?: "latest" | "price_asc" | "price_desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicListingPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_listing_api_v1_listings__post: {
         parameters: {
             query?: never;
@@ -1930,7 +2015,9 @@ export interface operations {
     };
     get_listing_api_v1_listings__listing_uid__get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_context?: boolean;
+            };
             header?: never;
             path: {
                 listing_uid: string;
@@ -1945,7 +2032,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListingModel"];
+                    "application/json": components["schemas"]["PublicListingModel"] | components["schemas"]["ListingModel"];
                 };
             };
             /** @description Validation Error */

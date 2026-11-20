@@ -1368,21 +1368,167 @@
                                                             }
                                              },
                   "/api/v1/listings/":  {
+                                            "get":  {
+                                                        "tags":  [
+                                                                     "listings"
+                                                                 ],
+                                                        "summary":  "Browse Listings",
+                                                        "operationId":  "browse_listings_api_v1_listings__get",
+                                                        "parameters":  [
+                                                                           {
+                                                                               "name":  "page",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "type":  "integer",
+                                                                                              "maximum":  10000,
+                                                                                              "minimum":  1,
+                                                                                              "default":  1,
+                                                                                              "title":  "Page"
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "page_size",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "type":  "integer",
+                                                                                              "maximum":  100,
+                                                                                              "minimum":  1,
+                                                                                              "default":  20,
+                                                                                              "title":  "Page Size"
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "book_uid",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "anyOf":  [
+                                                                                                            {
+                                                                                                                "type":  "string",
+                                                                                                                "format":  "uuid"
+                                                                                                            },
+                                                                                                            {
+                                                                                                                "type":  "null"
+                                                                                                            }
+                                                                                                        ],
+                                                                                              "title":  "Book Uid"
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "q",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "anyOf":  [
+                                                                                                            {
+                                                                                                                "type":  "string",
+                                                                                                                "maxLength":  100,
+                                                                                                                "pattern":  "^[^\\x00]*[^\\x00\\s\\x1c-\\x1f][^\\x00]*$"
+                                                                                                            },
+                                                                                                            {
+                                                                                                                "type":  "null"
+                                                                                                            }
+                                                                                                        ],
+                                                                                              "title":  "Q"
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "in_stock",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "anyOf":  [
+                                                                                                            {
+                                                                                                                "type":  "boolean"
+                                                                                                            },
+                                                                                                            {
+                                                                                                                "type":  "null"
+                                                                                                            }
+                                                                                                        ],
+                                                                                              "title":  "In Stock"
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "max_price_cents",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "anyOf":  [
+                                                                                                            {
+                                                                                                                "type":  "integer",
+                                                                                                                "maximum":  2147483647,
+                                                                                                                "exclusiveMinimum":  0
+                                                                                                            },
+                                                                                                            {
+                                                                                                                "type":  "null"
+                                                                                                            }
+                                                                                                        ],
+                                                                                              "title":  "Max Price Cents"
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "sort",
+                                                                               "in":  "query",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "enum":  [
+                                                                                                           "latest",
+                                                                                                           "price_asc",
+                                                                                                           "price_desc"
+                                                                                                       ],
+                                                                                              "type":  "string",
+                                                                                              "default":  "latest",
+                                                                                              "title":  "Sort"
+                                                                                          }
+                                                                           }
+                                                                       ],
+                                                        "responses":  {
+                                                                          "200":  {
+                                                                                      "description":  "Successful Response",
+                                                                                      "content":  {
+                                                                                                      "application/json":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/PublicListingPage"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                  }
+                                                                                  },
+                                                                          "422":  {
+                                                                                      "description":  "Validation Error",
+                                                                                      "content":  {
+                                                                                                      "application/json":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/HTTPValidationError"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                  }
+                                                                                  }
+                                                                      }
+                                                    },
                                             "post":  {
                                                          "tags":  [
                                                                       "listings"
                                                                   ],
                                                          "summary":  "Create Listing",
                                                          "operationId":  "create_listing_api_v1_listings__post",
+                                                         "security":  [
+                                                                          {
+                                                                              "AccessTokenBearer":  [
+
+                                                                                                    ]
+                                                                          }
+                                                                      ],
                                                          "requestBody":  {
+                                                                             "required":  true,
                                                                              "content":  {
                                                                                              "application/json":  {
                                                                                                                       "schema":  {
                                                                                                                                      "$ref":  "#/components/schemas/ListingCreateModel"
                                                                                                                                  }
                                                                                                                   }
-                                                                                         },
-                                                                             "required":  true
+                                                                                         }
                                                                          },
                                                          "responses":  {
                                                                            "201":  {
@@ -1405,14 +1551,7 @@
                                                                                                                             }
                                                                                                    }
                                                                                    }
-                                                                       },
-                                                         "security":  [
-                                                                          {
-                                                                              "AccessTokenBearer":  [
-
-                                                                                                    ]
-                                                                          }
-                                                                      ]
+                                                                       }
                                                      }
                                         },
                   "/api/v1/listings/me":  {
@@ -1496,6 +1635,16 @@
                                                                                                            "format":  "uuid",
                                                                                                            "title":  "Listing Uid"
                                                                                                        }
+                                                                                        },
+                                                                                        {
+                                                                                            "name":  "include_context",
+                                                                                            "in":  "query",
+                                                                                            "required":  false,
+                                                                                            "schema":  {
+                                                                                                           "type":  "boolean",
+                                                                                                           "default":  false,
+                                                                                                           "title":  "Include Context"
+                                                                                                       }
                                                                                         }
                                                                                     ],
                                                                      "responses":  {
@@ -1504,7 +1653,15 @@
                                                                                                    "content":  {
                                                                                                                    "application/json":  {
                                                                                                                                             "schema":  {
-                                                                                                                                                           "$ref":  "#/components/schemas/ListingModel"
+                                                                                                                                                           "anyOf":  [
+                                                                                                                                                                         {
+                                                                                                                                                                             "$ref":  "#/components/schemas/PublicListingModel"
+                                                                                                                                                                         },
+                                                                                                                                                                         {
+                                                                                                                                                                             "$ref":  "#/components/schemas/ListingModel"
+                                                                                                                                                                         }
+                                                                                                                                                                     ],
+                                                                                                                                                           "title":  "Response Get Listing Api V1 Listings  Listing Uid  Get"
                                                                                                                                                        }
                                                                                                                                         }
                                                                                                                }
@@ -2757,6 +2914,98 @@
                                                                            ],
                                                               "title":  "PaymentReceipt"
                                                           },
+                                       "PublicListingModel":  {
+                                                                  "properties":  {
+                                                                                     "uid":  {
+                                                                                                 "type":  "string",
+                                                                                                 "format":  "uuid",
+                                                                                                 "title":  "Uid"
+                                                                                             },
+                                                                                     "book_uid":  {
+                                                                                                      "type":  "string",
+                                                                                                      "format":  "uuid",
+                                                                                                      "title":  "Book Uid"
+                                                                                                  },
+                                                                                     "seller_uid":  {
+                                                                                                        "type":  "string",
+                                                                                                        "format":  "uuid",
+                                                                                                        "title":  "Seller Uid"
+                                                                                                    },
+                                                                                     "price_cents":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "title":  "Price Cents"
+                                                                                                     },
+                                                                                     "stock":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "title":  "Stock"
+                                                                                               },
+                                                                                     "status":  {
+                                                                                                    "$ref":  "#/components/schemas/ListingStatus"
+                                                                                                },
+                                                                                     "created_at":  {
+                                                                                                        "type":  "string",
+                                                                                                        "format":  "date-time",
+                                                                                                        "title":  "Created At"
+                                                                                                    },
+                                                                                     "update_at":  {
+                                                                                                       "type":  "string",
+                                                                                                       "format":  "date-time",
+                                                                                                       "title":  "Update At"
+                                                                                                   },
+                                                                                     "book":  {
+                                                                                                  "$ref":  "#/components/schemas/Book"
+                                                                                              },
+                                                                                     "seller_username":  {
+                                                                                                             "type":  "string",
+                                                                                                             "title":  "Seller Username"
+                                                                                                         }
+                                                                                 },
+                                                                  "type":  "object",
+                                                                  "required":  [
+                                                                                   "uid",
+                                                                                   "book_uid",
+                                                                                   "seller_uid",
+                                                                                   "price_cents",
+                                                                                   "stock",
+                                                                                   "status",
+                                                                                   "created_at",
+                                                                                   "update_at",
+                                                                                   "book",
+                                                                                   "seller_username"
+                                                                               ],
+                                                                  "title":  "PublicListingModel"
+                                                              },
+                                       "PublicListingPage":  {
+                                                                 "properties":  {
+                                                                                    "items":  {
+                                                                                                  "items":  {
+                                                                                                                "$ref":  "#/components/schemas/PublicListingModel"
+                                                                                                            },
+                                                                                                  "type":  "array",
+                                                                                                  "title":  "Items"
+                                                                                              },
+                                                                                    "page":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "title":  "Page"
+                                                                                             },
+                                                                                    "page_size":  {
+                                                                                                      "type":  "integer",
+                                                                                                      "title":  "Page Size"
+                                                                                                  },
+                                                                                    "has_next":  {
+                                                                                                     "type":  "boolean",
+                                                                                                     "title":  "Has Next"
+                                                                                                 }
+                                                                                },
+                                                                 "type":  "object",
+                                                                 "required":  [
+                                                                                  "items",
+                                                                                  "page",
+                                                                                  "page_size",
+                                                                                  "has_next"
+                                                                              ],
+                                                                 "title":  "PublicListingPage"
+                                                             },
                                        "ResendVerificationModel":  {
                                                                        "properties":  {
                                                                                           "email":  {

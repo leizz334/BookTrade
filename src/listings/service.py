@@ -1,11 +1,14 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import lazyload
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
+from src.books.schemas import Book as BookRead
 from src.db.models import Book, Listing, ListingStatus, User
 from src.errors import (
     BookNotFound,
@@ -16,7 +19,28 @@ from src.errors import (
     StockLimitExceeded,
 )
 
-from .schemas import MAX_INTEGER, MAX_LISTING_PAGE, ListingCreateModel, ListingPage, ListingPriceModel
+from .schemas import (
+    MAX_INTEGER, MAX_LISTING_PAGE, ListingCreateModel, ListingModel, ListingPage, ListingPriceModel,
+    PublicListingModel, PublicListingPage, PublicListingQuery,
+)
+
+
+PUBLIC_LISTINGS = (
+    select(Listing, Book, User.username)
+    .join(Book, Book.uid == Listing.book_uid)
+    .join(User, User.uid == Listing.seller_uid)
+    .options(lazyload(Book.reviews), lazyload(Book.tags))
+    .where(Listing.status == ListingStatus.ACTIVE)
+)
+
+
+def listing_with_context(row) -> PublicListingModel:
+    listing, book, username = row
+    return PublicListingModel(
+        **ListingModel.model_validate(listing).model_dump(),
+        book=BookRead.model_validate(book),
+        seller_username=username,
+    )
 
 
 def adjusted_stock(available: int, delta: int, *, reserved: int = 0) -> int:
@@ -54,6 +78,42 @@ class ListingService:
         if listing is None:
             raise ListingNotFound()
         return listing
+
+    async def get_public_listing(self, uid: UUID, session: AsyncSession) -> PublicListingModel:
+        row = (await session.exec(PUBLIC_LISTINGS.where(Listing.uid == uid))).one_or_none()
+        if row is None:
+            raise ListingNotFound()
+        return listing_with_context(row)
+
+    async def get_public_page(self, query: PublicListingQuery, session: AsyncSession) -> PublicListingPage:
+        statement = PUBLIC_LISTINGS
+        if query.book_uid is not None:
+            statement = statement.where(Listing.book_uid == query.book_uid)
+        if query.q is not None:
+            statement = statement.where(or_(
+                Book.title.icontains(query.q, autoescape=True),
+                Book.author.icontains(query.q, autoescape=True),
+            ))
+        if query.in_stock is not None:
+            statement = statement.where(Listing.stock > 0 if query.in_stock else Listing.stock == 0)
+        if query.max_price_cents is not None:
+            statement = statement.where(Listing.price_cents <= query.max_price_cents)
+        order = {
+            "latest": Listing.created_at.desc(),
+            "price_asc": Listing.price_cents.asc(),
+            "price_desc": Listing.price_cents.desc(),
+        }
+        statement = (
+            statement.order_by(order[query.sort], Listing.uid.desc())
+            .offset((query.page - 1) * query.page_size)
+            .limit(query.page_size + 1)
+        )
+        rows = (await session.exec(statement)).all()
+        return PublicListingPage(
+            items=[listing_with_context(row) for row in rows[:query.page_size]],
+            page=query.page, page_size=query.page_size,
+            has_next=query.page < MAX_LISTING_PAGE and len(rows) > query.page_size,
+        )
 
     async def get_seller_listings(
         self, seller_uid: UUID, page: int, page_size: int, session: AsyncSession,

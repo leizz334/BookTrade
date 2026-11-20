@@ -22,8 +22,3 @@ export function formatCents(value: number | bigint) {
   const cents = BigInt(value)
   return '¥' + new Intl.NumberFormat('zh-CN').format(cents / 100n) + '.' + String(cents % 100n).padStart(2, '0')
 }
-
-export function featuredIds() {
-  const entries = String(import.meta.env.VITE_FEATURED_LISTINGS ?? '').split(',').map((value) => value.trim())
-  return Array.from(new Set(entries.filter((uid) => uuidPattern.test(uid)))).slice(0, 8)
-}

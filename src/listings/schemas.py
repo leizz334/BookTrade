@@ -1,9 +1,11 @@
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from src.books.schemas import Book
 from src.db.models import ListingStatus
 
 
@@ -61,6 +63,33 @@ class ListingModel(BaseModel):
 
 class ListingPage(BaseModel):
     items: list[ListingModel]
+    page: int
+    page_size: int
+    has_next: bool
+
+
+
+ListingSort = Literal["latest", "price_asc", "price_desc"]
+
+
+@dataclass(frozen=True)
+class PublicListingQuery:
+    page: int
+    page_size: int
+    book_uid: UUID | None
+    q: str | None
+    in_stock: bool | None
+    max_price_cents: int | None
+    sort: ListingSort
+
+
+class PublicListingModel(ListingModel):
+    book: Book
+    seller_username: str
+
+
+class PublicListingPage(BaseModel):
+    items: list[PublicListingModel]
     page: int
     page_size: int
     has_next: bool

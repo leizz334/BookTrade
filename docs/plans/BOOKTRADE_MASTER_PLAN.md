@@ -3,7 +3,7 @@
 > - **计划版本** V5.9（FRONTEND-01 验收）
 > - **最后更新** 2026-11-20
 > - **项目根目录** `D:\Code\fastapi\fastapi-beyond-CRUD`（以本地 Git 仓库根目录为准）
-> - **当前进度** FRONTEND-02 T1–T2 已验收，接下来为 T3 公开书库和书市联动。
+> - **当前进度** FRONTEND-02 T1–T3 已验收，接下来为 T4 UI/UX。
 
 ## 1. 改造范围
 
@@ -80,7 +80,7 @@
 | 项目 | 当前记录 |
 |---|---|
 | **已完成** | 21/22 项，含 F-01 |
-| **当前待执行** | FRONTEND-02-T3 公开书库和书市联动 |
+| **当前待执行** | FRONTEND-02-T4 UI/UX |
 | **当前开发授权** | FRONTEND-02 T1–T4 已授权，D-01 待单独授权 |
 | **环境基线** | Windows Conda `booktrade`（Python 3.11.18）；Windows FastAPI `127.0.0.1:8010`；WSL Celery Worker；PG `127.0.0.1:15432`；Redis `127.0.0.1:16379` |
 | **数据隔离** | PostgreSQL `booktrade` / `booktrade_test`；Redis DB 14 / DB 15 与独立 Key 前缀 |
@@ -165,11 +165,13 @@ C-01 缓存范围为 `GET /api/v1/books/{book_uid}`，返回现有详情模型�
 
 | 2026-11-20 | FRONTEND-02-T1 | 通过 | 注册校验复现与修复。真实 WSL Celery → Gmail 收件箱 → 浏览器验证，PG false → true 并可登录。Vitest 21 项、Lint、类型和构建通过 | `96c6470` | [验收证据](../frontend/FRONTEND-02.md) |
 
-| 2026-11-20 | FRONTEND-02-T2 | 通过 | 开发库备份并升级至 head，Seed 两次写入 24/36 书目和商品后零重复，4 项 Seed 测试及真实开发库 API 通过 | 本条记录所属提交 | [验收证据](../frontend/FRONTEND-02.md) |
+| 2026-11-20 | FRONTEND-02-T2 | 通过 | 开发库备份并升级至 head，Seed 两次写入 24/36 书目和商品后零重复，4 项 Seed 测试及真实开发库 API 通过 | `b52faa1` | [验收证据](../frontend/FRONTEND-02.md) |
+
+| 2026-11-20 | FRONTEND-02-T3 | 通过 | 公开商品分页联接、筛选、详情兼容与书目联动。真实 PG 定向 10 项，Vitest 21 项及开发库浏览器验证通过 | 本条记录所属提交 | [验收证据](../frontend/FRONTEND-02.md) |
 
 ## 5. 下一步
 
-下一项为 **FRONTEND-02-T3 公开书库和书市联动**。D-01 待单独授权。
+下一项为 **FRONTEND-02-T4 UI/UX**。D-01 待单独授权。
 
 认证依赖链 `U-01 → U-02 → U-03` 已完成。B-01 复用账号身份、认证和对象授权。图书社区 `B-01 → B-02 → R-01 → T-01` 已完成。`L-01 → L-02` 已完成。`O-01 → O-02 → O-03` 已完成。ORDER-02 已完成 O-04 和 O-05。C-01 和 PERFORMANCE-01 已验收。P-02 开始前已核对 O-05 PASS。F-01 已完成，D-01 待授权后执行。
 
