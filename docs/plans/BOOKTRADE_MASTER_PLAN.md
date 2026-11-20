@@ -1,9 +1,9 @@
 # BookTrade 改造总计划与进度
 
-> - **计划版本** V5.9（FRONTEND-01 验收）
+> - **计划版本** V6.0（FRONTEND-02 验收）
 > - **最后更新** 2026-11-20
 > - **项目根目录** `D:\Code\fastapi\fastapi-beyond-CRUD`（以本地 Git 仓库根目录为准）
-> - **当前进度** FRONTEND-02 T1–T3 已验收，接下来为 T4 UI/UX。
+> - **当前进度** FRONTEND-02 T1–T4 已验收，D-01 待单独授权。
 
 ## 1. 改造范围
 
@@ -80,12 +80,12 @@
 | 项目 | 当前记录 |
 |---|---|
 | **已完成** | 21/22 项，含 F-01 |
-| **当前待执行** | FRONTEND-02-T4 UI/UX |
-| **当前开发授权** | FRONTEND-02 T1–T4 已授权，D-01 待单独授权 |
-| **环境基线** | Windows Conda `booktrade`（Python 3.11.18）；Windows FastAPI `127.0.0.1:8010`；WSL Celery Worker；PG `127.0.0.1:15432`；Redis `127.0.0.1:16379` |
+| **当前待执行** | D-01（待授权） |
+| **当前开发授权** | FRONTEND-02 已完成，D-01 待单独授权 |
+| **环境基线** | Windows Conda `booktrade`（Python 3.11.18）；Windows FastAPI `127.0.0.1:8013`、Vite `127.0.0.1:5180`；WSL Celery Worker；PG `127.0.0.1:15432`；Redis `127.0.0.1:16379` |
 | **数据隔离** | PostgreSQL `booktrade` / `booktrade_test`；Redis DB 14 / DB 15 与独立 Key 前缀 |
 | **数据库迁移** | 测试库和开发库均为 f410ae010001。FRONTEND-02 已备份开发库并执行现有迁移 |
-| **基线测试** | F-01 全量 Pytest 108 passed，0 failed，0 skipped，3 条依赖弃用警告。Vitest 13 passed，Playwright 4 passed |
+| **基线测试** | FRONTEND-02 全量 Pytest 114 passed，0 failed，0 skipped，3 条依赖弃用警告。Vitest 22 passed，Playwright 5 passed |
 | **Git 证据** | ENV-01 基线 `7b72b7c` 经 Git 复核。BASE-01 使用固定工作区分支 `base-01/business-audit`，审计和总计划同一提交 |
 | **已知限制** | 认证用例覆盖 PostgreSQL 写入及并发和 Redis 撤销。邮件使用受控替身，FRONTEND-02 已验收 Gmail SMTP 送达。JWT 旧格式需重新登录，旧验证或重置链接需重新申请 |
 
@@ -167,12 +167,14 @@ C-01 缓存范围为 `GET /api/v1/books/{book_uid}`，返回现有详情模型�
 
 | 2026-11-20 | FRONTEND-02-T2 | 通过 | 开发库备份并升级至 head，Seed 两次写入 24/36 书目和商品后零重复，4 项 Seed 测试及真实开发库 API 通过 | `b52faa1` | [验收证据](../frontend/FRONTEND-02.md) |
 
-| 2026-11-20 | FRONTEND-02-T3 | 通过 | 公开商品分页联接、筛选、详情兼容与书目联动。真实 PG 定向 10 项，Vitest 21 项及开发库浏览器验证通过 | 本条记录所属提交 | [验收证据](../frontend/FRONTEND-02.md) |
+| 2026-11-20 | FRONTEND-02-T3 | 通过 | 公开商品分页联接、筛选、详情兼容与书目联动。真实 PG 定向 10 项，Vitest 21 项及开发库浏览器验证通过 | `05acaad` | [验收证据](../frontend/FRONTEND-02.md) |
+
+| 2026-11-20 | FRONTEND-02-T4 | 通过 | 首页与书市联合开发数据、响应式与卖家表格。Vitest 22、Playwright 5、Pytest 114，类型、Lint、生产构建均通过 | 本条记录所属提交 | [验收证据与截图](../frontend/FRONTEND-02.md) |
 
 ## 5. 下一步
 
-下一项为 **FRONTEND-02-T4 UI/UX**。D-01 待单独授权。
+下一项为 **D-01 前后端完整交付与 E2E 验收**，待单独授权。
 
-认证依赖链 `U-01 → U-02 → U-03` 已完成。B-01 复用账号身份、认证和对象授权。图书社区 `B-01 → B-02 → R-01 → T-01` 已完成。`L-01 → L-02` 已完成。`O-01 → O-02 → O-03` 已完成。ORDER-02 已完成 O-04 和 O-05。C-01 和 PERFORMANCE-01 已验收。P-02 开始前已核对 O-05 PASS。F-01 已完成，D-01 待授权后执行。
+认证依赖链 `U-01 → U-02 → U-03` 已完成。B-01 复用账号身份、认证和对象授权。图书社区 `B-01 → B-02 → R-01 → T-01` 已完成。`L-01 → L-02` 已完成。`O-01 → O-02 → O-03` 已完成。ORDER-02 已完成 O-04 和 O-05。C-01 和 PERFORMANCE-01 已验收。P-02 开始前已核对 O-05 PASS。F-01 与 FRONTEND-02 已完成，D-01 待授权后执行。
 
 > 项目执行规则以仓库根目录实际存在的规则文件为准，BASE-01 核对时为 `AGENT.md`。本文件只保留功能计划和进度，不重复收录Codex提示词、长任务协议、环境启动命令或详细实现步骤。外部 `feature-list.json`、`progress.txt` 若已存在，应与本文件的功能状态同步，冲突时以真实代码、测试和Git证据核对。

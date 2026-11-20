@@ -20,6 +20,12 @@ function fixture() {
   return JSON.parse(readFileSync('.e2e-fixture.json', 'utf8')) as Fixture
 }
 
+test.beforeEach(async ({ request }) => {
+  const seed = fixture().books[0]
+  const response = await request.get('/api/v1/books/' + seed!.uid)
+  expect(response.ok(), 'The browser suite requires the matching isolated booktrade_test fixture.').toBe(true)
+})
+
 function queuedLink(data: Fixture, kind: 'verify' | 'password-reset-confirm') {
   const python = process.env.BOOKTRADE_FIXTURE_PYTHON
   if (!python) throw new Error('Set BOOKTRADE_FIXTURE_PYTHON to the existing BookTrade Conda Python.')
@@ -103,6 +109,21 @@ test('real catalog, mobile navigation, connection failure and login throttling',
   await page.getByRole('button', { name: '关闭导航' }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await proof(page, '02-home-mobile')
+  for (const width of [320, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 })
+    const layout = await page.locator('.hero-title').evaluate((heading) => {
+      const bounds = heading.getBoundingClientRect()
+      const lines = [...heading.querySelectorAll('.hero-line')].map((line) => ({
+        left: line.clientWidth, right: line.scrollWidth,
+      }))
+      return { width: document.documentElement.scrollWidth, headingWidth: bounds.width, lines }
+    })
+    expect(layout.width).toBe(width)
+    expect(layout.headingWidth).toBeGreaterThan(0)
+    expect(layout.lines).toHaveLength(2)
+    for (const line of layout.lines) expect(line.right).toBeLessThanOrEqual(line.left)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
 
   await page.getByLabel('搜索书名或作者').fill(featured.title)
   await page.getByRole('button', { name: '搜索书目' }).click()

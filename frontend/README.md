@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-打开 `http://127.0.0.1:5180`。Vite 将 `/api` 转发到默认后端 `http://127.0.0.1:8013`。可在环境中设置 `BACKEND_URL`，或把 `.env.example` 复制为 `.env.local` 后修改。公开书市从实时商品列表读取数据，也可使用卖家分享链接直接查看对应商品。站点使用书名和作者生成封面样式，OpenAPI 未提供封面图片或分类字段。按作者和语言筛选，书名和作者可用于搜索。
+打开 `http://127.0.0.1:5180`。Vite 将 `/api` 转发到默认后端 `http://127.0.0.1:8013`。开发 API 可在仓库根目录运行 `python -m uvicorn src:app --host 127.0.0.1 --port 8013 --no-proxy-headers`。可在环境中设置 `BACKEND_URL`，或把 `.env.example` 复制为 `.env.local` 后修改。公开书市从实时商品列表读取数据，也可使用卖家分享链接直接查看对应商品。站点使用书名和作者生成封面样式，OpenAPI 未提供封面图片或分类字段。按作者和语言筛选，书名和作者可用于搜索。
 
 ```powershell
 npm run typecheck
@@ -53,25 +53,26 @@ python -m scripts.seed_demo --check
 conda activate booktrade
 $env:REDIS_KEY_PREFIX = 'booktrade:test:frontend:' + [guid]::NewGuid().ToString('N').Substring(0, 12) + ':'
 $env:SIMULATED_PAYMENT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-$env:PUBLIC_BASE_URL = 'http://127.0.0.1:5180'
+$env:PUBLIC_BASE_URL = 'http://127.0.0.1:5181'
 $env:BOOKTRADE_FIXTURE_PYTHON = (Get-Command python).Source
 
 python -m dotenv -f .env.test run --no-override -- python -m alembic current
 python -m dotenv -f .env.test run --no-override -- python -m frontend.e2e.fixtures seed
-python -m dotenv -f .env.test run --no-override -- python -m uvicorn src:app --host 127.0.0.1 --port 8013 --no-proxy-headers --no-access-log
+python -m dotenv -f .env.test run --no-override -- python -m uvicorn src:app --host 127.0.0.1 --port 8014 --no-proxy-headers --no-access-log
 ```
 
 **窗口 2**，在 `frontend/` 启动 Vite。如果现有开发服务占用端口，可改用其他本地端口，同时更新 `PUBLIC_BASE_URL`、`BACKEND_URL` 和测试的 `BOOKTRADE_E2E_URL`。
 
 ```powershell
-npm run dev
+$env:BACKEND_URL = 'http://127.0.0.1:8014'
+npm run dev -- --port 5181
 ```
 
 **窗口 3**，激活 `booktrade` 并切到 `frontend/`。使用与窗口 1 相同的临时 `SIMULATED_PAYMENT_SECRET`。如需保存截图，设置 `BOOKTRADE_SCREENSHOTS` 为输出目录。
 
 ```powershell
 $env:BOOKTRADE_FIXTURE_PYTHON = (Get-Command python).Source
-$env:BOOKTRADE_E2E_URL = 'http://127.0.0.1:5180'
+$env:BOOKTRADE_E2E_URL = 'http://127.0.0.1:5181'
 npx playwright install chromium --only-shell
 npm run test:e2e
 ```

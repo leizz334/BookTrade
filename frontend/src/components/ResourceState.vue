@@ -14,10 +14,10 @@ defineEmits<{ retry: [] }>()
       <Skeleton width="65%" height="1rem" />
     </div>
   </div>
-  <div v-else-if="issue" class="resource-empty" role="alert">
-    <CircleAlert :size="28" /><p>{{ issue }}</p>
+  <div v-else-if="issue" class="resource-empty resource-error" role="alert">
+    <CircleAlert :size="28" aria-hidden="true" /><p>{{ issue }}</p>
     <button type="button" class="button button-outline" @click="$emit('retry')"><RotateCw :size="16" /> 重试</button>
   </div>
-  <div v-else-if="empty" class="resource-empty"><BookOpen :size="30" /><p>{{ emptyText }}</p><slot name="empty" /></div>
+  <div v-else-if="empty" class="resource-empty"><BookOpen :size="30" aria-hidden="true" /><p>{{ emptyText }}</p><slot name="empty" /></div>
   <slot v-else />
 </template>

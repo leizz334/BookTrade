@@ -10,6 +10,11 @@ def test_demo_seed_rejects_other_databases(database):
         verify_target(make_url(f"postgresql+asyncpg://localhost/{database}"))
 
 
+def test_demo_seed_rejects_query_parameter_address_overrides():
+    with pytest.raises(ValueError, match="booktrade"):
+        verify_target(make_url("postgresql+asyncpg://localhost/booktrade?host=outside.example.com"))
+
+
 def test_catalog_is_stable_and_covers_inventory_and_multiple_sellers():
     first = build_catalog()
     second = build_catalog()

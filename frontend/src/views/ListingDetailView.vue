@@ -35,14 +35,18 @@ async function deactivate() {
   <section class="shell page-space">
     <RouterLink to="/market" class="text-action mb-6"><ArrowLeft :size="16" /> 返回书市</RouterLink>
     <ResourceState :busy="busy" :issue="issue" @retry="reload">
-      <div v-if="data" class="detail-grid">
+      <div v-if="data" class="detail-grid listing-detail">
         <div class="detail-cover"><BookCover :uid="data.book.uid" :title="data.book.title" :author="data.book.author" /></div>
         <div class="detail-summary">
           <p class="eyebrow mb-3">商品详情</p>
           <h1>{{ data.book.title }}</h1><p class="muted mt-3">{{ data.book.author }} · {{ data.book.publisher }}</p>
-          <p class="muted mt-3">卖家 {{ data.seller_username }}</p>
-          <div class="offer-price mt-5">{{ formatCents(data.price_cents) }}</div>
-          <p class="muted mt-3 flex items-center gap-2"><PackageCheck :size="18" /> {{ data.stock > 0 ? '可售 ' + data.stock + ' 件' : '暂时缺货' }}</p>
+          <div class="offer-facts">
+            <strong class="offer-price">{{ formatCents(data.price_cents) }}</strong>
+            <span class="book-language listing-availability flex items-center gap-2" :data-available="data.stock > 0">
+              <PackageCheck :size="16" aria-hidden="true" /> {{ data.stock > 0 ? '可售 ' + data.stock + ' 件' : '暂时缺货' }}
+            </span>
+          </div>
+          <p class="muted mt-3">卖家 <strong>{{ data.seller_username }}</strong></p>
           <CheckoutPanel :key="data.uid" :listing="data" />
           <div class="flex gap-2 flex-wrap mt-6">
             <RouterLink class="button button-outline" :to="{ name: 'book', params: { uid: data.book.uid } }">查看书目和书评</RouterLink>

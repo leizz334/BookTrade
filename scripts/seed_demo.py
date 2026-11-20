@@ -80,8 +80,11 @@ def demo_accounts() -> list[dict]:
 
 
 def verify_target(url: URL) -> None:
-    if url.drivername != "postgresql+asyncpg" or url.database != "booktrade" or url.host not in ("localhost", "127.0.0.1", "::1"):
-        raise ValueError("Demo seed requires the local booktrade development database.")
+    address_overrides = {"host", "hostaddr", "port", "database", "dbname", "service", "dsn"}
+    if (url.drivername != "postgresql+asyncpg" or url.database != "booktrade"
+            or url.host not in ("localhost", "127.0.0.1", "::1")
+            or address_overrides.intersection(url.query)):
+        raise ValueError("Demo seed requires the local booktrade development database with an explicit local address.")
 
 
 def build_catalog() -> Catalog:

@@ -70,7 +70,7 @@ function open() {
 </script>
 
 <template>
-  <section class="shell page-space">
+  <section class="shell page-space discovery-page">
     <RouterLink v-if="uid" class="text-action mb-4" :to="{ name: 'book', params: { uid } }"><ArrowLeft :size="16" /> 返回书目资料</RouterLink>
     <p class="eyebrow mb-3">让书继续流转</p><h1>二手书市</h1>
     <p v-if="uid" class="muted mt-3">当前查看同一本书的卖家报价。<RouterLink class="text-action" :to="{ name: 'market' }">浏览全部商品</RouterLink></p>

@@ -18,3 +18,13 @@ export function displayDate(value?: string | null) {
   const date = new Date(value)
   return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' }).format(date)
 }
+
+
+export function featuredBooks<T extends { author: string }>(books: readonly T[], newCount: number, limit: number): T[] {
+  const byAuthor = new Map<string, T>()
+  for (const book of books.slice(newCount)) {
+    const name = book.author.trim().toLowerCase()
+    if (!byAuthor.has(name)) byAuthor.set(name, book)
+  }
+  return [...byAuthor.values()].slice(0, limit)
+}

@@ -2,8 +2,6 @@
 import { ref, watch } from 'vue'
 import { Plus, Copy } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
 import { useToast } from 'primevue/usetoast'
 import { market, type Listing } from '../api/market'
 import { catalog } from '../api/catalog'
@@ -56,34 +54,39 @@ async function share(item: Listing) {
     <button class="button" type="button" @click="initialBook = ''; edit('create')"><Plus :size="18" /> 发布商品</button>
   </div>
   <ResourceState :busy="busy" :issue="issue" :empty="!data?.items.length" empty-text="暂无商品。上架时请选择已有书目。" @retry="reload">
-    <div class="table-scroll panel">
-      <DataTable :value="data?.items ?? []" data-key="uid" table-style="min-width: 670px">
-        <Column header="图书">
-          <template #body="{ data: row }">
-            <RouterLink v-if="row.status === 'ACTIVE'" class="text-action" :to="{ name: 'listing', params: { uid: row.uid } }">{{ row.title }}</RouterLink>
-            <span v-else>{{ row.title }}</span>
-          </template>
-        </Column>
-        <Column header="价格"><template #body="{ data: row }">{{ formatCents(row.price_cents) }}</template></Column>
-        <Column field="stock" header="可售库存" />
-        <Column header="状态"><template #body="{ data: row }"><span class="state-chip" :data-state="row.status">{{ row.status === 'ACTIVE' ? '在售' : '已下架' }}</span></template></Column>
-        <Column header="操作">
-          <template #body="{ data: row }">
-            <div class="table-actions">
-              <button class="text-action" type="button" @click="edit('price', row)">改价</button>
-              <template v-if="row.status === 'ACTIVE'">
-                <button class="text-action" type="button" @click="edit('restock', row)">补货</button>
-                <button class="text-action" type="button" @click="edit('adjust', row)">调整</button>
-                <button class="text-action" type="button" @click="askDeactivate(row)">下架</button>
-                <button class="icon-button share-link" type="button" aria-label="复制商品链接" @click="share(row)"><Copy :size="15" /></button>
-              </template>
-            </div>
-          </template>
-        </Column>
-      </DataTable>
+    <div class="seller-table-wrap">
+      <table class="seller-table" aria-label="我的商品" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col">图书</th><th scope="col">价格</th><th scope="col">可售库存</th><th scope="col">状态</th><th scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr v-for="row in data?.items" :key="row.uid" role="row">
+            <th scope="row" role="rowheader" class="seller-title">
+              <RouterLink v-if="row.status === 'ACTIVE'" class="text-action" :to="{ name: 'listing', params: { uid: row.uid } }">{{ row.title }}</RouterLink>
+              <span v-else>{{ row.title }}</span>
+            </th>
+            <td role="cell"><span class="mobile-cell-label" aria-hidden="true">价格</span><strong>{{ formatCents(row.price_cents) }}</strong></td>
+            <td role="cell"><span class="mobile-cell-label" aria-hidden="true">库存</span>{{ row.stock }}</td>
+            <td role="cell"><span class="state-chip" :data-state="row.status">{{ row.status === 'ACTIVE' ? '在售' : '已下架' }}</span></td>
+            <td class="seller-action-cell" role="cell">
+              <div class="table-actions">
+                <button class="text-action" type="button" @click="edit('price', row)">改价</button>
+                <template v-if="row.status === 'ACTIVE'">
+                  <button class="text-action" type="button" @click="edit('restock', row)">补货</button>
+                  <button class="text-action" type="button" @click="edit('adjust', row)">调整</button>
+                  <button class="text-action seller-remove" type="button" @click="askDeactivate(row)">下架</button>
+                  <button class="icon-button share-link" type="button" aria-label="复制商品链接" @click="share(row)"><Copy :size="15" /></button>
+                </template>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </ResourceState>
-  <PagerNav v-if="data && (data.items.length || page > 1)" :page="page" :next="data.has_next" :busy="busy" @change="page = $event" />
+  <PagerNav v-if="data && (data.has_next || page > 1)" :page="page" :next="data.has_next" :busy="busy" @change="page = $event" />
   <ListingEditor v-model="editor" :operation="operation" :listing="selected" :initial-book="initialBook" @saved="reload" />
   <ConfirmBox v-model="confirm" title="下架该商品？" message="下架后买家无法继续下单，已产生的订单仍可查询。" action="确认下架" :busy="actionBusy" @confirm="deactivate" />
 </template>
