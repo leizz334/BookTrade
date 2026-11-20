@@ -1,0 +1,14 @@
+# FRONTEND-02 验收记录
+
+## T1 邮箱注册
+
+2026-11-20 在 Windows Chromium、Vite、FastAPI 和 WSL Celery 验证。
+
+- 浏览器复现：填写中文用户名（其余字段有效）并点击注册。Network 记录 **0 个注册请求**，Console 未出现 JavaScript 错误。用户名的原生约束 `validity.patternMismatch=true`，提交事件被浏览器截断，页面没有持久的错误信息。
+- 修复后同样操作仍发送 0 个请求，页面显示中文提示，焦点与 `aria-invalid` 指向用户名。注册页面拦截重复提交，并反馈本地校验、HTTP 400/422、409、429、503 和连接失败。服务端保留原有认证规则。
+- 邮件运行环境的初次注册返回 201，FastAPI 排队成功，但 Celery 在 `smtp.gmail.com` 的 TLS 连接被重置。WSL 使用 `smtp.googlemail.com:465`（隐式 TLS，证书校验开启）通过 SMTP 认证，后续真实任务成功，执行耗时 3.33 秒。
+- 第二轮使用唯一 Gmail 测试别名。浏览器 Network 收到 **POST 201**，PostgreSQL `is_verified=false`，验证前登录被拒（403）。通过 IMAP 只读查询确认目标邮件在 Gmail **INBOX**，匹配主题、唯一收件人和实际发件人。浏览器打开邮件里的链接，显示通过，PostgreSQL 变为 **true**，随后登录进入订单页。浏览器 JavaScript 错误为 0。测试账号和独立 Redis 命名空间已清理。
+- 开发机的邮件配置切换至已验证的 SMTP 配置，邮件链接指向本地 Vite 入口。原配置的备份保存在用户本地应用数据目录。源码、截图和记录只包含合成地址或脱敏信息。
+- 前端 TypeScript、Lint、生产构建通过，Vitest **21 项通过**（其中注册反馈 8 项）。真实 SMTP 严格区分 Celery 入队、执行与 Gmail 收信。
+
+[表单错误截图](frontend-02/01-signup-validation.jpg) · [邮箱验证成功截图](frontend-02/02-email-verified.jpg)

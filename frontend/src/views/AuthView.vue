@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, MailCheck } from 'lucide-vue-next'
 import InputText from 'primevue/inputtext'
@@ -7,6 +7,7 @@ import { useToast } from 'primevue/usetoast'
 import { accounts } from '../api/accounts'
 import { describeError } from '../api/errors'
 import { safeNext } from '../lib/session'
+import { signupIssue, signupServerIssue, type SignupFeedback } from '../lib/signup'
 import { useAuth } from '../stores/auth'
 
 type Mode = 'login' | 'signup' | 'forgot' | 'resend' | 'verify' | 'reset' | 'logout'
@@ -36,14 +37,32 @@ const busy = ref(false)
 const message = ref('')
 const errorCode = ref('')
 const success = ref('')
+const signupField = ref<SignupFeedback['field']>()
+const form = ref<HTMLFormElement>()
+const resultHeading = ref<HTMLElement>()
 const token = typeof route.params.token === 'string' ? route.params.token : ''
 const passwordVisible = computed(() => ['login', 'signup', 'resend', 'reset'].includes(mode.value))
 const newPassword = computed(() => mode.value === 'signup' || mode.value === 'reset')
 
+function reportSignupIssue(issue: SignupFeedback) {
+  signupField.value = issue.field
+  message.value = issue.message
+  if (issue.field) {
+    const id = issue.field === 'password' ? 'auth-password' : 'signup-' + issue.field
+    void nextTick(() => form.value?.querySelector<HTMLElement>('#' + id)?.focus())
+  }
+}
+
 function displayError(error: unknown) {
+  if (mode.value === 'signup') {
+    const validation = signupServerIssue(error)
+    if (validation) { reportSignupIssue(validation); return }
+  }
   const failure = describeError(error)
   errorCode.value = failure.code
-  message.value = failure.message
+  message.value = mode.value === 'signup' && failure.code === 'verification_unavailable'
+    ? '账号已保存，验证邮件暂未排入队列。请使用下方入口重发验证邮件。'
+    : failure.message
 }
 
 async function verify() {
@@ -66,7 +85,14 @@ async function submit() {
   if (busy.value) return
   const current = mode.value
   message.value = errorCode.value = success.value = ''
-  if (newPassword.value && (!password.value.trim() || new TextEncoder().encode(password.value).length > 72)) {
+  signupField.value = undefined
+  const credentials = { email: email.value.trim(), password: password.value }
+  const signup = { ...credentials, username: username.value.trim(), first_name: first.value.trim(), last_name: last.value.trim() }
+  if (current === 'signup') {
+    const validation = signupIssue(signup)
+    if (validation) { reportSignupIssue(validation); return }
+  }
+  if (current === 'reset' && (!password.value.trim() || new TextEncoder().encode(password.value).length > 72)) {
     message.value = '密码不能全为空格，且最多 72 个 UTF-8 字节。'
     return
   }
@@ -80,14 +106,14 @@ async function submit() {
   }
   busy.value = true
   try {
-    const credentials = { email: email.value.trim(), password: password.value }
     if (current === 'login') {
       await auth.signIn(credentials)
       toast.add({ severity: 'success', summary: '登录成功', life: 2400 })
       await router.replace(safeNext(route.query.next))
     } else if (current === 'signup') {
-      await accounts.signUp({ ...credentials, username: username.value.trim(), first_name: first.value.trim(), last_name: last.value.trim() })
-      success.value = '账号已创建，请在邮箱中打开验证链接。'
+      await accounts.signUp(signup)
+      success.value = '账号已创建，请在邮箱中打开验证链接。没有收到邮件时，可检查垃圾邮件或重发验证。'
+      void nextTick(() => resultHeading.value?.focus())
     } else if (current === 'resend') {
       await accounts.resend(credentials)
       success.value = '如果账号仍待验证，系统将发送新邮件。'
@@ -110,7 +136,7 @@ async function submit() {
       await router.replace('/')
     } else displayError(error)
   } finally {
-    password.value = confirm.value = ''
+    if (current !== 'signup' || success.value) password.value = confirm.value = ''
     busy.value = false
   }
 }
@@ -125,25 +151,25 @@ async function submit() {
         <h1>{{ heading[0] }}</h1>
         <p v-if="mode !== 'verify'" class="muted mt-3">{{ heading[1] }}</p>
         <p v-if="busy && mode === 'verify'" class="muted mt-6" role="status">正在验证邮箱…</p>
-        <p v-if="message" class="error-line mt-5" role="alert">{{ message }}</p>
-        <p v-if="success" class="success-line mt-5" role="status"><CheckCircle2 :size="19" />{{ success }}</p>
+        <p v-if="message" id="auth-error" class="error-line mt-5" role="alert">{{ message }}</p>
+        <p v-if="success" ref="resultHeading" tabindex="-1" class="success-line mt-5" role="status"><CheckCircle2 :size="19" />{{ success }}</p>
 
-        <form v-if="!success && mode !== 'verify'" class="grid gap-4 mt-6" @submit.prevent="submit" :aria-busy="busy">
+        <form v-if="!success && mode !== 'verify'" ref="form" class="grid gap-4 mt-6" :novalidate="mode === 'signup'" @submit.prevent="submit" :aria-busy="busy">
           <template v-if="mode === 'signup'">
             <div class="auth-pair">
-              <label class="field">名<InputText v-model="first" maxlength="25" autocomplete="given-name" required /></label>
-              <label class="field">姓<InputText v-model="last" maxlength="25" autocomplete="family-name" required /></label>
+              <label class="field">名<InputText id="signup-first_name" v-model="first" :disabled="busy" :aria-invalid="signupField === 'first_name' || undefined" :aria-describedby="signupField === 'first_name' ? 'auth-error' : undefined" maxlength="25" autocomplete="given-name" required /></label>
+              <label class="field">姓<InputText id="signup-last_name" v-model="last" :disabled="busy" :aria-invalid="signupField === 'last_name' || undefined" :aria-describedby="signupField === 'last_name' ? 'auth-error' : undefined" maxlength="25" autocomplete="family-name" required /></label>
             </div>
-            <label class="field">用户名<InputText v-model="username" maxlength="8" pattern="[A-Za-z0-9_]{1,8}" autocomplete="username" required /></label>
-            <p class="muted text-xs -mt-2">1–8 位字母、数字或下划线</p>
+            <label class="field">用户名<InputText id="signup-username" v-model="username" :disabled="busy" :aria-invalid="signupField === 'username' || undefined" :aria-describedby="signupField === 'username' ? 'signup-handle-help auth-error' : 'signup-handle-help'" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+            <p id="signup-handle-help" class="muted text-xs -mt-2">1–8 位字母、数字或下划线</p>
           </template>
           <label v-if="mode !== 'reset' && mode !== 'logout'" class="field">邮箱
-            <InputText v-model="email" :type="mode === 'login' ? 'text' : 'email'" inputmode="email" autocomplete="username" maxlength="254" required />
+            <InputText id="signup-email" v-model="email" :disabled="busy" :aria-invalid="signupField === 'email' || undefined" :aria-describedby="signupField === 'email' ? 'auth-error' : undefined" :type="mode === 'login' ? 'text' : 'email'" inputmode="email" :autocomplete="mode === 'signup' ? 'email' : 'username'" maxlength="254" required />
           </label>
           <div v-if="passwordVisible" class="field">
             <label for="auth-password">{{ newPassword ? '新密码' : '密码' }}</label>
             <div class="password-field">
-              <InputText id="auth-password" v-model="password" :type="show ? 'text' : 'password'"
+              <InputText id="auth-password" v-model="password" :disabled="busy" :aria-invalid="signupField === 'password' || undefined" :aria-describedby="signupField === 'password' ? 'auth-error' : undefined" :type="show ? 'text' : 'password'"
                 :autocomplete="newPassword ? 'new-password' : 'current-password'" :minlength="newPassword ? 8 : 6" maxlength="4096" required />
               <button type="button" class="password-toggle" :aria-label="show ? '隐藏密码' : '显示密码'" @click="show = !show">
                 <EyeOff v-if="show" :size="18" /><Eye v-else :size="18" />

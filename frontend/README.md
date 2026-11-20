@@ -24,6 +24,12 @@ npm run preview
 
 构建产物位于 `dist/`，本地预览端口为 `4180`。修改 API 契约时，从运行的 FastAPI 实例下载 `/api/v1/openapi.json` 至 `openapi/booktrade.json`，再执行 `npm run api:generate`。`src/api/schema.d.ts` 由生成器维护。
 
+## 本地邮箱注册
+
+将开发 API 的 `PUBLIC_BASE_URL` 设为浏览器访问的前端地址，例如 `http://127.0.0.1:5180`。FastAPI 和 Celery Worker 必须使用同一个 BookTrade Redis DB 与前缀。使用已有 Gmail 发件账号时，保留本机应用密码并验证 Worker 的 SMTP 路径。本环境实际验收使用 `MAIL_SERVER=smtp.googlemail.com`、`MAIL_PORT=465`、`MAIL_STARTTLS=false` 和 `MAIL_SSL_TLS=true`。修改邮件配置后重启对应的 BookTrade Worker。
+
+注册后使用邮件验证链接激活，然后登录。从邮箱打开的地址应指向运行中的前端入口。邮件排队暂不可用时，可以使用页面的「重发验证」入口。
+
 ## 真实接口 Playwright 冒烟
 
 使用现有 `.env.test`，其数据库须为 `booktrade_test`，Redis 须使用 DB 15。为本次运行生成独立前缀，测试账号、书目、标签、商品和交易只用于本次验证。推荐依次打开三个 PowerShell 窗口。
@@ -70,7 +76,7 @@ python -m dotenv -f .env.test run -- python -m pytest -q
 ## 对接范围
 
 - 认证通过现有 JWT API。Token 对应当前标签页，保存在 `sessionStorage`，刷新可恢复，标签页关闭时由浏览器清理。浏览器脚本可访问这份存储，因此应避免第三方脚本和注入内容。应用不通过 `v-html` 渲染用户文本。前端角色信息只用于菜单和按钮展示，FastAPI 负责授权。
-- 浏览器导航到邮件中的验证或重置链接时，Vite 开发和预览服务将接收 HTML 的 `GET /api/v1/auth/verify/<token>`、`GET /api/v1/auth/password-reset-confirm/<token>` 跳转到对应 Vue 页面。JSON 请求和 POST 继续转发给 FastAPI。独立静态托管时应在同源网关复用上述规则，并为 Vue 路由提供 SPA 回退。现有后端中间件会记录包含邮件 Token 的请求路径，生产部署时须核对应用与网关日志脱敏。
+- 浏览器导航到邮件中的验证或重置链接时，Vite 开发和预览服务将接收 HTML 的 `GET /api/v1/auth/verify/<token>`、`GET /api/v1/auth/password-reset-confirm/<token>` 跳转到对应 Vue 页面。JSON 请求和 POST 继续转发给 FastAPI。独立静态托管时应在同源网关复用上述规则，并为 Vue 路由提供 SPA 回退。现有 FastAPI 中间件已对验证和重置链接的 Token 脱敏，生产部署时还须核对网关日志。
 - 同源代理避免浏览器跨域配置。实际部署应使用 HTTPS，让 JWT 和用于幂等键的 Web Crypto 在安全上下文中工作。
 - 支付模拟凭证只配置在服务端和隔离验收进程中。买家页展示支付截止时间和 API 返回的状态。超时取消和返库仍由现有 Celery 任务处理。
 - 后端只有公开商品详情与卖家本人列表，书市用配置的精选商品和分享链接展示商品。下架商品继续出现在卖家的列表中，公开详情由后端返回 404。
