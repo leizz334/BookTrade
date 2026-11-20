@@ -3,7 +3,7 @@
 > - **计划版本** V5.9（FRONTEND-01 验收）
 > - **最后更新** 2026-11-20
 > - **项目根目录** `D:\Code\fastapi\fastapi-beyond-CRUD`（以本地 Git 仓库根目录为准）
-> - **当前进度** FRONTEND-02 T1 已验收，接下来为 T2 开发库演示数据。
+> - **当前进度** FRONTEND-02 T1–T2 已验收，接下来为 T3 公开书库和书市联动。
 
 ## 1. 改造范围
 
@@ -80,14 +80,14 @@
 | 项目 | 当前记录 |
 |---|---|
 | **已完成** | 21/22 项，含 F-01 |
-| **当前待执行** | FRONTEND-02-T2 开发库演示数据 |
+| **当前待执行** | FRONTEND-02-T3 公开书库和书市联动 |
 | **当前开发授权** | FRONTEND-02 T1–T4 已授权，D-01 待单独授权 |
 | **环境基线** | Windows Conda `booktrade`（Python 3.11.18）；Windows FastAPI `127.0.0.1:8010`；WSL Celery Worker；PG `127.0.0.1:15432`；Redis `127.0.0.1:16379` |
 | **数据隔离** | PostgreSQL `booktrade` / `booktrade_test`；Redis DB 14 / DB 15 与独立 Key 前缀 |
-| **数据库迁移** | 测试库为 f410ae010001，开发库为 b734db4c1e01。F-01 读取迁移状态 |
+| **数据库迁移** | 测试库和开发库均为 f410ae010001。FRONTEND-02 已备份开发库并执行现有迁移 |
 | **基线测试** | F-01 全量 Pytest 108 passed，0 failed，0 skipped，3 条依赖弃用警告。Vitest 13 passed，Playwright 4 passed |
 | **Git 证据** | ENV-01 基线 `7b72b7c` 经 Git 复核。BASE-01 使用固定工作区分支 `base-01/business-audit`，审计和总计划同一提交 |
-| **已知限制** | 认证用例覆盖 PostgreSQL 写入及并发和 Redis 撤销。邮件使用受控替身，SMTP 送达待验证。JWT 旧格式需重新登录，旧验证或重置链接需重新申请 |
+| **已知限制** | 认证用例覆盖 PostgreSQL 写入及并发和 Redis 撤销。邮件使用受控替身，FRONTEND-02 已验收 Gmail SMTP 送达。JWT 旧格式需重新登录，旧验证或重置链接需重新申请 |
 
 AUTH-01 保留密码重置的 JSON POST 接口，旧密码格式仍可用于登录。新注册和新密码执行更严格的校验。刷新后客户端应保存新的 access 和 refresh token。注册后若邮件入队失败，已提交账号可通过 `POST /api/v1/auth/resend-verification` 携带注册凭据重试。
 
@@ -163,11 +163,13 @@ C-01 缓存范围为 `GET /api/v1/books/{book_uid}`，返回现有详情模型�
 | 2026-11-20 | F-01-T5 | 通过 | 订单创建、列表、详情、倒计时、取消及服务器状态刷新已接真实契约。幂等与整数分先红后绿，Vitest 12 项通过，类型检查、Lint 和构建通过。模拟支付签名保留在服务端，浏览器读取支付结果。 | `f312113` | F-01 进行中 |
 | 2026-11-20 | F-01-T6 | 通过 | Pytest 108 passed，0 failed，3 条依赖弃用警告。Vitest 13 passed，真实浏览器 Playwright 4 passed。类型、Lint 和生产构建通过。合成测试数据已清理，详见 [F-01 验收记录](../frontend/FRONTEND-01.md)。 | 本条记录所属提交 | F-01 **PASS** |
 
-| 2026-11-20 | FRONTEND-02-T1 | 通过 | 注册校验复现与修复。真实 WSL Celery → Gmail 收件箱 → 浏览器验证，PG false → true 并可登录。Vitest 21 项、Lint、类型和构建通过 | 本条记录所属提交 | [验收证据](../frontend/FRONTEND-02.md) |
+| 2026-11-20 | FRONTEND-02-T1 | 通过 | 注册校验复现与修复。真实 WSL Celery → Gmail 收件箱 → 浏览器验证，PG false → true 并可登录。Vitest 21 项、Lint、类型和构建通过 | `96c6470` | [验收证据](../frontend/FRONTEND-02.md) |
+
+| 2026-11-20 | FRONTEND-02-T2 | 通过 | 开发库备份并升级至 head，Seed 两次写入 24/36 书目和商品后零重复，4 项 Seed 测试及真实开发库 API 通过 | 本条记录所属提交 | [验收证据](../frontend/FRONTEND-02.md) |
 
 ## 5. 下一步
 
-下一项为 **FRONTEND-02-T2 开发库演示数据**。D-01 待单独授权。
+下一项为 **FRONTEND-02-T3 公开书库和书市联动**。D-01 待单独授权。
 
 认证依赖链 `U-01 → U-02 → U-03` 已完成。B-01 复用账号身份、认证和对象授权。图书社区 `B-01 → B-02 → R-01 → T-01` 已完成。`L-01 → L-02` 已完成。`O-01 → O-02 → O-03` 已完成。ORDER-02 已完成 O-04 和 O-05。C-01 和 PERFORMANCE-01 已验收。P-02 开始前已核对 O-05 PASS。F-01 已完成，D-01 待授权后执行。
 

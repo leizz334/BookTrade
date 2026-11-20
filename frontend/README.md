@@ -30,6 +30,19 @@ npm run preview
 
 注册后使用邮件验证链接激活，然后登录。从邮箱打开的地址应指向运行中的前端入口。邮件排队暂不可用时，可以使用页面的「重发验证」入口。
 
+## 开发库演示数据
+
+在仓库根目录使用 `booktrade` Conda 环境。执行前检查 `alembic current`，仅对开发库 `booktrade` 使用已审核的迁移。测试环境继续使用 `.env.test`，数据播种脚本会拒绝该数据库。
+
+在 Git 忽略的 `.env.demo` 写入一个至少 12 字符的随机 `BOOKTRADE_DEMO_PASSWORD`。此值仅在创建缺失的演示账号时使用。脚本按固定 UUID 插入缺失记录，已存在的库存、价格和密码会保留。
+
+```powershell
+python -m dotenv -f .env.demo run --no-override -- python -m scripts.seed_demo --apply
+python -m scripts.seed_demo --check
+```
+
+买家为 `buyer@demo.booktrade.example.com`，卖家为 `shop1@demo.booktrade.example.com`、`shop2@demo.booktrade.example.com`、`shop3@demo.booktrade.example.com`。这些演示身份使用保留的示例域名，可用于本地登录和交易演示。
+
 ## 真实接口 Playwright 冒烟
 
 使用现有 `.env.test`，其数据库须为 `booktrade_test`，Redis 须使用 DB 15。为本次运行生成独立前缀，测试账号、书目、标签、商品和交易只用于本次验证。推荐依次打开三个 PowerShell 窗口。

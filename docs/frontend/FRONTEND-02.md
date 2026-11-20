@@ -12,3 +12,11 @@
 - 前端 TypeScript、Lint、生产构建通过，Vitest **21 项通过**（其中注册反馈 8 项）。真实 SMTP 严格区分 Celery 入队、执行与 Gmail 收信。
 
 [表单错误截图](frontend-02/01-signup-validation.jpg) · [邮箱验证成功截图](frontend-02/02-email-verified.jpg)
+
+
+## T2 开发库迁移与演示数据
+
+- 迁移前检查真实连接为 `booktrade`，Alembic 为 `b734db4c1e01`。在用户本地应用数据目录生成 PostgreSQL 自定义格式备份 `BookTrade/backups/booktrade-pre-frontend-02-20261120-095803.dump`（9526 字节），`pg_restore --list` 可读取 `booktrade` 用户和书目表数据条目。
+- 升级至 `f410ae010001`。升级前后原用户、书目、书评、标签和关联行数同为 `1 / 0 / 0 / 0 / 0`。保留已有用户与服务数据。
+- 两次连续运行 `scripts.seed_demo`。第一次新增 4 账号、24 书目、6 标签、32 标签关系、18 书评、36 商品。第二次所有表新增数均为 **0**，总数一致。36 件商品的状态记录包含 32 条在售和 4 条下架。数据集包含缺货商品、不同价格及多个卖家出售同一书目的场景。
+- 播种脚本单测 4 项通过，Vite 代理访问开发库公开书目返回 HTTP 200 和 24 条记录，演示卖家登录及本人 12 条商品查询返回 200。演示口令通过 Git 忽略的 `.env.demo` 提供。
