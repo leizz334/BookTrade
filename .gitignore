@@ -57,6 +57,8 @@ cover/
 
 # Django stuff:
 *.log
+*.log.*
+logs/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -121,8 +123,9 @@ celerybeat.pid
 
 # Environments
 .env
-.env.test
-.env.demo
+.env.*
+!.env.example
+!.env.*.example
 .venv
 env/
 venv/
@@ -165,3 +168,16 @@ sample.py
 node_modules
 .ruff_cache
 .hypothesis
+
+# Local credentials and database backups
+/secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+backups/
+*.dump
+*.backup
+*.bak
+*.sql.gz
