@@ -248,3 +248,29 @@ class OrderPayment(SQLModel, table=True):
     )
     amount_cents: int = Field(sa_column=Column(BigInteger, nullable=False))
     paid_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+
+
+class OutboxEvent(SQLModel, table=True):
+    __tablename__ = "outbox_events"
+    __table_args__ = (
+        CheckConstraint("status IN ('PENDING', 'DELIVERED', 'COMPLETED', 'FAILED')", name="ck_outbox_status"),
+        CheckConstraint("attempts >= 0", name="ck_outbox_attempts"),
+        CheckConstraint("(status = 'COMPLETED') = (completed_at IS NOT NULL)", name="ck_outbox_receipt"),
+        CheckConstraint("status NOT IN ('FAILED', 'COMPLETED') OR claim_token IS NULL", name="ck_outbox_claim"),
+        Index("ix_outbox_due", "available_at", "event_id", postgresql_where=text("status IN ('PENDING', 'DELIVERED')")),
+    )
+
+    event_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(pg.UUID, primary_key=True))
+    event_type: str = Field(sa_column=Column(String(100), nullable=False))
+    payload: dict = Field(sa_column=Column(pg.JSONB, nullable=False))
+    status: str = Field(default="PENDING", sa_column=Column(String(15), nullable=False, server_default="PENDING"))
+    attempts: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    claim_token: uuid.UUID | None = Field(default=None, sa_column=Column(pg.UUID))
+    available_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=False, server_default=func.now()),
+    )
+    created_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=False, server_default=func.now()),
+    )
+    completed_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
+    last_error: str | None = Field(default=None, sa_column=Column(String(32)))

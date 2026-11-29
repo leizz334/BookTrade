@@ -1,12 +1,17 @@
 import asyncio
+from uuid import UUID
 
 from asgiref.sync import async_to_sync
 from celery import Celery
 from celery.utils.log import get_task_logger
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.config import Config
 from src.mail import create_message, mail
 from src.orders.tasks import scan_expired_orders
+from src.outbox.service import OUTBOX_TASK, Claim, consume
 
 c_app = Celery()
 
@@ -43,3 +48,17 @@ def expire_orders(batch_size: int | None = None) -> dict[str, int | float]:
         result["cancelled_count"], result["max_delay_seconds"],
     )
     return result
+
+
+@c_app.task(name=OUTBOX_TASK, ignore_result=True, acks_late=True, reject_on_worker_lost=True)
+def consume_outbox(event_id: str, claim_token: str) -> None:
+    async def execute():
+        # Each Celery invocation owns its asyncio loop; do not share an async pool across loops.
+        engine = create_async_engine(Config.DATABASE_URL, hide_parameters=True, poolclass=NullPool)
+        try:
+            sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+            await consume(sessions, Claim(UUID(event_id), UUID(claim_token)))
+        finally:
+            await engine.dispose()
+
+    asyncio.run(execute())
