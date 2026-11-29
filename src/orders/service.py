@@ -1,9 +1,9 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from hashlib import sha256
 from hmac import digest
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, literal_column, update
+from sqlalchemy import DateTime, func, literal_column, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -70,29 +70,47 @@ class OrderService:
         self, data: OrderCreateModel, key: str, session: AsyncSession, *, actor: User,
     ) -> tuple[OrderModel, bool]:
         fingerprint = request_fingerprint(data)
-        now = datetime.now(UTC)
-        order = Order(
-            uid=uuid4(), buyer_uid=actor.uid, idempotency_key=key, request_hash=fingerprint,
-            status=OrderStatus.PENDING_PAYMENT, created_at=now, update_at=now, expires_at=now + ORDER_TTL,
-        )
+        order_uid = uuid4()
+        # Use PostgreSQL's clock so creation, cancellation, and expiry compare against one time source.
+        created_at = func.statement_timestamp(type_=DateTime(timezone=True))
         claim = (
             insert(Order.__table__)
-            .values(**order.model_dump())
+            .values(
+                uid=order_uid,
+                buyer_uid=actor.uid,
+                idempotency_key=key,
+                request_hash=fingerprint,
+                status=OrderStatus.PENDING_PAYMENT,
+                created_at=created_at,
+                update_at=created_at,
+                expires_at=created_at + ORDER_TTL,
+            )
             .on_conflict_do_nothing(constraint="uq_orders_buyer_idempotency_key")
-            .returning(Order.uid)
+            .returning(Order.uid, Order.created_at, Order.update_at, Order.expires_at)
         )
         # Claim the buyer's key before touching stock. A competing insert waits for this transaction.
         connection = await session.connection()
-        if (await connection.execute(claim)).scalar_one_or_none() is None:
+        claimed = (await connection.execute(claim)).one_or_none()
+        if claimed is None:
             query = ORDERS_WITH_ITEMS.where(Order.buyer_uid == actor.uid, Order.idempotency_key == key)
             existing, item = (await session.exec(query)).one()
             if existing.request_hash != fingerprint:
                 raise IdempotencyConflict()
             return order_response(existing, item), False
 
-        item = await self.reserve_item(order.uid, data, session, buyer_uid=actor.uid)
+        item = await self.reserve_item(order_uid, data, session, buyer_uid=actor.uid)
         session.add(item)
         await session.flush()
+        order = Order(
+            uid=claimed.uid,
+            buyer_uid=actor.uid,
+            idempotency_key=key,
+            request_hash=fingerprint,
+            status=OrderStatus.PENDING_PAYMENT,
+            created_at=claimed.created_at,
+            update_at=claimed.update_at,
+            expires_at=claimed.expires_at,
+        )
         result = order_response(order, item)
         await session.commit()
         return result, True
@@ -114,7 +132,7 @@ class OrderService:
             .values(
                 stock=listings.stock - data.quantity,
                 reserved_stock=listings.reserved_stock + data.quantity,
-                update_at=datetime.now(UTC),
+                update_at=func.clock_timestamp(),
             )
             .returning(listings.book_uid, listings.seller_uid, listings.price_cents, books.title)
         )
