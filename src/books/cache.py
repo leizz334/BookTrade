@@ -21,6 +21,7 @@ FILL_LEASE_MS = 2000
 LOCK_WAIT_SECONDS = 0.2
 LOCK_POLL_SECONDS = 0.02
 NEGATIVE_TTL = 10
+INVALIDATION_BATCH = 250
 REDIS_OPERATION_SECONDS = 0.15
 T = TypeVar("T")
 FILL_IF_OWNED = """
@@ -70,17 +71,19 @@ class BookDetailCache:
     def lock_key(self, book_uid: UUID) -> str:
         return f"{self.key(book_uid)}:fill"
 
-    async def invalidate(self, *book_uids: UUID) -> None:
-        for offset in range(0, len(book_uids), 250):
+    async def invalidate(self, *book_uids: UUID, strict: bool = False) -> None:
+        for offset in range(0, len(book_uids), INVALIDATION_BATCH):
             keys = [
                 key
-                for uid in book_uids[offset:offset + 250]
+                for uid in book_uids[offset:offset + INVALIDATION_BATCH]
                 for key in (self.key(uid), self.lock_key(uid))
             ]
             try:
                 await redis_operation(self.redis.delete(*keys))
             except (RedisError, TimeoutError) as error:
                 redis_failure("invalidate", error)
+                if strict:
+                    raise
 
     async def lookup(self, book_uid: UUID) -> tuple[bool, BookDetailModel | None]:
         raw = await redis_operation(self.redis.get(self.key(book_uid)))

@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.auth.notifications import VERIFY_EMAIL, deliver_verification
+from src.books.invalidation import INVALIDATE_DETAIL, deliver_invalidation
 from src.config import Config
 from src.mail import create_message, mail
 from src.orders.tasks import scan_expired_orders
@@ -57,7 +59,10 @@ def consume_outbox(event_id: str, claim_token: str) -> None:
         engine = create_async_engine(Config.DATABASE_URL, hide_parameters=True, poolclass=NullPool)
         try:
             sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-            await consume(sessions, Claim(UUID(event_id), UUID(claim_token)))
+            await consume(
+                sessions, Claim(UUID(event_id), UUID(claim_token)),
+                external_handlers={VERIFY_EMAIL: deliver_verification, INVALIDATE_DETAIL: deliver_invalidation},
+            )
         finally:
             await engine.dispose()
 

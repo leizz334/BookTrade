@@ -95,6 +95,8 @@ def test_parallel_attempts_are_counted_atomically_and_window_expires(run_api, id
 
 
 def test_sensitive_mail_uses_separate_quotas_and_throttles_before_enqueue(run_api, identity, monkeypatch):
+    from test_registration import verification_events
+
     rule(monkeypatch, "RESEND", account=1)
     rule(monkeypatch, "RESET", account=1)
     deliveries = []
@@ -102,17 +104,20 @@ def test_sensitive_mail_uses_separate_quotas_and_throttles_before_enqueue(run_ap
 
     async def scenario(client):
         user = identity()
-        assert (await client.post(f"{AUTH}/signup", json=user)).status_code == 201
+        signup_response = await client.post(f"{AUTH}/signup", json=user)
+        assert signup_response.status_code == 201
+        uid = signup_response.json()["user"]["uid"]
         credentials = {key: user[key] for key in ("email", "password")}
         assert (await client.post(f"{AUTH}/resend-verification", json=credentials)).status_code == 200
         resp = await client.post(f"{AUTH}/resend-verification", json=credentials)
         assert resp.status_code == 429 and int(resp.headers["retry-after"]) > 0
-        assert len(deliveries) == 2
+        assert len(await verification_events(uid)) == 2
+        assert not deliveries
 
         address = {"email": user["email"]}
         assert (await client.post(f"{AUTH}/password-reset-request", json=address)).status_code == 200
         assert (await client.post(f"{AUTH}/password-reset-request", json=address)).status_code == 429
-        assert len(deliveries) == 3
+        assert len(deliveries) == 1
         assert (await attempt(client, address["email"])).status_code == 401
 
     run_api(scenario)
@@ -139,6 +144,6 @@ def test_rate_limiter_outage_fails_closed_and_recovers(run_api, identity, monkey
                 assert response.json()["error_code"] == "authentication_unavailable"
         assert deliveries == []
         assert (await client.post(f"{AUTH}/signup", json=user)).status_code == 201
-        assert len(deliveries) == 1
+        assert deliveries == []
 
     run_api(scenario)

@@ -9,6 +9,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.db.models import User
 from src.errors import UserAlreadyExists
 
+from .notifications import queue_verification
 from .schemas import UserCreateModel
 from .utils import generate_passwd_hash
 
@@ -31,6 +32,8 @@ class UserService:
         )
         session.add(new_user)
         try:
+            await session.flush()
+            queue_verification(session, new_user.uid)
             await session.commit()
         except IntegrityError as error:
             await session.rollback()
@@ -39,6 +42,10 @@ class UserService:
                 raise UserAlreadyExists() from error
             raise
         return new_user
+
+    async def resend_verification(self, user: User, session: AsyncSession) -> None:
+        queue_verification(session, user.uid)
+        await session.commit()
 
     async def update_user(self, user: User, user_data: dict, session: AsyncSession) -> User:
         for key, value in user_data.items():

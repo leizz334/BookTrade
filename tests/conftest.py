@@ -4,13 +4,15 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import delete, event, text
+from sqlalchemy.orm import Session
 from sqlalchemy.engine import make_url
 
 from src import app
 from src.books.cache import book_detail_cache, cache_redis
 from src.config import Config
 from src.db.main import async_engine
+from src.db.models import OutboxEvent
 from src.db import redis as redis_store
 
 PASSWORD = "synthetic-auth-check"
@@ -51,6 +53,12 @@ def run_api(identity, monkeypatch):
     monkeypatch.setattr(book_detail_cache, "prefix", cache_prefix)
     monkeypatch.setattr(book_detail_cache, "redis", cache_redis(Config.REDIS_URL))
 
+    captured = set()
+
+    def capture_outbox(_session, instance):
+        if isinstance(instance, OutboxEvent):
+            captured.add(instance.event_id)
+
     def run(scenario):
         async def execute():
             async with async_engine.connect() as connection:
@@ -63,6 +71,8 @@ def run_api(identity, monkeypatch):
             finally:
                 try:
                     async with async_engine.begin() as connection:
+                        if captured:
+                            await connection.execute(delete(OutboxEvent).where(OutboxEvent.event_id.in_(captured)))
                         for kind in ("a", "b", "c", "d"):
                             await connection.execute(
                                 text("DELETE FROM users WHERE lower(btrim(email)) = :email"),
@@ -84,6 +94,10 @@ def run_api(identity, monkeypatch):
                             await book_detail_cache.redis.aclose()
                             await async_engine.dispose()
 
-        asyncio.run(execute())
+        event.listen(Session, "after_attach", capture_outbox)
+        try:
+            asyncio.run(execute())
+        finally:
+            event.remove(Session, "after_attach", capture_outbox)
 
     return run

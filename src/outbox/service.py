@@ -1,5 +1,6 @@
 """Durable Outbox state transitions. Business callers own the enqueue transaction."""
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
@@ -15,11 +16,13 @@ from src.db.models import OutboxEvent
 OPEN = ("PENDING", "DELIVERED")
 CLAIM_LEASE = timedelta(seconds=30)
 RECEIPT_DEADLINE = timedelta(seconds=120)
+EXTERNAL_TIMEOUT = 30
 MAX_ATTEMPTS = 8
 OUTBOX_TASK = "booktrade.outbox.consume"
 
 Sessions = async_sessionmaker[AsyncSession]
 DatabaseHandler = Callable[[AsyncSession, dict], Awaitable[None]]
+ExternalHandler = Callable[[Sessions, dict], Awaitable[None]]
 
 # Register production event types alongside their real consumers; do not emit placeholder events.
 DATABASE_HANDLERS: dict[str, DatabaseHandler] = {}
@@ -103,7 +106,19 @@ def _complete(event: OutboxEvent) -> None:
 
 async def consume(
     sessions: Sessions, claim: Claim, handlers: Mapping[str, DatabaseHandler] = DATABASE_HANDLERS,
+    *, external_handlers: Mapping[str, ExternalHandler] | None = None,
 ) -> None:
+    # Type is immutable. Do not hold a row lock across an external side effect.
+    if external_handlers:
+        async with sessions() as session:
+            event_type = (await session.exec(select(OutboxEvent.event_type).where(
+                OutboxEvent.event_id == claim.event_id, OutboxEvent.claim_token == claim.token,
+            ))).one_or_none()
+        if event_type is None:
+            return
+        if external := external_handlers.get(event_type):
+            await consume_external(sessions, claim, external)
+            return
     handler_failed = False
     try:
         async with sessions.begin() as session:
@@ -141,3 +156,32 @@ async def replay_failed(sessions: Sessions, event_id: UUID) -> bool:
         event.last_error = None
         event.available_at = func.clock_timestamp()
         return True
+
+
+async def consume_external(sessions: Sessions, claim: Claim, handler: ExternalHandler) -> None:
+    """Fence duplicate workers before I/O without holding a PG connection during I/O."""
+    async with sessions.begin() as session:
+        event = await _lock_claim(session, claim)
+        if event is None:
+            return
+        payload = event.payload
+        # A duplicate message or a tardy publish receipt still carries the old token.
+        fence = Claim(claim.event_id, uuid4())
+        event.claim_token = fence.token
+        event.status = "DELIVERED"
+        event.available_at = func.clock_timestamp() + RECEIPT_DEADLINE
+
+    failed = False
+    try:
+        async with asyncio.timeout(EXTERNAL_TIMEOUT):
+            await handler(sessions, payload)
+    except Exception:
+        failed = True
+
+    # A crash after the external side effect but before this receipt can repeat SMTP.
+    async with sessions.begin() as session:
+        if (event := await _lock_claim(session, fence)) is not None:
+            if failed:
+                _retry(event, "handler_failed")
+            else:
+                _complete(event)

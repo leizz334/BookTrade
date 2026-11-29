@@ -1,5 +1,4 @@
 from hmac import compare_digest
-from html import escape
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.concurrency import run_in_threadpool
@@ -19,6 +18,7 @@ from .dependencies import (
     get_current_user,
     resolve_token_user,
 )
+from .notifications import email_link
 from .rate_limit import enforce_rate_limit
 from .schemas import (
     UserBooksModel,
@@ -39,7 +39,6 @@ from .utils import (
     decode_password_reset_token,
     verify_password,
     generate_passwd_hash,
-    create_email_token,
     decode_email_token,
 )
 from src.errors import (
@@ -80,23 +79,12 @@ def enqueue_email(recipients: list[str], subject: str, body: str) -> None:
         raise VerificationUnavailable() from None
 
 
-def email_link(path: str, token: str) -> str:
-    base_url = Config.PUBLIC_BASE_URL or f"http://{Config.DOMAIN}"
-    return escape(f"{base_url.rstrip('/')}/api/v1/auth/{path}/{token}", quote=True)
-
-
-def enqueue_verification(user: User) -> None:
-    link = email_link("verify", create_email_token(user.uid, "verify"))
-    enqueue_email([user.email.strip()], "Verify your email", f'<a href="{link}">Verify email</a>')
-
-
 @auth_router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=SignupResponse)
 async def create_user_account(
     user_data: UserCreateModel, request: Request, session: AsyncSession = Depends(get_session)
 ):
     await enforce_rate_limit(request, "signup", user_data.email, Config.AUTH_SIGNUP_RATE_LIMIT)
     user = await user_service.create_user(user_data, session)
-    await run_in_threadpool(enqueue_verification, user)
     return {"message": "Account created. Check your email to verify it.", "user": user}
 
 
@@ -109,7 +97,7 @@ async def resend_verification(
     if user is None or not await run_in_threadpool(verify_password, login_data.password, user.password_hash):
         raise InvalidCredentials()
     if not user.is_verified:
-        await run_in_threadpool(enqueue_verification, user)
+        await user_service.resend_verification(user, session)
     return {"message": "Verification requested if the account still needs it."}
 
 

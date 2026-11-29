@@ -77,7 +77,7 @@ npx playwright install chromium --only-shell
 npm run test:e2e
 ```
 
-Playwright 报告位于本地 `playwright-report/`。验证和重置链接从隔离 Celery 队列读取，测试期间无需启动该前缀的 Worker 或发送真实邮件。签名回调在 Node 测试进程中生成，实际页面向 FastAPI 查询订单状态。为得到全新的测试账号与商品，重新执行前应先在窗口 1 停止该测试 API，再运行清理命令和播种命令。
+Playwright 报告位于本地 `playwright-report/`。验证链接由夹具读取隔离测试库中的 Outbox 事件并在本地生成；重置链接仍从隔离 Celery 队列读取。测试期间请勿运行连接该测试库的 Dispatcher 或该前缀的 Worker，不会发送真实邮件。签名回调在 Node 测试进程中生成，实际页面向 FastAPI 查询订单状态。为得到全新的测试账号与商品，重新执行前应先在窗口 1 停止该测试 API，再运行清理命令和播种命令。
 
 ```powershell
 python -m dotenv -f .env.test run --no-override -- python -m frontend.e2e.fixtures cleanup

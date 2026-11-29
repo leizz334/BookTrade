@@ -1,20 +1,24 @@
 import asyncio
 import re
+from uuid import uuid4
 
 import pytest
 from itsdangerous.timed import TimestampSigner
 from kombu.exceptions import OperationalError
 from pydantic import ValidationError
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth import routes
+from src.auth.notifications import VERIFY_EMAIL, deliver_verification, mail
 from src.auth.schemas import UserCreateModel
 from src.auth.service import UserService
 from src.auth.utils import EMAIL_TOKEN_TTL, create_email_token, decode_email_token
-from src.db.main import get_session
+from src.db.main import async_engine, get_session
+from src.db.models import OutboxEvent
 from src.errors import InvalidEmailToken, UserAlreadyExists
-from uuid import uuid4
-from src.db.main import async_engine
 
 AUTH = "/api/v1/auth"
 
@@ -22,10 +26,19 @@ AUTH = "/api/v1/auth"
 async def find_user(email):
     async with async_engine.connect() as connection:
         result = await connection.execute(
-            text("SELECT username, email, password_hash, is_verified, role FROM users WHERE email = :email"),
+            text("SELECT uid, username, email, password_hash, is_verified, role FROM users WHERE email = :email"),
             {"email": email},
         )
         return result.mappings().one_or_none()
+
+
+async def verification_events(*uids):
+    async for session in get_session():
+        query = select(OutboxEvent).where(
+            OutboxEvent.event_type == VERIFY_EMAIL,
+            OutboxEvent.payload["user_uid"].as_string().in_([str(uid) for uid in uids]),
+        )
+        return (await session.exec(query)).all()
 
 
 def test_registration_schema_normalizes_and_validates(identity):
@@ -40,7 +53,11 @@ def test_registration_schema_normalizes_and_validates(identity):
 
 def test_signup_and_mail_validation_persist_state(run_api, identity, monkeypatch):
     deliveries = []
-    monkeypatch.setattr(routes.send_email, "delay", lambda *args: deliveries.append(args))
+
+    async def capture(message):
+        deliveries.append(message)
+
+    monkeypatch.setattr(mail, "send_message", capture)
 
     async def scenario(client):
         user = identity()
@@ -54,8 +71,13 @@ def test_signup_and_mail_validation_persist_state(run_api, identity, monkeypatch
         row = await find_user(user["email"])
         assert row["role"] == "user" and not row["is_verified"]
         assert row["password_hash"] != user["password"]
-        recipients, _, body = deliveries[0]
-        assert recipients == [user["email"]]
+        [event] = await verification_events(row["uid"])
+        assert event.status == "PENDING" and event.payload == {"user_uid": str(row["uid"])}
+        assert not deliveries
+        await deliver_verification(async_sessionmaker(async_engine, class_=AsyncSession), event.payload)
+        [message] = deliveries
+        assert message.recipients == [user["email"]]
+        body = message.body
         token = re.search(r'/verify/([^"]+)', body)[1]
         reset_attempt = await client.post(f"{AUTH}/password-reset-confirm/{token}", json={
             "new_password": "test-replacement", "confirm_new_password": "test-replacement",
@@ -72,10 +94,7 @@ def test_signup_and_mail_validation_persist_state(run_api, identity, monkeypatch
 
 
 @pytest.mark.parametrize("collision", ["email", "username"])
-def test_concurrent_signup_conflict_rolls_back(run_api, identity, monkeypatch, collision):
-    deliveries = []
-    monkeypatch.setattr(routes.send_email, "delay", lambda *args: deliveries.append(args))
-
+def test_concurrent_signup_conflict_rolls_back(run_api, identity, collision):
     async def scenario(client):
         original = identity()
         duplicate = {**identity("b"), collision: original[collision].upper()}
@@ -83,7 +102,8 @@ def test_concurrent_signup_conflict_rolls_back(run_api, identity, monkeypatch, c
             client.post(f"{AUTH}/signup", json=item) for item in (original, duplicate)
         ])
         assert sorted(response.status_code for response in responses) == [201, 409]
-        assert len(deliveries) == 1
+        winner = next(response.json()["user"]["uid"] for response in responses if response.status_code == 201)
+        assert len(await verification_events(winner)) == 1
         assert next(r for r in responses if r.status_code == 409).json()["error_code"] == "user_exists"
         if collision == "username":
             rejected_email = next(
@@ -106,14 +126,16 @@ def test_queue_failure_leaves_account_recoverable(run_api, identity, monkeypatch
     async def scenario(client):
         user = identity()
         result = await client.post(f"{AUTH}/signup", json=user)
-        assert result.status_code == 503 and result.json()["error_code"] == "verification_unavailable"
-        assert not (await find_user(user["email"]))["is_verified"]
-        deliveries = []
-        monkeypatch.setattr(routes.send_email, "delay", lambda *args: deliveries.append(args))
+        assert result.status_code == 201
+        row = await find_user(user["email"])
+        assert not row["is_verified"]
+        [event] = await verification_events(row["uid"])
+        assert event.status == "PENDING"
         retry = await client.post(f"{AUTH}/resend-verification", json={
             "email": user["email"], "password": user["password"],
         })
-        assert retry.status_code == 200 and len(deliveries) == 1
+        assert retry.status_code == 200
+        assert len(await verification_events(row["uid"])) == 2
 
     run_api(scenario)
 

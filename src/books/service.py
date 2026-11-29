@@ -12,6 +12,7 @@ from src.db.models import Book, User
 from src.errors import BookHasListings, BookNotFound
 
 from .cache import book_detail_cache
+from .invalidation import queue_invalidation
 from .schemas import MAX_BOOK_PAGE, BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
 
 
@@ -48,6 +49,8 @@ class BookService:
     async def create_book(self, book_data: BookCreateModel, user_uid: UUID, session: AsyncSession):
         book = Book(**book_data.model_dump(), user_uid=user_uid)
         session.add(book)
+        await session.flush()
+        queue_invalidation(session, book.uid)
         await session.commit()
         await book_detail_cache.invalidate(book.uid)
         return book
@@ -62,6 +65,7 @@ class BookService:
         for field, value in update_data.model_dump(exclude_unset=True).items():
             setattr(book, field, value)
         book.update_at = datetime.now()
+        queue_invalidation(session, book_uid)
         await session.commit()
         await book_detail_cache.invalidate(book_uid)
         return book
@@ -74,6 +78,7 @@ class BookService:
         connection = await session.connection()
         try:
             await connection.execute(delete(Book.__table__).where(Book.uid == book_uid))
+            queue_invalidation(session, book_uid)
             await session.commit()
         except IntegrityError as error:
             await session.rollback()

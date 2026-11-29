@@ -8,6 +8,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.books.cache import book_detail_cache
+from src.books.invalidation import queue_invalidation
 from src.books.service import BookService
 from src.db.models import TAG_NAME_WHITESPACE_SQL, Book, BookTag, Tag, User
 from src.errors import BookNotFound, TagAlreadyExists, TagNotFound
@@ -47,6 +48,7 @@ class TagService:
         links = insert(BookTag).values([{"book_id": book.uid, "tag_id": tag_id} for tag_id in tag_ids])
         await connection.execute(links.on_conflict_do_nothing(index_elements=["book_id", "tag_id"]))
         await session.refresh(book, ["tags", "reviews"])
+        queue_invalidation(session, book.uid)
         await session.commit()
         await book_detail_cache.invalidate(book.uid)
         return book
@@ -79,6 +81,7 @@ class TagService:
         tag = await self.get_tag_for_update(tag_uid, session)
         affected = await self.linked_book_uids(tag_uid, session)
         tag.name = data.name
+        queue_invalidation(session, *affected)
         await self.commit_unique_name(session)
         await book_detail_cache.invalidate(*affected)
         return tag
@@ -88,5 +91,6 @@ class TagService:
         affected = await self.linked_book_uids(tag_uid, session)
         connection = await session.connection()
         await connection.execute(delete(Tag.__table__).where(Tag.uid == tag_uid))
+        queue_invalidation(session, *affected)
         await session.commit()
         await book_detail_cache.invalidate(*affected)

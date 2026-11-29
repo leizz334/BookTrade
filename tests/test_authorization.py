@@ -141,10 +141,10 @@ def test_rbac_uses_current_database_role_and_restricts_generic_mail(run_api, ide
         assert (await client.post(f"{AUTH}/send_mail", json=mail)).status_code == 401
         assert (await client.post(f"{AUTH}/send_mail", json=mail, headers=headers)).status_code == 403
         assert (await client.get(f"{API}/reviews/", headers=headers)).status_code == 403
-        assert len(deliveries) == 1
+        assert not deliveries
         await set_role(uid, "admin")
         assert (await client.post(f"{AUTH}/send_mail", json=mail, headers=headers)).status_code == 200
-        assert len(deliveries) == 2
+        assert len(deliveries) == 1
         assert (await client.get(f"{API}/reviews/", headers=headers)).status_code == 200
         await set_role(uid, "viewer")
         assert (await client.get(f"{API}/books/user/{uid}", headers=headers)).status_code == 403

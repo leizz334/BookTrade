@@ -6,6 +6,7 @@ import base64
 import json
 import re
 import secrets
+from unittest.mock import patch
 from datetime import date
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -13,11 +14,16 @@ from uuid import UUID, uuid4
 from redis.asyncio import Redis
 from sqlalchemy import delete, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.auth.notifications import VERIFY_EMAIL, deliver_verification, mail
 from src.auth.utils import generate_passwd_hash
+from src.books.invalidation import INVALIDATE_DETAIL
 from src.config import Config
 from src.db.main import async_engine
-from src.db.models import Book, Listing, Order, Tag, User
+from src.db.models import Book, Listing, Order, OutboxEvent, Tag, User
 
 
 def require_isolation():
@@ -96,6 +102,13 @@ async def cleanup(path: Path, data):
         signup = await conn.scalar(text("SELECT uid FROM users WHERE email = :email"), {"email": data["signup"]["email"]})
         if signup is not None:
             users.append(signup)
+            await conn.execute(delete(OutboxEvent).where(
+                OutboxEvent.event_type == VERIFY_EMAIL, OutboxEvent.payload["user_uid"].as_string() == str(signup),
+            ))
+        await conn.execute(delete(OutboxEvent).where(
+            OutboxEvent.event_type == INVALIDATE_DETAIL,
+            OutboxEvent.payload["cache_prefix"].as_string() == data["prefix"],
+        ))
         await conn.execute(delete(Order.__table__).where(Order.buyer_uid.in_(users)))
         await conn.execute(delete(Listing.__table__).where(Listing.seller_uid.in_(users)))
         await conn.execute(delete(Book.__table__).where(Book.user_uid.in_(users)))
@@ -109,8 +122,30 @@ async def cleanup(path: Path, data):
     print("Browser fixture rows and its private Redis namespace removed.")
 
 
+async def verification_link(email):
+    sessions = async_sessionmaker(async_engine, class_=AsyncSession)
+    async with sessions() as session:
+        uid = (await session.exec(select(User.uid).where(User.email == email))).one()
+        payload = (await session.exec(select(OutboxEvent.payload).where(
+            OutboxEvent.event_type == VERIFY_EMAIL,
+            OutboxEvent.payload["user_uid"].as_string() == str(uid),
+        ).order_by(OutboxEvent.created_at.desc()).limit(1))).one_or_none()
+    if payload is None:
+        raise SystemExit("Expected verification intent in booktrade_test.")
+    # Browser checks use the same message builder without transmitting email.
+    with patch.object(mail, "send_message") as capture:
+        await deliver_verification(sessions, payload)
+        messages = capture.await_args_list
+    if messages:
+        return re.search(r'href="([^"]+)"', messages[0].args[0].body)[1]
+    raise SystemExit("Expected a verification link for an unverified account.")
+
+
 async def email_link(data, kind):
     email = data["signup"]["email"]
+    if kind == "verify":
+        print(await verification_link(email))
+        return
     queue = Config.REDIS_KEY_PREFIX + "celery"
     async with Redis.from_url(Config.REDIS_URL) as redis:
         for raw in await redis.lrange(queue, 0, 99):

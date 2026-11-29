@@ -60,6 +60,13 @@ Ensure you have the following installed:
     sh runworker.sh
     ```
 
+8. In another terminal, using the same database and Redis configuration as the API and worker, start the Outbox dispatcher:
+    ```bash
+    python -m src.outbox.dispatcher
+    ```
+    Registration and resend persist verification intent before responding. The worker looks up the current unverified account and generates a fresh link at delivery time. SMTP may send twice if it accepts the message but the worker crashes before recording the receipt. Cache invalidation happens immediately after commit and is retried in the background; retries only delete cache entries and their fill leases.
+    After resolving a persistent delivery failure, replay the failed event by ID with `python -m src.outbox.dispatcher --replay <event-id>`. The worker and dispatcher both need to be running for delivery.
+
 ## Running the Application
 Start the application:
 
