@@ -1,0 +1,84 @@
+ Container booktrade-m5-verify-redis-critical-1 Stopping
+ Container booktrade-m5-verify-redis-critical-1 Stopped
+booktrade_dependency_up{dependency="redis_critical"} = 0
+booktrade_worker_consumption_state = -1
+ Container booktrade-m5-verify-redis-critical-1 Starting
+ Container booktrade-m5-verify-redis-critical-1 Started
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+booktrade_worker_consumption_state = 1
+Automatic Worker restarts for this fault: 0
+Dispatcher + Celery invalidated only disposable Redis; trace_id=d91b9032-4b72-46a4-853e-ce57ef19e577; event_id=4e79550f-1696-4183-82cd-1cb44436d035
+Worker consumption restored without manual restart, from fault start 16s
+ Container booktrade-m5-verify-db-1 Stopping
+ Container booktrade-m5-verify-db-1 Stopped
+booktrade_dependency_up{dependency="postgres"} = 0
+ Container booktrade-m5-verify-db-1 Starting
+ Container booktrade-m5-verify-db-1 Started
+ Container booktrade-m5-verify-db-1 Waiting
+ Container booktrade-m5-verify-db-1 Healthy
+booktrade_dependency_up{dependency="postgres"} = 1
+count(up{job="web"} == 1) = 1
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-db-1 Waiting
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+ Container booktrade-m5-verify-db-1 Healthy
+ Container booktrade-m5-verify-migrate-1 Starting
+ Container booktrade-m5-verify-migrate-1 Started
+ Container booktrade-m5-verify-migrate-1 Waiting
+ Container booktrade-m5-verify-migrate-1 Exited
+ Container booktrade-m5-verify-web-2 Starting
+ Container booktrade-m5-verify-web-2 Started
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-db-1 Waiting
+ Container booktrade-m5-verify-web-2 Waiting
+ Container booktrade-m5-verify-web-1 Waiting
+ Container booktrade-m5-verify-migrate-1 Waiting
+ Container booktrade-m5-verify-migrate-1 Exited
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+ Container booktrade-m5-verify-db-1 Healthy
+ Container booktrade-m5-verify-web-2 Healthy
+ Container booktrade-m5-verify-web-1 Healthy
+count(up{job="web"} == 1) = 2
+ Container booktrade-m5-verify-dispatcher-1 Stopping
+ Container booktrade-m5-verify-dispatcher-1 Stopped
+booktrade_outbox_backlog{state="PENDING"} > bool 0 = 1
+ Container booktrade-m5-verify-redis-cache-1 Stopping
+ Container booktrade-m5-verify-redis-cache-1 Stopped
+ Container booktrade-m5-verify-db-1 Waiting
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-db-1 Healthy
+ Container booktrade-m5-verify-migrate-1 Starting
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+ Container booktrade-m5-verify-migrate-1 Started
+ Container booktrade-m5-verify-migrate-1 Waiting
+ Container booktrade-m5-verify-migrate-1 Exited
+ Container booktrade-m5-verify-dispatcher-1 Starting
+ Container booktrade-m5-verify-dispatcher-1 Started
+booktrade_dependency_up{dependency="redis_cache"} = 0
+count(ALERTS{alertname="SharedDependencyDown",alertstate="firing",dependency="redis_cache"}) or vector(0) = 1
+ Container booktrade-m5-verify-redis-cache-1 Starting
+ Container booktrade-m5-verify-redis-cache-1 Started
+ Container booktrade-m5-verify-redis-cache-1 Waiting
+ Container booktrade-m5-verify-redis-cache-1 Healthy
+Dispatcher + Celery invalidated only disposable Redis; trace_id=5b76d432-65be-4c53-9465-6e2f733fb1b8; event_id=0ab46158-4cf8-4f61-8ed2-422f35eb78d5
+booktrade_dependency_up{dependency="redis_cache"} = 1
+booktrade_outbox_backlog{state="PENDING"} = 0
+ Container booktrade-m5-verify-stream-1 Stopping
+ Container booktrade-m5-verify-stream-1 Stopped
+Sampled peak PG connections including diagnostic client: 10
+Traceback (most recent call last):
+  File "<stdin>", line 194, in <module>
+  File "/usr/local/lib/python3.11/asyncio/runners.py", line 190, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "<stdin>", line 190, in main
+  File "<stdin>", line 74, in transaction_smoke
+AssertionError: {"message":"Authentication temporarily unavailable","error_code":"authentication_unavailable"}
+Metric did not reach 1: booktrade_stream_backlog{kind="pending"} (last value 0)

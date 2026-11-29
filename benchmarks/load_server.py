@@ -6,6 +6,7 @@ from os import environ
 from time import perf_counter
 
 from fastapi import Request, Response
+from redis.exceptions import RedisError
 from sqlalchemy import event
 
 from benchmarks.load_contracts import EXPECTED, isolated_endpoints
@@ -29,6 +30,19 @@ original_cache = book_detail_cache.get_or_load
 async def selected_cache(book_uid, load):
     if profile.get() == "detail-bypass":
         return await load()
+    if profile.get() in {"detail-no-lock", "detail-fault-unbound"}:
+        try:
+            hit, cached = await book_detail_cache.lookup(book_uid)
+        except (RedisError, TimeoutError):
+            hit, cached = False, None
+        if hit:
+            return cached
+        if profile.get() == "detail-fault-unbound":
+            return await load()
+        detail = await book_detail_cache.load_origin(load)
+        if detail is not None:
+            await book_detail_cache.redis.set(book_detail_cache.key(book_uid), detail.model_dump_json(), ex=120)
+        return detail
     if profile.get() == "detail-cold":
         await book_detail_cache.invalidate(book_uid)
     return await original_cache(book_uid, load)

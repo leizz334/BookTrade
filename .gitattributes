@@ -1,0 +1,3 @@
+# Scripts are invoked by /bin/sh in WSL and containers.
+scripts/*.sh text eol=lf
+docs/performance/m5-raw/**/*.csv text eol=lf

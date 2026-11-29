@@ -3,7 +3,7 @@
 set -eu
 project=${1:?provide an isolated project name}
 env_file=${2:?provide the isolated Compose env file}
-case "$project" in booktrade-m4-*) ;; *) echo 'Refusing non-M4 project' >&2; exit 1;; esac
+case "$project" in booktrade-m4-*|booktrade-m5-*) ;; *) echo 'Refusing non-M4 project' >&2; exit 1;; esac
 c() { docker compose -p "$project" --env-file "$env_file" --profile flash-test --profile monitoring "$@"; }
 c exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
 c exec -T web python - < scripts/compose_nginx_smoke.py

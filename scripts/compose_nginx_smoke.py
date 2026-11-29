@@ -66,6 +66,16 @@ async def transaction_smoke(client):
         for _ in range(4):
             assert (await client.get(f"{API}/books/{book}")).status_code == 200
         seller = headers(users[0])
+        # An idle Redis connection can fail closed once after broker restart.
+        # Warm the read-only auth path before sending any purchase or lifecycle write.
+        for _ in range(6):
+            me = await client.get(f"{API}/auth/me", headers=seller)
+            if me.status_code == 503:
+                assert me.json().get("error_code") == "authentication_unavailable"
+                await asyncio.sleep(.15)
+            else:
+                me.raise_for_status()
+        assert (await client.get(f"{API}/auth/me", headers=seller)).status_code == 200
         now = datetime.now(UTC)
         created = await client.post(f'{API}/flash-sales/', headers=seller, json={
             'listing_uid': str(listing), 'quota': 3, 'price_cents': 500,

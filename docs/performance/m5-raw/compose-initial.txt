@@ -1,0 +1,76 @@
+ Container booktrade-m5-verify-redis-critical-1 Running
+ Container booktrade-m5-verify-dispatcher-1 Running
+ Container booktrade-m5-verify-db-1 Running
+ Container booktrade-m5-verify-prometheus-1 Running
+ Container booktrade-m5-verify-grafana-1 Running
+ Container booktrade-m5-verify-redis-cache-1 Running
+ Container booktrade-m5-verify-web-1 Running
+ Container booktrade-m5-verify-web-2 Running
+ Container booktrade-m5-verify-worker-1 Running
+ Container booktrade-m5-verify-observer-1 Running
+ Container booktrade-m5-verify-beat Running
+ Container booktrade-m5-verify-proxy-1 Running
+ Container booktrade-m5-verify-db-1 Waiting
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+ Container booktrade-m5-verify-db-1 Healthy
+ Container booktrade-m5-verify-migrate-1 Starting
+ Container booktrade-m5-verify-migrate-1 Started
+ Container booktrade-m5-verify-migrate-1 Waiting
+ Container booktrade-m5-verify-migrate-1 Exited
+ Container booktrade-m5-verify-web-1 Waiting
+ Container booktrade-m5-verify-web-2 Waiting
+ Container booktrade-m5-verify-web-1 Healthy
+ Container booktrade-m5-verify-web-2 Healthy
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-db-1 Waiting
+ Container booktrade-m5-verify-prometheus-1 Waiting
+ Container booktrade-m5-verify-observer-1 Waiting
+ Container booktrade-m5-verify-proxy-1 Waiting
+ Container booktrade-m5-verify-stream-1 Waiting
+ Container booktrade-m5-verify-dispatcher-1 Waiting
+ Container booktrade-m5-verify-grafana-1 Waiting
+ Container booktrade-m5-verify-redis-cache-1 Waiting
+ Container booktrade-m5-verify-web-2 Waiting
+ Container booktrade-m5-verify-web-1 Waiting
+ Container booktrade-m5-verify-worker-1 Waiting
+ Container booktrade-m5-verify-beat Waiting
+ Container booktrade-m5-verify-migrate-1 Waiting
+ Container booktrade-m5-verify-migrate-1 Exited
+ Container booktrade-m5-verify-stream-1 Healthy
+ Container booktrade-m5-verify-db-1 Healthy
+ Container booktrade-m5-verify-dispatcher-1 Healthy
+ Container booktrade-m5-verify-observer-1 Healthy
+ Container booktrade-m5-verify-grafana-1 Healthy
+ Container booktrade-m5-verify-redis-cache-1 Healthy
+ Container booktrade-m5-verify-prometheus-1 Healthy
+ Container booktrade-m5-verify-beat Healthy
+ Container booktrade-m5-verify-proxy-1 Healthy
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+ Container booktrade-m5-verify-web-2 Healthy
+ Container booktrade-m5-verify-web-1 Healthy
+ Container booktrade-m5-verify-worker-1 Healthy
+Checking /etc/prometheus/prometheus.yml
+  SUCCESS: 1 rule files found
+ SUCCESS: /etc/prometheus/prometheus.yml is valid prometheus config file syntax
+
+Checking /etc/prometheus/alerts.yml
+  SUCCESS: 6 rules found
+
+12 retries: 1 ordinary order; 6 flash requests for 3 units: 3 PG orders, 3 sold out; reconciliation zero
+Sampled peak PG connections including diagnostic client: 19
+Dispatcher + Celery invalidated only disposable Redis; trace_id=c142504b-be82-4726-bd09-5dd742f5a6da; event_id=3107b183-6d63-4583-a85a-a05507de2496
+Correlated at least three live admitted/ACKed flash requests and an Outbox publish/worker pair
+Prometheus real series: {'web targets': 2.0, 'HTTP requests': 1085.0, 'flash 202': 3.0, 'PG commits': 3.0, 'cache hits': 1058.0, 'broker publish': 1.0, 'worker execution': 1.0, 'PG capacity': 20.0, 'shared dependency probes': 3.0}
+Grafana provisioned panels: 18
+Grafana queried real committed orders: 3.0
+booktrade_worker_consumption_state = 1
+ Container booktrade-m5-verify-redis-critical-1 Stopping
+ Container booktrade-m5-verify-redis-critical-1 Stopped
+booktrade_dependency_up{dependency="redis_critical"} = 0
+booktrade_worker_consumption_state = -1
+ Container booktrade-m5-verify-redis-critical-1 Starting
+ Container booktrade-m5-verify-redis-critical-1 Started
+ Container booktrade-m5-verify-redis-critical-1 Waiting
+ Container booktrade-m5-verify-redis-critical-1 Healthy
+Metric did not reach 1: booktrade_worker_autorestarts_total (last value 0)

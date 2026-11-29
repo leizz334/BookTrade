@@ -1,0 +1,272 @@
+{
+  "requests_per_trial": 1000,
+  "concurrency": 24,
+  "quota": 100,
+  "repeats": 3,
+  "trials": {
+    "stream-1": {
+      "lane": "stream",
+      "statuses": {
+        "202": 100,
+        "409": 900
+      },
+      "commit_count": 100,
+      "ingress_seconds": 13.563197399955243,
+      "ingress_qps": 73.72892766445321,
+      "orders_tps": 31.551727195157216,
+      "http_ms": {
+        "0.5": 298.075,
+        "0.95": 479.474,
+        "0.99": 800.009
+      },
+      "end_to_end_ms": {
+        "0.5": 1078.103,
+        "0.95": 1359.571,
+        "0.99": 1402.301
+      },
+      "peak_backlog": 49,
+      "drain_after_ingress_s": 0,
+      "pg_peak_sample": 12,
+      "api_sql_delta": {
+        "statements": 3000,
+        "selects": 3000,
+        "sql_ms": 46565.38080261089
+      },
+      "pg_stats_delta": {
+        "xact_commit": 285,
+        "xact_rollback": 1232,
+        "blks_read": 0,
+        "blks_hit": 50738,
+        "tup_returned": 139671,
+        "tup_fetched": 26311,
+        "temp_bytes": 0
+      },
+      "reconciliation": {
+        "quota_difference": 0,
+        "reserved_difference": 0,
+        "sold_difference": 0,
+        "listing_difference": 0
+      }
+    },
+    "pg-1": {
+      "lane": "pg",
+      "statuses": {
+        "200": 100,
+        "409": 900
+      },
+      "commit_count": 100,
+      "ingress_seconds": 21.005829600035213,
+      "ingress_qps": 47.60583223993799,
+      "orders_tps": 33.18779930148478,
+      "http_ms": {
+        "0.5": 479.474,
+        "0.95": 695.085,
+        "0.99": 820.81
+      },
+      "end_to_end_ms": {
+        "0.5": 694.819,
+        "0.95": 969.921,
+        "0.99": 1078.672
+      },
+      "peak_backlog": 0,
+      "drain_after_ingress_s": null,
+      "pg_peak_sample": 12,
+      "api_sql_delta": {
+        "statements": 12200,
+        "selects": 9000,
+        "sql_ms": 195653.8169963751
+      },
+      "pg_stats_delta": {
+        "xact_commit": 1052,
+        "xact_rollback": 388,
+        "blks_read": 0,
+        "blks_hit": 109054,
+        "tup_returned": 1286853,
+        "tup_fetched": 10243,
+        "temp_bytes": 0
+      },
+      "reconciliation": {
+        "quota_difference": 0,
+        "reserved_difference": 0,
+        "sold_difference": 0,
+        "listing_difference": 0
+      }
+    },
+    "pg-2": {
+      "lane": "pg",
+      "statuses": {
+        "200": 100,
+        "409": 900
+      },
+      "commit_count": 100,
+      "ingress_seconds": 19.65991050004959,
+      "ingress_qps": 50.864931455180205,
+      "orders_tps": 35.398753864943004,
+      "http_ms": {
+        "0.5": 440.442,
+        "0.95": 628.706,
+        "0.99": 773.89
+      },
+      "end_to_end_ms": {
+        "0.5": 628.089,
+        "0.95": 921.563,
+        "0.99": 1025.032
+      },
+      "peak_backlog": 0,
+      "drain_after_ingress_s": null,
+      "pg_peak_sample": 12,
+      "api_sql_delta": {
+        "statements": 12200,
+        "selects": 9000,
+        "sql_ms": 182887.65999977477
+      },
+      "pg_stats_delta": {
+        "xact_commit": 1022,
+        "xact_rollback": 387,
+        "blks_read": 0,
+        "blks_hit": 128700,
+        "tup_returned": 1747912,
+        "tup_fetched": 9701,
+        "temp_bytes": 0
+      },
+      "reconciliation": {
+        "quota_difference": 0,
+        "reserved_difference": 0,
+        "sold_difference": 0,
+        "listing_difference": 0
+      }
+    },
+    "stream-2": {
+      "lane": "stream",
+      "statuses": {
+        "202": 100,
+        "409": 900
+      },
+      "commit_count": 100,
+      "ingress_seconds": 14.824671600013971,
+      "ingress_qps": 67.4551198826595,
+      "orders_tps": 31.421617016252537,
+      "http_ms": {
+        "0.5": 327.215,
+        "0.95": 516.568,
+        "0.99": 702.002
+      },
+      "end_to_end_ms": {
+        "0.5": 896.615,
+        "0.95": 1546.502,
+        "0.99": 1582.04
+      },
+      "peak_backlog": 38,
+      "drain_after_ingress_s": 0.0006377999670803547,
+      "pg_peak_sample": 12,
+      "api_sql_delta": {
+        "statements": 3000,
+        "selects": 3000,
+        "sql_ms": 52972.30020246934
+      },
+      "pg_stats_delta": {
+        "xact_commit": 249,
+        "xact_rollback": 1254,
+        "blks_read": 0,
+        "blks_hit": 49807,
+        "tup_returned": 304133,
+        "tup_fetched": 13951,
+        "temp_bytes": 0
+      },
+      "reconciliation": {
+        "quota_difference": 0,
+        "reserved_difference": 0,
+        "sold_difference": 0,
+        "listing_difference": 0
+      }
+    },
+    "stream-3": {
+      "lane": "stream",
+      "statuses": {
+        "202": 100,
+        "409": 900
+      },
+      "commit_count": 100,
+      "ingress_seconds": 16.209982199943624,
+      "ingress_qps": 61.69038236226304,
+      "orders_tps": 28.332360117048843,
+      "http_ms": {
+        "0.5": 370.442,
+        "0.95": 607.951,
+        "0.99": 679.945
+      },
+      "end_to_end_ms": {
+        "0.5": 1091.899,
+        "0.95": 1836.383,
+        "0.99": 1884.154
+      },
+      "peak_backlog": 48,
+      "drain_after_ingress_s": 0.004817900015041232,
+      "pg_peak_sample": 12,
+      "api_sql_delta": {
+        "statements": 3000,
+        "selects": 3000,
+        "sql_ms": 56465.627400553785
+      },
+      "pg_stats_delta": {
+        "xact_commit": 300,
+        "xact_rollback": 1281,
+        "blks_read": 0,
+        "blks_hit": 44682,
+        "tup_returned": 166422,
+        "tup_fetched": 13039,
+        "temp_bytes": 0
+      },
+      "reconciliation": {
+        "quota_difference": 0,
+        "reserved_difference": 0,
+        "sold_difference": 0,
+        "listing_difference": 0
+      }
+    },
+    "pg-3": {
+      "lane": "pg",
+      "statuses": {
+        "200": 100,
+        "409": 900
+      },
+      "commit_count": 100,
+      "ingress_seconds": 19.48246830003336,
+      "ingress_qps": 51.32819849106531,
+      "orders_tps": 36.90113153627024,
+      "http_ms": {
+        "0.5": 445.524,
+        "0.95": 585.83,
+        "0.99": 679.934
+      },
+      "end_to_end_ms": {
+        "0.5": 600.878,
+        "0.95": 788.429,
+        "0.99": 884.491
+      },
+      "peak_backlog": 0,
+      "drain_after_ingress_s": null,
+      "pg_peak_sample": 12,
+      "api_sql_delta": {
+        "statements": 12200,
+        "selects": 9000,
+        "sql_ms": 181336.83789963834
+      },
+      "pg_stats_delta": {
+        "xact_commit": 1064,
+        "xact_rollback": 365,
+        "blks_read": 0,
+        "blks_hit": 88499,
+        "tup_returned": 264811,
+        "tup_fetched": 10589,
+        "temp_bytes": 0
+      },
+      "reconciliation": {
+        "quota_difference": 0,
+        "reserved_difference": 0,
+        "sold_difference": 0,
+        "listing_difference": 0
+      }
+    }
+  }
+}

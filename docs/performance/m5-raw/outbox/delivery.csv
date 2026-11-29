@@ -1,0 +1,13 @@
+repeat,delivery,simulated_postcommit_cut,completed,observed_ms,lease_forced_due
+1,direct,0,1,58.248,0
+1,outbox,0,1,254.167,0
+1,direct,1,0,322.291,0
+1,outbox,1,1,249.649,1
+2,direct,0,1,28.678,0
+2,outbox,0,1,230.254,0
+2,direct,1,0,309.739,0
+2,outbox,1,1,233.99,1
+3,direct,0,1,27.543,0
+3,outbox,0,1,232.233,0
+3,direct,1,0,306.856,0
+3,outbox,1,1,250.515,1

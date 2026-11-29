@@ -1,0 +1,18 @@
+booktrade-m5-verify-stream-1   booktrade-m5-verify-app:local   "python -m src.flash…"   stream    9 minutes ago   Exited (1) About a minute ago
+ Container booktrade-m5-verify-stream-1 Stopping
+ Container booktrade-m5-verify-stream-1 Stopped
+Sampled peak PG connections including diagnostic client: 16
+Traceback (most recent call last):
+  File "<stdin>", line 204, in <module>
+  File "/usr/local/lib/python3.11/asyncio/runners.py", line 190, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "<stdin>", line 200, in main
+  File "<stdin>", line 96, in transaction_smoke
+AssertionError: [201, 200, 200, 200, 200, 503, 200, 200, 200, 200, 200, 503]

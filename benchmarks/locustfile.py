@@ -137,3 +137,23 @@ class CancelUser(BatchUser):
             "POST", f"/orders/{DATA['cancel_order']}/cancel", "cancel",
             extra={"Authorization": DATA["buyer"]},
         )
+
+
+class DetailRaceUser(BatchUser):
+    def contend(self):
+        self.hit("GET", f"/books/{DATA['books'][0]}", DATA["profile"])
+
+
+class ReleaseReadUser(BenchmarkUser):
+    @task
+    def detail(self):
+        self.hit("GET", f"/books/{DATA['books'][0]}", DATA["profile"])
+
+
+class TopologyReadUser(BenchmarkUser):
+    # Matched closed-loop demand under the same configured Nginx ingress ceiling.
+    wait_time = constant(0.2)
+
+    @task
+    def detail(self):
+        self.hit("GET", f"/books/{DATA['books'][0]}", "detail-hot")
