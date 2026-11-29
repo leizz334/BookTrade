@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     JWT_SECRET: str
     JWT_ALGORITHM: str
     REDIS_URL: str = "redis://localhost:6379/0"
+    CACHE_REDIS_URL: str | None = None
     REDIS_KEY_PREFIX: str = ""
     AUTH_LOGIN_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=30, account=8, window_seconds=60)
     AUTH_RESEND_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=20, account=3, window_seconds=300)
@@ -43,6 +44,10 @@ class Settings(BaseSettings):
     FLASH_SALE_TEST_MODE: bool = False
     ORDER_EXPIRY_INTERVAL_SECONDS: int = Field(default=30, ge=1, le=3600)
     ORDER_EXPIRY_BATCH_SIZE: int = Field(default=100, ge=1, le=500)
+    @property
+    def cache_redis_url(self) -> str:
+        return self.CACHE_REDIS_URL or self.REDIS_URL
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

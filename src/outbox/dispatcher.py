@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.celery_tasks import consume_outbox
+from src.daemon import shutdown_event, wait_or_stop
 from src.db.main import async_engine
 
 from .service import Claim, Sessions, claim_next, record_publish, replay_failed
@@ -49,13 +50,14 @@ async def run(event_id: UUID | None) -> None:
             if not await replay_failed(sessions, event_id):
                 raise SystemExit("Event does not exist or is not FAILED")
             return
-        while True:
+        stop = shutdown_event()
+        while not stop.is_set():
             try:
                 if await dispatch_one(sessions):
                     continue
             except (SQLAlchemyError, OSError) as error:
                 logger.warning("Outbox dispatch pass failed: %s", type(error).__name__)
-            await asyncio.sleep(1)
+            await wait_or_stop(stop, 1)
     finally:
         await async_engine.dispose()
 

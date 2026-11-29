@@ -21,6 +21,6 @@ def queue_invalidation(session: AsyncSession, *book_uids: UUID | None) -> None:
 
 
 async def deliver_invalidation(_sessions: Sessions, payload: dict) -> None:
-    async with cache_redis(Config.REDIS_URL) as redis:
+    async with cache_redis(Config.cache_redis_url) as redis:
         cache = BookDetailCache(redis, payload["cache_prefix"])
         await cache.invalidate(*(UUID(uid) for uid in payload["book_uids"]), strict=True)

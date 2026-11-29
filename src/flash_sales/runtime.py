@@ -42,9 +42,13 @@ def isolated_mode() -> bool:
         return False
     pg = make_url(Config.DATABASE_URL)
     redis = urlsplit(Config.REDIS_URL)
-    return (pg.host, pg.port, pg.database, pg.username) == ("127.0.0.1", 15432, "booktrade_test", "booktrade_test") and (
-        redis.hostname, redis.port, redis.path
-    ) == ("127.0.0.1", 16379, "/15") and Config.REDIS_KEY_PREFIX.startswith("booktrade:test:")
+    if (pg.database, pg.username) != ("booktrade_test", "booktrade_test") or redis.path != "/15":
+        return False
+    if not Config.REDIS_KEY_PREFIX.startswith("booktrade:test:"):
+        return False
+    local = pg.host == redis.hostname == "127.0.0.1" and (pg.port, redis.port) == (15432, 16379)
+    compose = (pg.host, pg.port, redis.hostname, redis.port) == ("db", 5432, "redis-critical", 6379)
+    return local or compose
 
 
 def redis_client() -> Redis:

@@ -184,4 +184,4 @@ class BookDetailCache:
             cache_event("origin", cache_origin_ms=(perf_counter() - start) * 1000)
 
 
-book_detail_cache = BookDetailCache(cache_redis(Config.REDIS_URL), Config.REDIS_KEY_PREFIX)
+book_detail_cache = BookDetailCache(cache_redis(Config.cache_redis_url), Config.REDIS_KEY_PREFIX)

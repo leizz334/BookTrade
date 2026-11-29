@@ -9,9 +9,12 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.daemon import shutdown_event, wait_or_stop
 from src.db.main import async_engine
+from src.db.models import FlashActivity
 from src.outbox.service import Sessions
 
 from .runtime import GROUP, REPAIR, FlashUnavailable, SaleKeys, decode, isolated_mode, redis_client
@@ -69,35 +72,60 @@ class StreamConsumer:
         return len(messages)
 
 
-async def run(keys: SaleKeys) -> None:
+async def run(keys: SaleKeys | None) -> None:
     sessions = async_sessionmaker(async_engine, class_=AsyncSession, expire_on_commit=False)
+    stop = shutdown_event()
     try:
         async with redis_client() as redis:
-            consumer = StreamConsumer(redis, sessions, keys, uuid4().hex)
-            delay = 0.25
-            while True:
+            consumers: dict[SaleKeys, StreamConsumer] = {}
+            delay = .25
+            while not stop.is_set():
                 try:
-                    count = await consumer.poll()
-                    delay = 0.25
-                    if count:
+                    if keys is None:
+                        async with sessions() as session:
+                            active = (await session.exec(select(FlashActivity.uid, FlashActivity.generation).where(
+                                FlashActivity.status == "ACTIVE", FlashActivity.admission_mode == "REDIS",
+                            ))).all()
+                        wanted = [SaleKeys(uid, generation) for uid, generation in active]
+                    else:
+                        wanted = [keys]
+                    consumers = {key: consumers.get(key) or StreamConsumer(redis, sessions, key, uuid4().hex)
+                                 for key in wanted}
+                    count = 0
+                    failed = False
+                    for consumer in consumers.values():
+                        if stop.is_set():
+                            break
+                        try:
+                            count += await consumer.poll()
+                        except (RedisError, SQLAlchemyError, FlashUnavailable, ActivityPaused) as error:
+                            failed = True
+                            logger.warning("Flash consumer pass failed (%s)", type(error).__name__)
+                    if count and not failed:
                         continue
-                except (RedisError, SQLAlchemyError, FlashUnavailable, ActivityPaused) as error:
-                    logger.warning("Flash consumer pass failed (%s)", type(error).__name__)
+                    delay = min(10, delay * 2) if failed else .25
+                except SQLAlchemyError as error:
+                    logger.warning("Flash discovery failed (%s)", type(error).__name__)
                     delay = min(10, delay * 2)
-                await asyncio.sleep(delay)
+                await wait_or_stop(stop, delay)
     finally:
         await async_engine.dispose()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("activity_uid", type=UUID)
-    parser.add_argument("generation", type=int)
+    parser.add_argument("activity_uid", type=UUID, nargs="?")
+    parser.add_argument("generation", type=int, nargs="?")
+    parser.add_argument("--watch", action="store_true", help="Follow active activities in the isolated test database")
     args = parser.parse_args()
-    if not isolated_mode() or args.generation < 1:
-        parser.error("Flash consumer requires isolated test mode and a positive generation")
+    if not isolated_mode():
+        parser.error("Flash consumer requires isolated test mode")
+    if args.watch and (args.activity_uid is not None or args.generation is not None):
+        parser.error("Use either --watch or an activity/generation pair")
+    if not args.watch and (args.activity_uid is None or args.generation is None or args.generation < 1):
+        parser.error("Provide an activity and positive generation, or --watch")
     logging.basicConfig(level=logging.INFO)
     try:
-        asyncio.run(run(SaleKeys(args.activity_uid, args.generation)))
+        asyncio.run(run(None if args.watch else SaleKeys(args.activity_uid, args.generation)))
     except KeyboardInterrupt:
         pass

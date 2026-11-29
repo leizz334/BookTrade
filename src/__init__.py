@@ -3,6 +3,7 @@ from src.analytics.routes import analytics_router
 from src.auth.routes import auth_router
 from src.books.routes import book_router
 from src.favorites.routes import favorite_router
+from src.health import health_router
 from src.flash_sales.routes import flash_router
 from src.listings.routes import listing_router
 from src.orders.routes import order_router
@@ -58,3 +59,5 @@ app.include_router(flash_router, prefix=f"{version_prefix}/flash-sales", tags=["
 app.include_router(favorite_router, prefix=f"{version_prefix}/favorites", tags=["favorites"])
 
 app.include_router(analytics_router, prefix=f"{version_prefix}/analytics", tags=["analytics"])
+
+app.include_router(health_router)

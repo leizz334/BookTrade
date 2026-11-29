@@ -1,76 +1,108 @@
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME:-booktrade}-app:local
+  pull_policy: never
+  init: true
+  stop_grace_period: 40s
+  environment: &app-env
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-booktrade}:${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}@db:5432/${POSTGRES_DB:-booktrade}
+    REDIS_URL: redis://redis-critical:6379/${CRITICAL_REDIS_DB:-0}
+    CACHE_REDIS_URL: redis://redis-cache:6379/0
+    REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-booktrade:}
+    JWT_SECRET: ${JWT_SECRET:?Set a random JWT secret}
+    JWT_ALGORITHM: HS256
+    DB_POOL_SIZE: "1"
+    DB_MAX_OVERFLOW: "0"
+    DB_POOL_TIMEOUT_SECONDS: "2"
+    BOOK_DETAIL_ORIGIN_LIMIT: ${BOOK_DETAIL_ORIGIN_LIMIT:-4}
+    BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS: ${BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS:-0.75}
+    BOOK_UV_ENABLED: ${BOOK_UV_ENABLED:-false}
+    FLASH_SALE_TEST_MODE: ${FLASH_SALE_TEST_MODE:-false}
+    ORDER_EXPIRY_INTERVAL_SECONDS: ${ORDER_EXPIRY_INTERVAL_SECONDS:-30}
+    MAIL_SERVER: ${MAIL_SERVER:-127.0.0.1}
+    MAIL_PORT: ${MAIL_PORT:-1025}
+    MAIL_USERNAME: ${MAIL_USERNAME:-unused}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-unused}
+    MAIL_FROM: ${MAIL_FROM:-noreply@example.org}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-BookTrade}
+    MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+    MAIL_SSL_TLS: ${MAIL_SSL_TLS:-false}
+    USE_CREDENTIALS: ${USE_CREDENTIALS:-false}
+    DOMAIN: localhost
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis-critical: {condition: service_healthy}
+
 services:
-  web:
-    build: .
-    volumes:
-      - .:/app
-    environment: 
-      DATABASE_URL: ${DATABASE_URL}
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_ALGORITHM: ${JWT_ALGORITHM}
-      MAIL_USERNAME: ${MAIL_USERNAME}
-      MAIL_PASSWORD: ${MAIL_PASSWORD}
-      MAIL_SERVER: ${MAIL_SERVER}
-      MAIL_PORT: ${MAIL_PORT}
-      MAIL_FROM: ${MAIL_FROM}
-      MAIL_FROM_NAME: ${MAIL_FROM_NAME}
-      DOMAIN: ${DOMAIN}
-      REDIS_URL: ${REDIS_URL}
-
-    ports:
-      - "8000:8000"
-
-    depends_on:
-      - db
-      - redis
-
-    networks:
-      - app-network
-
   db:
-    image: postgres:15
-
+    image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-
-    ports:
-     - "5432:5432"
-
+      POSTGRES_DB: ${POSTGRES_DB:-booktrade}
+      POSTGRES_USER: ${POSTGRES_USER:-booktrade}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - postgres-v16:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 2s
+      retries: 25
 
-    networks:
-      - app-network
-  redis:
-    image: redis:6
+  redis-critical:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, 'yes', --appendfsync, everysec, --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes:
+      - redis-critical-v7:/data
+    healthcheck: &redis-health
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 20
 
-    ports:
-     - "6379:6379"
+  redis-cache:
+    image: redis:7-alpine
+    command: [redis-server, --save, '', --appendonly, 'no', --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+    healthcheck: *redis-health
 
-    networks:
-     - app-network
-
-  celery:
+  migrate:
+    <<: *app
     build: .
-
-    command: celery -A src.celery_tasks.c_app worker --loglevel=INFO
-
-    volumes:
-      - .:/app
-
+    command: [python, -m, alembic, upgrade, head]
     depends_on:
-      - redis
+      db: {condition: service_healthy}
 
+  web:
+    <<: *app
     environment:
-      REDIS_URL: ${REDIS_URL}
+      <<: *app-env
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-5}
+    ports:
+      - '127.0.0.1:${HTTP_PORT:-18080}:8000'
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready',timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
-    networks:
-      - app-network
+  worker:
+    <<: *app
+    command: [celery, -A, src.celery_tasks.c_app, worker, --loglevel=INFO, --concurrency=2, --prefetch-multiplier=1]
+
+  beat:
+    <<: *app
+    container_name: ${COMPOSE_PROJECT_NAME:-booktrade}-beat
+    command: [celery, -A, src.celery_tasks.c_app, beat, --loglevel=INFO, --schedule=/tmp/booktrade-beat]
+
+  dispatcher:
+    <<: *app
+    command: [python, -m, src.outbox.dispatcher]
+
+  stream:
+    <<: *app
+    profiles: [flash-test]
+    command: [python, -m, src.flash_sales.consumer, --watch]
 
 volumes:
-  db-data:
-
-networks:
-  app-network:
-    driver: bridge
+  postgres-v16:
+  redis-critical-v7:
