@@ -1,89 +1,87 @@
-# FastAPI Beyond CRUD 
+# BookTrade · 二手书交易与限时抢购
 
-This is the source code for the [FastAPI Beyond CRUD](https://youtube.com/playlist?list=PLEt8Tae2spYnHy378vMlPH--87cfeh33P&si=rl-08ktaRjcm2aIQ) course. The course focuses on FastAPI development concepts that go beyond the basic CRUD operations.
+BookTrade 是一个 FastAPI + Vue 的二手书交易项目。它把书目、卖家商品、库存、订单和消息处理做成一个可运行、可验收的模块化单体，重点不是 CRUD 数量，而是并发下的库存守恒、订单幂等以及服务中断后的恢复。
 
-For more details, visit the project's [website](https://jod35.github.io/fastapi-beyond-crud-docs/site/).
+**[中文验收报告](docs/BT2-ACCEPTANCE.md) · [性能对照与原始记录](docs/performance/BT2-M5.md) · [部署](docs/operations/deployment.md) · [故障演练](docs/operations/observability.md)**
 
-## Table of Contents
+## 已实现
 
-1. [Getting Started](#getting-started)
-2. [Prerequisites](#prerequisites)
-3. [Project Setup](#project-setup)
-4. [Running the Application](#running-the-application)
-5. [Running Tests](#running-tests)
-6. [Contributing](#contributing)
+- **交易**：书目、书评、标签、商品上架与库存调整；JWT 会话、角色/所有者授权；普通下单、幂等重放、模拟支付、取消和过期回收。
+- **限时抢购**：普通库存与活动配额分离，Lua 预扣、Redis Stream 和 PostgreSQL 事务落单。Vue 支持倒计时、原操作持久化、退避轮询、结果查询及订单支付/取消。**抢购写入及浏览器模拟支付只允许隔离测试配置，默认关闭。**
+- **可靠消息与读优化**：Outbox 支撑验证邮件和缓存失效；详情支持 Cache-Aside、随机 TTL、负缓存、Lua 回填令牌及有界回源。热门榜用 ZSet，收藏用 PG，日 UV 可选用 HLL。
+- **部署与观测**：Compose 独立迁移入口，Nginx 双 API 副本，缓存 Redis 与关键 Redis 隔离；Celery Worker、独立 Beat、Dispatcher，隔离 Stream Consumer；Prometheus、Grafana 和跨 HTTP/消息的关联日志。
 
-## Getting Started
-Follow the instructions below to set up and run your FastAPI project.
+## 架构
 
-### Prerequisites
-Ensure you have the following installed:
-
-- Python >= 3.10
-- PostgreSQL
-- Redis
-
-### Project Setup
-1. Clone the project repository:
-    ```bash
-    git clone https://github.com/jod35/fastapi-beyond-CRUD.git
-    ```
-   
-2. Navigate to the project directory:
-    ```bash
-    cd fastapi-beyond-CRUD/
-    ```
-
-3. Create and activate a virtual environment:
-    ```bash
-    python3 -m venv env
-    source env/bin/activate
-    ```
-
-4. Install the required dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-5. Set up environment variables by copying the example configuration:
-    ```bash
-    cp .env.example .env
-    ```
-
-6. Run database migrations to initialize the database schema:
-    ```bash
-    alembic upgrade head
-    ```
-
-7. Open a new terminal and ensure your virtual environment is active. Start the Celery worker (Linux/Unix shell):
-    ```bash
-    sh runworker.sh
-    ```
-
-8. In another terminal, using the same database and Redis configuration as the API and worker, start the Outbox dispatcher:
-    ```bash
-    python -m src.outbox.dispatcher
-    ```
-    Registration and resend persist verification intent before responding. The worker looks up the current unverified account and generates a fresh link at delivery time. SMTP may send twice if it accepts the message but the worker crashes before recording the receipt. Cache invalidation happens immediately after commit and is retried in the background; retries only delete cache entries and their fill leases.
-    After resolving a persistent delivery failure, replay the failed event by ID with `python -m src.outbox.dispatcher --replay <event-id>`. The worker and dispatcher both need to be running for delivery.
-
-## Running the Application
-Start the application:
-
-```bash
-uvicorn src:app --reload --no-proxy-headers
-```
-Authentication rate limits use the connection peer reported by the ASGI server. Keep proxy headers disabled unless a trusted reverse proxy replaces the incoming forwarding headers and direct access is blocked.
-
-Alternatively, use the [WSL Docker Compose setup](docs/operations/deployment.md). Prepare a separate local env file from `.env.compose.example`, then start the isolated services through the Nginx loopback entry point:
-```bash
-docker compose -p booktrade-local --env-file .env.compose.local up --build --wait --scale web=2
-```
-## Running Tests
-Run the tests using this command
-```bash
-pytest
+```mermaid
+flowchart LR
+  Vue[Vue 浏览器] --> Nginx[Nginx]
+  Nginx --> API1[FastAPI 副本 1]
+  Nginx --> API2[FastAPI 副本 2]
+  API1 --> PG[(PostgreSQL: 订单与库存)]
+  API2 --> PG
+  API1 --> Cache[(缓存 Redis)]
+  API2 --> Cache
+  API1 --> Critical[(关键 Redis: 认证 / Broker / Stream)]
+  API2 --> Critical
+  PG --> D[Outbox Dispatcher]
+  D --> Critical
+  B[Celery Beat] --> Critical
+  Critical --> C[Celery Worker]
+  C --> PG
+  C --> Cache
+  Critical --> S[Stream Consumer: 仅隔离测试]
+  S --> PG
+  Prom[Prometheus] -. 抓取各进程和共享状态 .-> API1
+  Prom -.-> API2
+  Grafana --> Prom
 ```
 
-## Contributing
-I welcome contributions to improve the documentation! You can contribute [here](https://github.com/jod35/fastapi-beyond-crud-docs).
+**普通下单**：认证买家提交商品、数量和 `Idempotency-Key` → PG 用唯一键判断重放，以条件更新预留普通库存 → 同一事务提交订单、明细和库存变更。付款确认、取消和到期处理竞争同一订单状态，库存只结算一次。
+
+**异步抢购**：先从普通库存划拨活动配额 → Lua 检查代次、资格和库存，记录操作并入 Stream → HTTP `202` 只说明受理 → Consumer 提交 PG 订单和活动库存，再更新 Redis 和 ACK → Vue 查询到 PG 终态才显示成功。遇到 `UNKNOWN` 时保留原操作、代次和参数，不自动换键重买。
+
+**Outbox 与缓存**：业务写入与事件一起提交；Dispatcher 短事务领取，Celery 处理并写回执，未完成项可以重试或重放。缓存写入使用领取时的令牌，变更提交后先删缓存和租约，Outbox 再兜底。HTTP、库存、消息和 Worker 实际消费由 Prometheus/Grafana 观测。详见 [抢购运维](docs/operations/flash-sales.md)、[缓存与发现](docs/operations/book-discovery.md)。
+
+## 本地启动
+
+**前提**：Windows + WSL2 Docker Engine，Python 3.11（已有 `booktrade` 环境可复用），Node.js 22。以下 Compose 命令在 WSL 的固定仓库目录执行。先从 `.env.compose.example` 新建未跟踪的 `.env.compose.local`，填写独立的 URL 安全 `POSTGRES_PASSWORD`、随机 `JWT_SECRET`，如启用监控则设置 `GRAFANA_ADMIN_PASSWORD`。不要覆盖现有 `.env` 或提交密钥，保留 `FLASH_SALE_TEST_MODE=false`。
+
+```bash
+docker compose -p booktrade-local --env-file .env.compose.local --profile monitoring up --build --wait --scale web=2
+curl --fail http://127.0.0.1:18080/health/ready
+```
+
+Compose 由 `migrate` 独立执行 Alembic，完成后启动应用。Nginx 默认 `18080`；OpenAPI `/api/v1/openapi.json`，Swagger `/api/v1/docs`。启用监控时，Prometheus `19090`、Grafana `13000` 均绑定回环。数据库和 Redis 端口不公开。完整配置、TLS 和重启步骤见 [部署文档](docs/operations/deployment.md)。
+
+Windows PowerShell 启动 Vue（默认访问 `http://127.0.0.1:5181`）：
+
+```powershell
+npm.cmd --prefix frontend ci
+$env:BACKEND_URL = 'http://127.0.0.1:18080'
+npm.cmd --prefix frontend run dev -- --port 5181
+```
+
+仅停止该项目并保留数据：`docker compose -p booktrade-local --env-file .env.compose.local --profile monitoring stop`。不使用 `down -v`。若保留既有 Windows 测试代理，Compose 内部仍通过服务 DNS 通信；两套环境不要共用业务数据。
+
+## 测试与性能复现
+
+以下命令使用已有隔离 `.env.test`（PG `booktrade_test`、Redis DB 15、独立前缀；不指向开发库）。Playwright 驱动会启动临时 Vue/Uvicorn、创建测试数据并按本次范围清理。先安装本仓库前端依赖和 Chromium：`npm.cmd --prefix frontend exec -- playwright install chromium --only-shell`。
+
+```bash
+conda run -n booktrade python -m pip install -r requirements.txt
+conda run -n booktrade python -m dotenv -f .env.test run -- python -m alembic upgrade head
+conda run -n booktrade python -m dotenv -f .env.test run -- python -m pytest -q
+npm --prefix frontend run build
+npm --prefix frontend run lint
+npm --prefix frontend run test
+conda run -n booktrade python -m dotenv -f .env.test run -- python -m scripts.run_browser_qa
+```
+
+发布验收：后端 152 项、行覆盖率 81.00%；前端 22 项单测和 6 项真实浏览器用例通过。三轮匹配抢购实验中，Lua + Stream 将入口 QPS 从 50.87 提高到 67.46，但实际订单 TPS 从 35.40 降至 31.42，端到端更慢。详细读缓存、SQL、Outbox 和双实例对照见 [性能报告](docs/performance/BT2-M5.md)。这些是本机局部实验，不是生产容量或 SLA。
+
+## 交付边界与来源
+
+- 不接真实支付，不开放生产抢购；单 Nginx、PG 和关键 Redis 仍是单点。SMTP 接受邮件后、回执提交前中断可能导致重复邮件；Redis 灾难性丢失时，尚无 PG 终态的受理可能为 `UNKNOWN`。
+- Worker 守护针对已验证的 Broker 重启后不消费问题，自动重启有上限；普通网络抖动和长期积压需告警和人工调查。独立监控历史可用于区分入口失败、消息停滞与订单提交。
+- 基于 [FastAPI Beyond CRUD 课程](https://jod35.github.io/fastapi-beyond-crud-docs/site/)及其[原始代码仓库](https://github.com/jod35/fastapi-beyond-CRUD)扩展；新增的并发交易、Outbox、缓存、抢购、部署、监控与 Vue 联调是本项目交付内容。当前 Git 工作树没有独立 `LICENSE` 文件；OpenAPI 的历史 MIT 字段不等于再分发授权，发布前需复核上游代码及素材许可。

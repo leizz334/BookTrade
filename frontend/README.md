@@ -45,7 +45,14 @@ python -m scripts.seed_demo --check
 
 ## 真实接口 Playwright 冒烟
 
-使用现有 `.env.test`，其数据库须为 `booktrade_test`，Redis 须使用 DB 15。为本次运行生成独立前缀，测试账号、书目、标签、商品和交易只用于本次验证。推荐依次打开三个 PowerShell 窗口。
+使用现有 `.env.test`，其数据库须为 `booktrade_test`，Redis 须使用 DB 15。为本次运行生成独立前缀，测试账号、书目、标签、商品和交易只用于本次验证。推荐在仓库根运行自动驱动（先安装 Chromium）：
+
+```powershell
+npm.cmd --prefix frontend exec -- playwright install chromium --only-shell
+conda run -n booktrade python -m dotenv -f .env.test run -- python -m scripts.run_browser_qa
+```
+
+如需逐步检查，可手动打开以下三个 PowerShell 窗口。
 
 **窗口 1**，在仓库根目录设置本次变量，生成固定流程所需的数据并启动 FastAPI。把本次支付测试密钥留在后端及测试窗口中。
 
@@ -54,6 +61,7 @@ conda activate booktrade
 $env:REDIS_KEY_PREFIX = 'booktrade:test:frontend:' + [guid]::NewGuid().ToString('N').Substring(0, 12) + ':'
 $env:SIMULATED_PAYMENT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 $env:PUBLIC_BASE_URL = 'http://127.0.0.1:5181'
+$env:FLASH_SALE_TEST_MODE = 'true'
 $env:BOOKTRADE_FIXTURE_PYTHON = (Get-Command python).Source
 
 python -m dotenv -f .env.test run --no-override -- python -m alembic current
@@ -73,6 +81,7 @@ npm run dev -- --port 5181
 ```powershell
 $env:BOOKTRADE_FIXTURE_PYTHON = (Get-Command python).Source
 $env:BOOKTRADE_E2E_URL = 'http://127.0.0.1:5181'
+$env:FLASH_SALE_TEST_MODE = 'true'
 npx playwright install chromium --only-shell
 npm run test:e2e
 ```
@@ -93,4 +102,4 @@ python -m dotenv -f .env.test run -- python -m pytest -q
 - 同源代理避免浏览器跨域配置。实际部署应使用 HTTPS，让 JWT 和用于幂等键的 Web Crypto 在安全上下文中工作。
 - 支付模拟凭证只配置在服务端和隔离验收进程中。买家页展示支付截止时间和 API 返回的状态。超时取消和返库仍由现有 Celery 任务处理。
 - 公开商品 `GET /api/v1/listings/` 支持分页、书目、关键词、库存、价格筛选与排序，返回书目摘要及卖家用户名。原详情默认响应仍可用，`include_context=true` 提供额外信息。下架商品保留在卖家列表中，公开详情返回 404。
-- D-01 集中处理完整 E2E、CI、生产部署验证和 OpenAPI 冻结。
+- BT2-M5 已验证隔离浏览器抢购、支付、取消、榜单和收藏。生产入口保持关闭；独立前端项目部署仍需环境专属 HTTPS 和运维配置。
