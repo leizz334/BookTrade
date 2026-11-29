@@ -1,5 +1,5 @@
 import asyncio
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -14,14 +14,10 @@ from test_authorization import sign_in
 from test_flash_inventory import FLASH, flash_listing, sessions, stock, terms
 
 
-@pytest.fixture
-def flash_mode(monkeypatch):
-    monkeypatch.setattr(Config, "FLASH_SALE_TEST_MODE", True)
-    monkeypatch.setattr(Config, "REDIS_KEY_PREFIX", f"booktrade:test:flash:pytest:{uuid4().hex}:")
-
-
-async def buy(client, activity, headers, op, **data):
-    return await client.post(f"{FLASH}/{activity}/purchase", headers={**headers, "Idempotency-Key": op}, json=data)
+async def buy(client, activity, headers, op, *, generation=1, **data):
+    return await client.post(f"{FLASH}/{activity}/purchase", headers={
+        **headers, "Idempotency-Key": op, "X-Flash-Generation": str(generation),
+    }, json=data)
 
 
 async def activate_activity(client, listing, headers, *, quota=1):

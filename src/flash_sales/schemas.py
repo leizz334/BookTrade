@@ -27,6 +27,7 @@ class FlashActivityView(FlashActivityCreate):
     model_config = ConfigDict(from_attributes=True)
 
     uid: UUID
+    generation: int
     status: FlashActivityStatus
     available: int
     reserved: int

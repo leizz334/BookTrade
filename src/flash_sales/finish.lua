@@ -7,7 +7,21 @@ local raw = redis.call('HGET', ledger, key)
 if not raw then return 'UNAVAILABLE' end
 local request = cjson.decode(raw)
 if request.hash ~= fingerprint then return 'CONFLICT' end
-request.status = status
-redis.call('HSET', ledger, key, cjson.encode(request))
+if request.status ~= status then
+    local previous = request.status
+    if previous ~= 'PROCESSING' and previous ~= 'QUEUED' then return 'CONFLICT' end
+    request.status = status
+    local encoded = cjson.encode(request)
+    local buyer_key = 'b:' .. request.buyer
+    if status == 'FAILED' and (previous == 'PROCESSING' or previous == 'QUEUED') and
+       redis.call('HGET', ledger, 'mode') == 'open' and redis.call('HGET', ledger, buyer_key) == id then
+        local stock = tonumber(redis.call('HGET', ledger, 'stock'))
+        local quota = tonumber(redis.call('HGET', ledger, 'quota'))
+        if not stock or not quota or stock < 0 or stock >= quota then return 'UNAVAILABLE' end
+        redis.call('HSET', ledger, key, encoded, buyer_key, '', 'stock', stock + 1)
+    else
+        redis.call('HSET', ledger, key, encoded)
+    end
+end
 redis.call('XACK', stream, group, message)
 return 'OK'

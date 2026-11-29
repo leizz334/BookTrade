@@ -101,3 +101,9 @@ def run_api(identity, monkeypatch):
             event.remove(Session, "after_attach", capture_outbox)
 
     return run
+
+
+@pytest.fixture
+def flash_mode(monkeypatch):
+    monkeypatch.setattr(Config, "FLASH_SALE_TEST_MODE", True)
+    monkeypatch.setattr(Config, "REDIS_KEY_PREFIX", f"booktrade:test:flash:pytest:{uuid4().hex}:")

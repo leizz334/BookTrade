@@ -6,6 +6,9 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.models import FlashActivity, FlashActivityStatus, Listing, OrderItem
+from src.outbox.service import enqueue
+
+RETURN_FLASH_STOCK = "flash.stock.return"
 
 
 async def lock_activity(session: AsyncSession, uid: UUID) -> FlashActivity | None:
@@ -44,6 +47,11 @@ async def settle_flash_reservation(
         await move_outstanding_stock(session, item.listing_uid, item.quantity, return_stock=True)
     else:
         activity.available += item.quantity
+        if activity.status == FlashActivityStatus.ACTIVE:
+            enqueue(session, RETURN_FLASH_STOCK, {
+                "activity_uid": str(activity.uid), "generation": activity.generation,
+                "order_uid": str(item.order_uid), "quantity": item.quantity,
+            })
     return (await session.exec(select(func.clock_timestamp()))).one()
 
 

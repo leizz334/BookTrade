@@ -27,6 +27,10 @@ class ActivityConflict(Exception):
     pass
 
 
+class ActivityPaused(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class Purchase:
     activity_uid: UUID
@@ -93,7 +97,7 @@ class FlashSaleService:
         return list((await session.exec(query)).all())
 
     async def finalize(
-        self, session: AsyncSession, purchase: Purchase, *, terminate: str | None = None,
+        self, session: AsyncSession, purchase: Purchase, *, terminate: str | None = None, defer_paused: bool = False,
     ) -> FlashRequest:
         """Write one terminal decision and all order/stock changes in the caller's transaction."""
         activity = await lock_activity(session, purchase.activity_uid)
@@ -112,6 +116,8 @@ class FlashSaleService:
                                  request_hash=purchase.request_hash, generation=purchase.generation,
                                  status=FlashRequestStatus.PROCESSING)
             session.add(prior)
+        if defer_paused and activity.status == FlashActivityStatus.PAUSED and activity.generation == purchase.generation:
+            raise ActivityPaused()
         failure = terminate or await self._reserve(session, activity, purchase, prior)
         if failure:
             prior.status = FlashRequestStatus.FAILED

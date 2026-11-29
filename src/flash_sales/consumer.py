@@ -14,8 +14,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.db.main import async_engine
 from src.outbox.service import Sessions
 
-from .runtime import GROUP, FlashUnavailable, SaleKeys, decode, isolated_mode, redis_client
-from .service import FlashSaleService
+from .runtime import GROUP, REPAIR, FlashUnavailable, SaleKeys, decode, isolated_mode, redis_client
+from .service import ActivityPaused, FlashSaleService
 
 logger = logging.getLogger(__name__)
 
@@ -25,19 +25,32 @@ class StreamConsumer:
         self.redis, self.sessions, self.keys, self.name = redis, sessions, keys, name
         self.min_idle_ms = min_idle_ms
         self.cursor = "0-0"
+        self.repair_cursor = 0
         self.service = FlashSaleService()
 
     async def process(self, message_id: str, fields: dict) -> None:
-        purchase = decode(fields["purchase"])
+        try:
+            purchase = decode(fields["purchase"])
+        except (TypeError, KeyError, ValueError) as error:
+            raise FlashUnavailable("Invalid flash Stream payload") from error
         if (purchase.activity_uid, purchase.generation) != (self.keys.activity, self.keys.generation):
             raise FlashUnavailable()
         async with self.sessions.begin() as session:
-            result = await self.service.finalize(session, purchase)
+            result = await self.service.finalize(session, purchase, defer_paused=True)
             status = result.status
         # Even a known failure is a PG result. Never ACK an uncommitted transaction.
         await self.keys.finish(self.redis, purchase, message_id, status)
 
+    async def repair_prepared(self) -> None:
+        self.repair_cursor, records = await self.redis.hscan(
+            self.keys.ledger, self.repair_cursor, match="r:*", count=100,
+        )
+        for key, raw in records.items():
+            if '"status":"PROCESSING"' in raw:
+                await self.redis.eval(REPAIR, 2, self.keys.ledger, self.keys.stream, self.keys.generation, key)
+
     async def poll(self, *, count: int = 16) -> int:
+        await self.repair_prepared()
         stream = self.keys.stream
         pending = await self.redis.xpending(stream, GROUP)
         claimed = []
@@ -68,7 +81,7 @@ async def run(keys: SaleKeys) -> None:
                     delay = 0.25
                     if count:
                         continue
-                except (RedisError, SQLAlchemyError, FlashUnavailable) as error:
+                except (RedisError, SQLAlchemyError, FlashUnavailable, ActivityPaused) as error:
                     logger.warning("Flash consumer pass failed (%s)", type(error).__name__)
                     delay = min(10, delay * 2)
                 await asyncio.sleep(delay)

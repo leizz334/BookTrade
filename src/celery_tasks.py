@@ -13,6 +13,8 @@ from src.books.invalidation import INVALIDATE_DETAIL, deliver_invalidation
 from src.config import Config
 from src.mail import create_message, mail
 from src.orders.tasks import scan_expired_orders
+from src.flash_sales.inventory import RETURN_FLASH_STOCK
+from src.flash_sales.notifications import return_cancelled_stock
 from src.outbox.service import OUTBOX_TASK, Claim, consume
 
 c_app = Celery()
@@ -61,7 +63,10 @@ def consume_outbox(event_id: str, claim_token: str) -> None:
             sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
             await consume(
                 sessions, Claim(UUID(event_id), UUID(claim_token)),
-                external_handlers={VERIFY_EMAIL: deliver_verification, INVALIDATE_DETAIL: deliver_invalidation},
+                external_handlers={
+                    VERIFY_EMAIL: deliver_verification, INVALIDATE_DETAIL: deliver_invalidation,
+                    RETURN_FLASH_STOCK: return_cancelled_stock,
+                },
             )
         finally:
             await engine.dispose()

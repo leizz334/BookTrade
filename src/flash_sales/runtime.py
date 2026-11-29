@@ -25,6 +25,12 @@ def script(name: str) -> str:
 WARM = script("warm")
 ADMIT = script("admit")
 FINISH = script("finish")
+REPAIR = script("repair")
+RETURN = script("return_stock")
+FENCE = """
+if redis.call('TYPE', KEYS[1]).ok == 'hash' then redis.call('HSET', KEYS[1], 'mode', 'fenced') end
+return 1
+"""
 
 
 class FlashUnavailable(Exception):
@@ -78,17 +84,25 @@ class SaleKeys:
 
     async def warm(self, redis: Redis, activity: FlashActivity, seller: UUID) -> None:
         result = await redis.eval(WARM, 2, self.ledger, self.stream, self.generation, activity.available,
-                                  activity.starts_at.timestamp(), activity.ends_at.timestamp(), str(seller), GROUP)
+                                  activity.starts_at.timestamp(), activity.ends_at.timestamp(), str(seller), GROUP, activity.quota)
         if result != "OK":
             raise FlashUnavailable()
 
     async def admit(self, redis: Redis, purchase: Purchase) -> str:
         return await redis.eval(ADMIT, 2, self.ledger, self.stream, self.generation, str(purchase.uid),
                                 str(purchase.buyer_uid), purchase.request_hash, purchase.accepted_at.timestamp(),
-                                encode(purchase))
+                                encode(purchase), GROUP)
 
     async def finish(self, redis: Redis, purchase: Purchase, message_id: str, status: str) -> None:
         done = await redis.eval(FINISH, 2, self.ledger, self.stream, self.generation, str(purchase.uid),
                                 purchase.request_hash, status, GROUP, message_id)
         if done != "OK":
+            raise FlashUnavailable()
+
+    async def fence(self, redis: Redis) -> None:
+        await redis.eval(FENCE, 1, self.ledger)
+
+    async def restore_cancelled(self, redis: Redis, order_uid: UUID, quantity: int) -> None:
+        result = await redis.eval(RETURN, 1, self.ledger, self.generation, str(order_uid), quantity)
+        if result != "OK":
             raise FlashUnavailable()

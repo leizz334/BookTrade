@@ -1,7 +1,8 @@
 from uuid import UUID
 
 from redis.asyncio import Redis
-from sqlalchemy import func
+from redis.exceptions import RedisError
+from sqlalchemy import func, update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -37,7 +38,7 @@ async def activate(session: AsyncSession, redis: Redis, uid: UUID, actor: User) 
 
 
 async def submit(
-    session: AsyncSession, redis: Redis, uid: UUID, actor: User, key: str, data: FlashPurchase,
+    session: AsyncSession, redis: Redis, uid: UUID, actor: User, key: str, data: FlashPurchase, generation: int,
 ) -> FlashResult:
     actor_uid = actor.uid
     request_uid = operation_uid(uid, actor_uid, key)
@@ -56,9 +57,22 @@ async def submit(
         return result_from_row(prior)
     # Release the read transaction/connection before interacting with Redis.
     await session.rollback()
+    if generation != activity.generation or activity.status in ("PAUSED", "CLOSING", "CLOSED"):
+        return FlashResult(request_id=purchase.public_id, status="UNKNOWN")
     if activity.status != FlashActivityStatus.ACTIVE:
         return FlashResult(request_id=purchase.public_id, status="FAILED", failure_code="not_open")
-    verdict = await SaleKeys(uid, activity.generation).admit(redis, purchase)
+    try:
+        verdict = await SaleKeys(uid, activity.generation).admit(redis, purchase)
+    except RedisError:
+        verdict = "UNAVAILABLE"
+    if verdict == "UNAVAILABLE":
+        table = FlashActivity.__table__
+        # Compare-and-set so a stale observer cannot pause a freshly rebuilt generation.
+        await (await session.connection()).execute(update(table).where(
+            table.c.uid == uid, table.c.generation == generation, table.c.status == "ACTIVE",
+        ).values(status="PAUSED"))
+        await session.commit()
+        raise FlashUnavailable()
     if verdict == "CONFLICT":
         raise IdempotencyConflict()
     if verdict in ("QUEUED", "PROCESSING"):

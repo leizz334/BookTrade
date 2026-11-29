@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from redis.exceptions import RedisError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -11,6 +11,8 @@ from src.db.models import User
 from src.orders.routes import IdempotencyKey
 
 from .admission import activate, submit
+from .maintenance import audit, maintain
+from .results import lookup
 from .runtime import FlashUnavailable, isolated_mode, redis_client
 from .schemas import FlashActivityCreate, FlashActivityPage, FlashActivityView, FlashPurchase, FlashResult
 from .service import ActivityConflict, ActivityNotFound, FlashSaleService, operation_uid
@@ -20,6 +22,7 @@ service = FlashSaleService()
 Session = Annotated[AsyncSession, Depends(get_session)]
 Actor = Annotated[User, Depends(get_current_user)]
 roles = Depends(RoleChecker(["user", "admin"]))
+Generation = Annotated[int, Header(alias="X-Flash-Generation", ge=1)]
 
 
 def require_test_mode() -> None:
@@ -72,13 +75,14 @@ async def activate_activity(activity_uid: UUID, session: Session, actor: Actor):
     responses={200: {"model": FlashResult}, 409: {"model": FlashResult}, 503: {"model": FlashResult}},
 )
 async def purchase_activity(
-    activity_uid: UUID, data: FlashPurchase, key: IdempotencyKey, response: Response, session: Session, actor: Actor,
+    activity_uid: UUID, data: FlashPurchase, key: IdempotencyKey, generation: Generation,
+    response: Response, session: Session, actor: Actor,
 ):
     require_test_mode()
     uid = operation_uid(activity_uid, actor.uid, key)
     try:
         async with redis_client() as redis:
-            result = await submit(session, redis, activity_uid, actor, key, data)
+            result = await submit(session, redis, activity_uid, actor, key, data, generation)
     except ActivityNotFound:
         raise HTTPException(404, "Activity not found") from None
     except (RedisError, FlashUnavailable):
@@ -87,3 +91,46 @@ async def purchase_activity(
         "QUEUED": 202, "SUCCEEDED": 200, "FAILED": 409, "UNKNOWN": 503, "PROCESSING": 503,
     }[result.status]
     return result
+
+
+@flash_router.get("/requests/{request_id}", response_model=FlashResult, dependencies=[roles])
+async def get_purchase_result(request_id: str, session: Session, actor: Actor):
+    require_test_mode()
+    try:
+        activity_uid, uid = (UUID(part) for part in request_id.split("."))
+    except ValueError:
+        raise HTTPException(422, "Malformed flash request ID") from None
+    async with redis_client() as redis:
+        return await lookup(session, redis, activity_uid, uid, actor)
+
+
+async def manage_phase(activity_uid: UUID, session: Session, actor: Actor, *, close: bool, generation: int | None = None):
+    require_test_mode()
+    try:
+        async with redis_client() as redis:
+            return await maintain(session, redis, activity_uid, actor, close=close, generation=generation)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
+    except ActivityConflict:
+        raise HTTPException(409, "Activity phase or inventory conflict") from None
+    except (RedisError, FlashUnavailable):
+        raise HTTPException(503, "Recovery incomplete; retry the same action") from None
+
+
+@flash_router.post("/{activity_uid}/recover", response_model=FlashActivityView, dependencies=[roles])
+async def recover_activity(activity_uid: UUID, session: Session, actor: Actor, generation: Generation):
+    return await manage_phase(activity_uid, session, actor, close=False, generation=generation)
+
+
+@flash_router.post("/{activity_uid}/close", response_model=FlashActivityView, dependencies=[roles])
+async def close_activity(activity_uid: UUID, session: Session, actor: Actor):
+    return await manage_phase(activity_uid, session, actor, close=True)
+
+
+@flash_router.get("/{activity_uid}/reconciliation", response_model=dict[str, int], dependencies=[roles])
+async def reconcile_activity(activity_uid: UUID, session: Session, actor: Actor):
+    require_test_mode()
+    try:
+        return await audit(session, activity_uid, actor)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
