@@ -82,7 +82,7 @@ def test_flash_purchase_validation_and_canonical_hash():
             FlashPurchase(quantity=quantity)
 
 
-def test_activity_permission_integer_price_and_concurrent_allocation(run_api, identity):
+def test_activity_permission_integer_price_and_concurrent_allocation(run_api, identity, flash_mode):
     async def scenario(client):
         seller, seller_headers = await sign_in(client, identity())
         _, buyer_headers = await sign_in(client, identity("b"))
@@ -113,7 +113,7 @@ def test_activity_permission_integer_price_and_concurrent_allocation(run_api, id
     run_api(scenario)
 
 
-def test_flash_orders_share_payment_cancel_and_expiry_but_not_ordinary_stock(run_api, identity, monkeypatch):
+def test_flash_orders_share_payment_cancel_and_expiry_but_not_ordinary_stock(run_api, identity, flash_mode, monkeypatch):
     monkeypatch.setattr(Config, "SIMULATED_PAYMENT_SECRET", SecretStr(SIGNING_SECRET))
 
     async def scenario(client):
@@ -167,7 +167,7 @@ def test_flash_orders_share_payment_cancel_and_expiry_but_not_ordinary_stock(run
     run_api(scenario)
 
 
-def test_restock_cannot_consume_flash_return_capacity(run_api, identity):
+def test_restock_cannot_consume_flash_return_capacity(run_api, identity, flash_mode):
     async def scenario(client):
         seller, headers = await sign_in(client, identity())
         async with flash_listing(client, seller, headers, stock=2_147_483_647) as listing:

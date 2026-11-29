@@ -1,6 +1,6 @@
 # Flash sales: isolated M1 operation
 
-`FLASH_SALE_TEST_MODE` defaults to `false`. Admission, workers, request status and management actions require the isolated `booktrade_test` PostgreSQL role/database, loopback Redis DB 15 and a `booktrade:test:` prefix. Do not run the test and production stacks against the same databases. A Redis DB number is not a resource or eviction boundary. Use a no-eviction Redis with persistence appropriate for Streams; the eventual deployment work must isolate critical state from evictable caches.
+`FLASH_SALE_TEST_MODE` defaults to `false`. Activity creation, admission, workers, request status and management actions require the isolated `booktrade_test` PostgreSQL role/database, loopback Redis DB 15 and a `booktrade:test:` prefix. Do not run the test and production stacks against the same databases. A Redis DB number is not a resource or eviction boundary. Use a no-eviction Redis with persistence appropriate for Streams; the eventual deployment work must isolate critical state from evictable caches.
 
 1. Create an activity via `POST /api/v1/flash-sales/` as the Listing seller or an admin. It allocates `quota` from normal stock and snapshots `price_cents`. Call `POST /api/v1/flash-sales/{activity_uid}/activate` to warm the activity.
 2. Run `python -m src.flash_sales.consumer <activity-uid> <generation>` with the same isolated configuration. Use the configured Outbox dispatcher and Celery worker to synchronize cancellations of open activities back to Redis, in addition to the catalog and verification work.
@@ -9,3 +9,17 @@
 5. Use `GET /api/v1/flash-sales/{activity_uid}/reconciliation` for the PG quota, reservation, sold and listing allocation differences. All must be zero before closure or recovery. Call `POST /api/v1/flash-sales/{activity_uid}/close` to stop accepting, terminate known in-flight requests, and return remaining available stock. Retry the same close after an interruption; existing orders still follow normal pay/cancel/expiry rules.
 
 Streams and old-generation ledgers are intentionally not automatically trimmed. Do not purge them during recovery; retention, resource sizing and production process supervision are later deployment work.
+
+## Correctness run and PG control
+
+In the dedicated `booktrade` environment with `.env.test` and the local service forwarding active:
+
+```bash
+conda run -n booktrade python -m dotenv -f .env.test run -- python -m pytest -q tests/test_flash_acceptance.py tests/test_flash_inventory.py tests/test_flash_stream.py tests/test_flash_recovery.py tests/test_outbox.py tests/test_outbox_business.py
+```
+
+The acceptance test seeds and cleans up 10,000 distinct verified buyers, issues authenticated ASGI requests concurrently, and checks committed PostgreSQL orders, Stream pending entries, inventory and duplicate handling separately from HTTP admissions.
+
+Create a separate test activity with `admission_mode: PG_TEST` to use `POST /api/v1/flash-sales/{activity_uid}/purchase/pg`. Its activity can be activated without warming a Redis Stream. Both routes use the same PostgreSQL order and inventory rules; the PG control waits for the transaction instead of returning `202`. One activity cannot use both lanes, and the PG lane is unavailable outside the isolated test gate.
+
+`python -m benchmarks.flash_load --help` lists the local HTTP driver for later experiments. Pass an already activated isolated activity and a local file of short-lived synthetic buyer tokens, one per line. Use a fresh equivalent activity per run and `--pg` for the PG control. The driver only counts HTTP outcomes; separately measure committed orders and settlement, and do not report a `202` as completed-order throughput.

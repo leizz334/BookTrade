@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -11,6 +11,7 @@ class FlashActivityCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     listing_uid: UUID
+    admission_mode: Literal["REDIS", "PG_TEST"] = "REDIS"
     price_cents: PriceCents
     quota: Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
     starts_at: AwareDatetime

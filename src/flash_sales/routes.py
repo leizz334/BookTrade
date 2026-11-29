@@ -10,7 +10,7 @@ from src.db.main import get_session
 from src.db.models import User
 from src.orders.routes import IdempotencyKey
 
-from .admission import activate, submit
+from .admission import activate, submit, submit_pg
 from .maintenance import audit, maintain
 from .results import lookup
 from .runtime import FlashUnavailable, isolated_mode, redis_client
@@ -32,6 +32,7 @@ def require_test_mode() -> None:
 
 @flash_router.post("/", response_model=FlashActivityView, status_code=201, dependencies=[roles])
 async def create_activity(data: FlashActivityCreate, session: Session, actor: Actor):
+    require_test_mode()
     try:
         return await service.create(data, session, actor=actor)
     except ActivityConflict:
@@ -85,6 +86,8 @@ async def purchase_activity(
             result = await submit(session, redis, activity_uid, actor, key, data, generation)
     except ActivityNotFound:
         raise HTTPException(404, "Activity not found") from None
+    except ActivityConflict:
+        raise HTTPException(409, "Activity does not accept Redis purchases") from None
     except (RedisError, FlashUnavailable):
         result = FlashResult(request_id=f"{activity_uid}.{uid}", status="UNKNOWN")
     response.status_code = {
@@ -94,8 +97,9 @@ async def purchase_activity(
 
 
 @flash_router.get("/requests/{request_id}", response_model=FlashResult, dependencies=[roles])
-async def get_purchase_result(request_id: str, session: Session, actor: Actor):
+async def get_purchase_result(request_id: str, response: Response, session: Session, actor: Actor):
     require_test_mode()
+    response.headers["Cache-Control"] = "no-store"
     try:
         activity_uid, uid = (UUID(part) for part in request_id.split("."))
     except ValueError:
@@ -134,3 +138,23 @@ async def reconcile_activity(activity_uid: UUID, session: Session, actor: Actor)
         return await audit(session, activity_uid, actor)
     except ActivityNotFound:
         raise HTTPException(404, "Activity not found") from None
+
+
+@flash_router.post(
+    "/{activity_uid}/purchase/pg", response_model=FlashResult, dependencies=[roles],
+    responses={409: {"model": FlashResult}},
+)
+async def purchase_pg_control(
+    activity_uid: UUID, data: FlashPurchase, key: IdempotencyKey, generation: Generation,
+    response: Response, session: Session, actor: Actor,
+):
+    require_test_mode()
+    try:
+        result = await submit_pg(session, activity_uid, actor, key, data, generation)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
+    except ActivityConflict:
+        raise HTTPException(409, "Activity does not accept PG control purchases") from None
+    if result.status != "SUCCEEDED":
+        response.status_code = 409
+    return result

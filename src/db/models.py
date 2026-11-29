@@ -302,6 +302,7 @@ class FlashActivity(SQLModel, table=True):
                         name="ck_flash_nonnegative"),
         CheckConstraint("quota = CAST(available AS bigint) + reserved + sold + returned", name="ck_flash_balance"),
         CheckConstraint("status <> 'CLOSED' OR available = 0", name="ck_flash_closed"),
+        CheckConstraint("admission_mode IN ('REDIS', 'PG_TEST')", name="ck_flash_admission_mode"),
         Index("ix_flash_listing_uid", "listing_uid"),
     )
 
@@ -311,6 +312,7 @@ class FlashActivity(SQLModel, table=True):
     ))
     status: str = Field(default=FlashActivityStatus.READY, sa_column=Column(String(12), nullable=False))
     generation: int = Field(default=1)
+    admission_mode: str = Field(default="REDIS", sa_column=Column(String(8), nullable=False, server_default="REDIS"))
     price_cents: int
     quota: int
     available: int

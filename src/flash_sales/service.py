@@ -97,12 +97,14 @@ class FlashSaleService:
         return list((await session.exec(query)).all())
 
     async def finalize(
-        self, session: AsyncSession, purchase: Purchase, *, terminate: str | None = None, defer_paused: bool = False,
+        self, session: AsyncSession, purchase: Purchase, *, terminate: str | None = None, defer_paused: bool = False, mode: str = "REDIS",
     ) -> FlashRequest:
         """Write one terminal decision and all order/stock changes in the caller's transaction."""
         activity = await lock_activity(session, purchase.activity_uid)
         if activity is None:
             raise ActivityNotFound()
+        if activity.admission_mode != mode:
+            raise ActivityConflict()
         prior = await session.get(FlashRequest, purchase.uid, populate_existing=True)
         if prior is not None:
             if not purchase.matches(prior):

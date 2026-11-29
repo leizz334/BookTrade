@@ -47,7 +47,7 @@ async def settle_flash_reservation(
         await move_outstanding_stock(session, item.listing_uid, item.quantity, return_stock=True)
     else:
         activity.available += item.quantity
-        if activity.status == FlashActivityStatus.ACTIVE:
+        if activity.status == FlashActivityStatus.ACTIVE and activity.admission_mode == "REDIS":
             enqueue(session, RETURN_FLASH_STOCK, {
                 "activity_uid": str(activity.uid), "generation": activity.generation,
                 "order_uid": str(item.order_uid), "quantity": item.quantity,

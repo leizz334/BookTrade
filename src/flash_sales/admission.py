@@ -6,14 +6,14 @@ from sqlalchemy import func, update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.db.models import FlashActivity, FlashActivityStatus, FlashRequest, Listing, User
+from src.db.models import FlashActivity, FlashActivityStatus, FlashRequest, Listing, Order, User
 from src.errors import IdempotencyConflict
 from src.listings.service import ListingService
 
 from .inventory import lock_activity
 from .runtime import FlashUnavailable, SaleKeys
 from .schemas import FlashPurchase, FlashResult
-from .service import ActivityConflict, ActivityNotFound, Purchase, fingerprint, operation_uid, result_from_row
+from .service import ActivityConflict, ActivityNotFound, FlashSaleService, Purchase, fingerprint, operation_uid, result_from_row
 
 
 async def manage(session: AsyncSession, uid: UUID, actor: User) -> tuple[FlashActivity, Listing]:
@@ -31,7 +31,8 @@ async def activate(session: AsyncSession, redis: Redis, uid: UUID, actor: User) 
     now = (await session.exec(select(func.clock_timestamp()))).one()
     if activity.status != FlashActivityStatus.READY or activity.ends_at <= now:
         raise ActivityConflict()
-    await SaleKeys(uid, activity.generation).warm(redis, activity, listing.seller_uid)
+    if activity.admission_mode == "REDIS":
+        await SaleKeys(uid, activity.generation).warm(redis, activity, listing.seller_uid)
     activity.status = FlashActivityStatus.ACTIVE
     await session.commit()
     return activity
@@ -42,12 +43,14 @@ async def submit(
 ) -> FlashResult:
     actor_uid = actor.uid
     request_uid = operation_uid(uid, actor_uid, key)
-    activity_query = select(FlashActivity.status, FlashActivity.generation, func.clock_timestamp()).where(
+    activity_query = select(FlashActivity.status, FlashActivity.generation, func.clock_timestamp(), FlashActivity.admission_mode).where(
         FlashActivity.uid == uid,
     )
     activity = (await session.exec(activity_query)).one_or_none()
     if activity is None:
         raise ActivityNotFound()
+    if activity.admission_mode != "REDIS":
+        raise ActivityConflict()
     purchase = Purchase(uid, actor_uid, request_uid, fingerprint(data), activity.generation, data.expected_price_cents,
                         activity[2])
     prior = await session.get(FlashRequest, request_uid)
@@ -61,6 +64,14 @@ async def submit(
         return FlashResult(request_id=purchase.public_id, status="UNKNOWN")
     if activity.status != FlashActivityStatus.ACTIVE:
         return FlashResult(request_id=purchase.public_id, status="FAILED", failure_code="not_open")
+    if generation > 1:
+        # A rebuilt ledger need not copy all former buyers. Preserve the lifetime limit before debiting it.
+        prior_order = (await session.exec(select(Order.uid).where(
+            Order.flash_activity_uid == uid, Order.buyer_uid == actor_uid,
+        ))).one_or_none()
+        await session.rollback()
+        if prior_order is not None:
+            return FlashResult(request_id=purchase.public_id, status="FAILED", failure_code="buyer_limit")
     try:
         verdict = await SaleKeys(uid, activity.generation).admit(redis, purchase)
     except RedisError:
@@ -86,3 +97,27 @@ async def submit(
     if not reason:
         raise FlashUnavailable()
     return FlashResult(request_id=purchase.public_id, status="FAILED", failure_code=reason)
+
+
+async def submit_pg(
+    session: AsyncSession, uid: UUID, actor: User, key: str, data: FlashPurchase, generation: int,
+) -> FlashResult:
+    activity = await lock_activity(session, uid)
+    if activity is None:
+        raise ActivityNotFound()
+    if activity.admission_mode != "PG_TEST":
+        raise ActivityConflict()
+    request_uid = operation_uid(uid, actor.uid, key)
+    now = (await session.exec(select(func.clock_timestamp()))).one()
+    purchase = Purchase(uid, actor.uid, request_uid, fingerprint(data), generation, data.expected_price_cents, now)
+    prior = await session.get(FlashRequest, request_uid)
+    if prior is not None:
+        if not purchase.matches(prior):
+            raise IdempotencyConflict()
+        return result_from_row(prior)
+    if generation != activity.generation:
+        return FlashResult(request_id=purchase.public_id, status="UNKNOWN")
+    row = await FlashSaleService().finalize(session, purchase, mode="PG_TEST")
+    result = result_from_row(row)
+    await session.commit()
+    return result

@@ -106,6 +106,9 @@ def test_rebuild_keeps_pg_outcomes_terminates_known_and_preserves_unknown(run_ap
                     assert (await client.post(url, headers={**owner, "X-Flash-Generation": "1"})).json() == first.json()
                     assert (await query(client, known, other))["failure_code"] == "generation_reset"
                     assert (await query(client, success, buyer))["status"] == "SUCCEEDED"
+                    assert (await buy(client, activity, buyer, "second-after-reset", generation=2)).json()[
+                        "failure_code"
+                    ] == "buyer_limit"
                     assert await redis.hget(two.ledger, "stock") == "3"
 
                     stranded = await buy(client, activity, extra, "lost", generation=2)

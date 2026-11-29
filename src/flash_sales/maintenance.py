@@ -87,7 +87,7 @@ async def maintain(
         return activity
     phase = FlashActivityStatus.CLOSING if close else FlashActivityStatus.PAUSED
     if not close:
-        if generation is None:
+        if generation is None or activity.admission_mode != "REDIS":
             raise ActivityConflict()
         if activity.status == FlashActivityStatus.ACTIVE and activity.generation == generation + 1:
             return activity  # Retry after a committed rebuild whose response was lost.
@@ -98,12 +98,14 @@ async def maintain(
             raise ActivityConflict()
     generation = activity.generation
     activity.status = phase
+    mode = activity.admission_mode
     await session.commit()  # Pause even if Redis is unreachable; this operation can be retried.
 
     keys = SaleKeys(uid, generation)
-    await keys.fence(redis)
     reason = "activity_closed" if close else "generation_reset"
-    await terminate_known(session, redis, keys, reason)
+    if mode == "REDIS":
+        await keys.fence(redis)
+        await terminate_known(session, redis, keys, reason)
 
     activity = await lock_activity(session, uid)
     if close and activity.status == FlashActivityStatus.CLOSED:
