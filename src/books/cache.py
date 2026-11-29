@@ -166,7 +166,7 @@ class BookDetailCache:
                 except (RedisError, TimeoutError) as error:
                     redis_failure("release", error)
 
-    async def load_origin(self, load: BookLoader) -> BookDetailModel | None:
+    async def load_origin(self, load: Callable[[], Awaitable[T]]) -> T:
         # One worker/event loop: no await between checking and reserving a slot.
         if self.active_origin >= Config.BOOK_DETAIL_ORIGIN_LIMIT:
             cache_event("origin_rejected")

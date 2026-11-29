@@ -356,3 +356,19 @@ class FlashRequest(SQLModel, table=True):
         pg.UUID, ForeignKey("orders.uid", name="fk_flash_request_order", ondelete="RESTRICT"),
     ))
     failure_code: str | None = Field(default=None, sa_column=Column(String(32)))
+
+
+class BookFavorite(SQLModel, table=True):
+    __tablename__ = "book_favorites"
+    __table_args__ = (
+        Index("ix_book_favorites_user_page", "user_uid", "created_at", "book_uid"),
+        Index("ix_book_favorites_book", "book_uid"),
+    )
+
+    user_uid: uuid.UUID = Field(sa_column=Column(
+        pg.UUID, ForeignKey("users.uid", ondelete="CASCADE", name="fk_favorites_user"), primary_key=True,
+    ))
+    book_uid: uuid.UUID = Field(sa_column=Column(
+        pg.UUID, ForeignKey("books.uid", ondelete="CASCADE", name="fk_favorites_book"), primary_key=True,
+    ))
+    created_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False, server_default=func.now()))

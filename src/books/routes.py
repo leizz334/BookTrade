@@ -1,7 +1,8 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -12,8 +13,9 @@ from src.db.models import User
 from src.errors import BookNotFound
 
 from .cache import book_detail_cache
+from .ranking import Window, ranked_books, record_view
 from .schemas import (
-    MAX_BOOK_PAGE, Book, BookBrowseQuery, BookCreateModel, BookDetailModel, BookPage, BookUpdateModel,
+    MAX_BOOK_PAGE, Book, BookBrowseQuery, BookCreateModel, BookDetailModel, BookPage, BookUpdateModel, PopularBooks,
 )
 
 book_router = APIRouter()
@@ -67,11 +69,17 @@ async def create_a_book(
     return new_book
 
 
+@book_router.get("/popular", response_model=PopularBooks)
+async def get_popular_books(window: Window = "day", limit: Annotated[int, Query(ge=1, le=50)] = 20):
+    async with detail_sessions() as session:
+        return await ranked_books(session, window, limit, now=datetime.now(UTC))
+
+
 @book_router.get(
     "/{book_uid}", response_model=BookDetailModel,
     responses={503: {"description": "Detail origin is busy or timed out; retry with backoff"}},
 )
-async def get_book(book_uid: UUID) -> BookDetailModel:
+async def get_book(book_uid: UUID, request: Request) -> BookDetailModel:
     async def load() -> BookDetailModel | None:
         # Cache hits do not touch the pool; release the transaction before Redis fill.
         async with detail_sessions() as session:
@@ -81,6 +89,7 @@ async def get_book(book_uid: UUID) -> BookDetailModel:
     detail = await book_detail_cache.get_or_load(book_uid, load)
     if detail is None:
         raise BookNotFound()
+    await record_view(book_uid, request.client.host if request.client else None)
     return detail
 
 

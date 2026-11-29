@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
@@ -93,3 +93,16 @@ class BookPage(BaseModel):
     page: int
     page_size: int
     has_next: bool
+
+
+class PopularBook(BaseModel):
+    book: BookDetailModel
+    score: int
+
+
+class PopularBooks(BaseModel):
+    window: Literal["day", "week"]
+    starts_at: datetime
+    ends_at: datetime
+    available: bool
+    items: list[PopularBook]
