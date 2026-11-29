@@ -17,7 +17,7 @@
     {"id": "BT2-M1-T2", "milestone": "BT2-M1", "title": "邮件与缓存失效接入 Outbox", "depends_on": ["BT2-M1-T1"], "status": "PASS", "passes": true, "last_commit": "3c9f47c1617188e4758811876b80b2218539b0b4"},
     {"id": "BT2-M1-T3", "milestone": "BT2-M1", "title": "抢购活动与库存交易模型", "depends_on": ["BT2-M1-T1"], "status": "PASS", "passes": true, "last_commit": "bc2e3a8ca4b17cdca02fe09c2766df8e0ca68238"},
     {"id": "BT2-M1-T4a", "milestone": "BT2-M1", "title": "抢购核心交易链路", "depends_on": ["BT2-M1-T3"], "status": "PASS", "passes": true, "last_commit": "bde7df515e58ff5de3f02794089695c643a7883d"},
-    {"id": "BT2-M1-T4b", "milestone": "BT2-M1", "title": "抢购结果与恢复闭环", "depends_on": ["BT2-M1-T4a"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
+    {"id": "BT2-M1-T4b", "milestone": "BT2-M1", "title": "抢购结果与恢复闭环", "depends_on": ["BT2-M1-T4a"], "status": "PASS", "passes": true, "last_commit": "8b1c80311da293fb88055482f76b69ffa6307eb2"},
     {"id": "BT2-M1-T5", "milestone": "BT2-M1", "title": "抢购并发与故障恢复验收", "depends_on": ["BT2-M1-T2", "BT2-M1-T4b"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M2-T1", "milestone": "BT2-M2", "title": "缓存治理与故障保护", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M2-T2", "milestone": "BT2-M2", "title": "热门图书排行榜与收藏", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
