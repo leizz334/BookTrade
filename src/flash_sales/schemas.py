@@ -54,3 +54,7 @@ class FlashResult(BaseModel):
     status: FlashRequestStatus
     order_uid: UUID | None = None
     failure_code: str | None = None
+
+
+class FlashCapabilities(BaseModel):
+    test_purchases: bool

@@ -2,6 +2,7 @@
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { ArrowLeft, RefreshCw } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
+import { sales } from '../api/discovery'
 import { orders } from '../api/orders'
 import { describeError } from '../api/errors'
 import { formatCents } from '../lib/market'
@@ -23,6 +24,12 @@ const now = ref(Date.now())
 const left = computed(() => data.value ? countdown(data.value.expires_at, now.value) : '')
 const isPending = computed(() => data.value?.status === 'PENDING_PAYMENT')
 const canCancel = computed(() => isPending.value && data.value?.buyer_uid === auth.profile?.uid)
+const demoPay = ref(false)
+onMounted(async () => { demoPay.value = (await sales.features().catch(() => undefined))?.test_purchases ?? false })
+async function pay() {
+  const result = await perform(() => sales.pay(uid.value), '测试支付已确认')
+  if (result.ok) await refresh()
+}
 let clock: number | undefined
 let poll: number | undefined
 let revision = 0
@@ -75,6 +82,7 @@ async function cancel() {
           <div><p class="eyebrow mb-2">订单详情</p><h1>{{ data.item.book_title }}</h1></div>
           <span class="status-pill" :data-state="data.status" role="status">{{ orderStatus[data.status] }}</span>
         </header>
+        <RouterLink v-if="data.flash_activity_uid" class="text-action" :to="{ name: 'flash-detail', params: { uid: data.flash_activity_uid } }">查看限时抢购活动</RouterLink>
         <p class="muted order-id">订单编号 {{ data.uid }}</p>
         <dl class="order-breakdown">
           <div><dt>下单单价</dt><dd>{{ formatCents(data.item.unit_price_cents) }}</dd></div>
@@ -89,6 +97,7 @@ async function cancel() {
         <p v-if="refreshIssue" class="error-line" role="alert">{{ refreshIssue }}</p>
         <div class="flex gap-3 mt-5 flex-wrap">
           <button class="button button-outline" type="button" :disabled="refreshing || actionBusy" @click="refresh()"><RefreshCw :size="16" /> {{ refreshing ? '正在刷新…' : '刷新订单状态' }}</button>
+          <button v-if="demoPay && canCancel && data.flash_activity_uid && left" class="button" type="button" :disabled="actionBusy" @click="pay">模拟支付（测试）</button>
           <button v-if="canCancel" class="button button-danger" type="button" :disabled="actionBusy" @click="showCancel = true">取消订单</button>
         </div>
       </div>

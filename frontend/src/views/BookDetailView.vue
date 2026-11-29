@@ -4,6 +4,7 @@ import { ArrowLeft, Bookmark, MessageSquarePlus, Pencil, Star, Trash2 } from 'lu
 import { useRoute, useRouter } from 'vue-router'
 import Dialog from 'primevue/dialog'
 import { catalog, reviews, tags, type Review, type Tag } from '../api/catalog'
+import { discovery } from '../api/discovery'
 import { displayDate, languageLabel } from '../lib/catalog'
 import { useAction, useResource } from '../lib/resource'
 import { useAuth } from '../stores/auth'
@@ -35,6 +36,13 @@ const selectedTag = ref('')
 const availableTags = computed(() => tagChoices.value.filter((tag) => !book.value?.tags.some((item) => item.uid === tag.uid)))
 
 watch(uid, () => { void reload() }, { immediate: true })
+const favorited = ref(false)
+watch(uid, () => { favorited.value = false })
+async function favorite() {
+  const target = uid.value
+  const result = await perform(() => discovery.add(target), '已加入收藏')
+  if (result.ok && target === uid.value) favorited.value = true
+}
 function canEditReview(review: Review) {
   return auth.authenticated && (auth.role === 'admin' || auth.profile?.uid === review.user_uid)
 }
@@ -103,6 +111,7 @@ async function linkTag() {
             <div class="flex gap-3 flex-wrap mt-6">
               <a href="#book-offers" class="button button-outline">查看在售商品</a>
               <RouterLink v-if="auth.authenticated" :to="{ name: 'seller', query: { book: book.uid } }" class="button">上架此书</RouterLink>
+              <button v-if="auth.authenticated" class="button button-outline" type="button" :disabled="actionBusy || favorited" @click="favorite">{{ favorited ? '已加入收藏' : '收藏此书' }}</button>
               <template v-if="editable">
                 <button class="button button-outline" type="button" @click="editor = true"><Pencil :size="16" /> 编辑书目</button>
                 <button class="button button-outline" type="button" @click="chooseTags">关联标签</button>

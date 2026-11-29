@@ -8,14 +8,15 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.auth.dependencies import RoleChecker, get_current_user
 from src.db.main import get_session
 from src.db.models import User
-from src.orders.routes import IdempotencyKey
+from src.orders.routes import IdempotencyKey, order_service
+from src.orders.schemas import PaymentReceipt, SimulatedPaymentModel
 from src.observability.telemetry import emit
 
 from .admission import activate, submit, submit_pg
 from .maintenance import audit, maintain
 from .results import lookup
 from .runtime import FlashUnavailable, isolated_mode, redis_client
-from .schemas import FlashActivityCreate, FlashActivityPage, FlashActivityView, FlashPurchase, FlashResult
+from .schemas import FlashActivityCreate, FlashActivityPage, FlashActivityView, FlashCapabilities, FlashPurchase, FlashResult
 from .service import ActivityConflict, ActivityNotFound, FlashSaleService, operation_uid
 
 flash_router = APIRouter()
@@ -48,6 +49,23 @@ async def list_activities(
 ):
     rows = await service.page(session, page, page_size)
     return {"items": rows[:page_size], "has_next": len(rows) > page_size}
+
+
+@flash_router.get("/capabilities", response_model=FlashCapabilities)
+async def capabilities(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return FlashCapabilities(test_purchases=isolated_mode())
+
+
+@flash_router.post("/orders/{order_uid}/simulate-payment", response_model=PaymentReceipt, dependencies=[roles])
+async def simulate_flash_payment(order_uid: UUID, session: Session, actor: Actor):
+    require_test_mode()
+    order = await order_service.get_order(order_uid, session, actor=actor)
+    if order.buyer_uid != actor.uid or order.flash_activity_uid is None:
+        raise HTTPException(404, "Flash order not available to this buyer")
+    return await order_service.confirm_payment(SimulatedPaymentModel(
+        order_uid=order.uid, txn_id=f"flash-demo-{order.uid}", amount_cents=order.item.total_cents,
+    ), session)
 
 
 @flash_router.get("/{activity_uid}", response_model=FlashActivityView)

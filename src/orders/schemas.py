@@ -33,6 +33,7 @@ class OrderItemModel(BaseModel):
 class OrderModel(BaseModel):
     uid: UUID
     buyer_uid: UUID
+    flash_activity_uid: UUID | None = None
     status: OrderStatus
     created_at: datetime
     update_at: datetime

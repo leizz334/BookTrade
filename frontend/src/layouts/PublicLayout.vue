@@ -25,6 +25,8 @@ watch(() => route.fullPath, () => {
         <RouterLink to="/">首页</RouterLink>
         <RouterLink to="/books">探寻书目</RouterLink>
         <RouterLink to="/market">二手书市</RouterLink>
+        <RouterLink to="/popular">热门榜</RouterLink>
+        <RouterLink to="/flash-sales">限时抢购</RouterLink>
       </nav>
       <div class="header-actions">
         <RouterLink to="/books" class="icon-button header-search" aria-label="搜索书目"><Search :size="19" /></RouterLink>
@@ -32,6 +34,7 @@ watch(() => route.fullPath, () => {
           <summary><CircleUserRound :size="19" /><span>{{ auth.profile?.first_name }}</span></summary>
           <div class="account-links">
             <RouterLink to="/orders">我的订单</RouterLink>
+            <RouterLink to="/favorites">我的收藏</RouterLink>
             <RouterLink to="/seller">卖家中心</RouterLink>
             <RouterLink v-if="auth.role === 'admin'" to="/seller/tags">标签管理</RouterLink>
             <RouterLink to="/logout">退出登录</RouterLink>

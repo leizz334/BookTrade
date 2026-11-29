@@ -61,7 +61,7 @@ def needs_cancellation(status: str) -> bool:
 
 def order_response(order: Order, item: OrderItem) -> OrderModel:
     return OrderModel(
-        uid=order.uid, buyer_uid=order.buyer_uid, status=order.status,
+        uid=order.uid, buyer_uid=order.buyer_uid, status=order.status, flash_activity_uid=order.flash_activity_uid,
         created_at=order.created_at, update_at=order.update_at, expires_at=order.expires_at,
         item=OrderItemModel.model_validate(item),
     )

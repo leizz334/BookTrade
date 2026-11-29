@@ -345,3 +345,67 @@ test('public book and listing pages link to each other and filter by real stock'
   await page.getByRole('link', { name: '查看书目和书评' }).click()
   await expect(page).toHaveURL(new RegExp('/books/' + book.uid + '$'))
 })
+
+test('flash lost reply, reload, real results, payment, cancellation and discovery', async ({ page, browser }) => {
+  const data = fixture() as Fixture & { activities: [string, string] }
+  const [first, second] = data.activities
+  const python = process.env.BOOKTRADE_FIXTURE_PYTHON!
+  const drain = (activity: string) => execFileSync(python, [
+    '-m', 'dotenv', '-f', '.env.test', 'run', '--no-override', '--', python,
+    '-m', 'frontend.e2e.fixtures', 'drain', '--activity', activity,
+  ], { cwd: '..', env: { ...process.env, REDIS_KEY_PREFIX: data.prefix }, encoding: 'utf8' })
+  await page.goto('/flash-sales')
+  await expect(page.getByRole('link', { name: '查看活动详情' }).first()).toBeVisible()
+  await signIn(page, data.buyer, '/flash-sales/' + first)
+  await expect(page.getByText(/距离结束/)).toBeVisible()
+  const keys: string[] = []
+  await page.route('**/api/v1/flash-sales/' + first + '/purchase', async (route) => {
+    keys.push((await route.request().allHeaders())['idempotency-key']!)
+    const accepted = await route.fetch()
+    expect(accepted.status()).toBe(202)
+    if (keys.length === 1) await route.abort('connectionreset')
+    else await route.fulfill({ response: accepted })
+  })
+  await page.getByRole('button', { name: '参与抢购' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: '重试原操作' })).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: '重试原操作' }).click()
+  await expect(page.getByText(/尚未确认落单/)).toBeVisible()
+  expect(keys).toEqual([keys[0], keys[0]])
+  await expect(page.getByText('抢购成功，订单已生成')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText(/尚未确认落单/)).toBeVisible()
+  await page.getByRole('link', { name: '打开结果页' }).click()
+  await expect(page.getByRole('heading', { name: '抢购结果' })).toBeVisible()
+  const resultUrl = page.url()
+  drain(first)
+  await page.getByRole('link', { name: '查看抢购订单' }).click()
+  await page.getByRole('button', { name: '模拟支付（测试）' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '已支付' })).toBeVisible()
+  const other = await browser.newContext()
+  try {
+    const notBuyer = await other.newPage()
+    await signIn(notBuyer, data.seller, new URL(resultUrl).pathname)
+    await expect(notBuyer.getByText(/结果待核实/)).toBeVisible()
+    await expect(notBuyer.getByRole('link', { name: '查看抢购订单' })).toHaveCount(0)
+  } finally { await other.close() }
+  await page.goto('/flash-sales/' + second)
+  await page.getByRole('button', { name: '参与抢购' }).click()
+  await expect(page.getByText(/尚未确认落单/)).toBeVisible()
+  drain(second)
+  await page.getByRole('link', { name: '查看抢购订单' }).click()
+  await page.getByRole('button', { name: '取消订单', exact: true }).click()
+  await page.getByRole('button', { name: '确认取消' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '已取消' })).toBeVisible()
+  await page.goto('/books/' + data.books[0]!.uid)
+  await page.getByRole('button', { name: '收藏此书' }).click()
+  await expect(page.getByRole('button', { name: '已加入收藏' })).toBeDisabled()
+  await page.goto('/favorites')
+  await expect(page.getByRole('link', { name: new RegExp(data.books[0]!.title) })).toBeVisible()
+  await page.getByRole('button', { name: '取消收藏' }).click()
+  await expect(page.getByText('还没有收藏。')).toBeVisible()
+  await page.goto('/popular')
+  await expect(page.getByRole('heading', { name: '热门图书榜' })).toBeVisible()
+  await page.getByRole('button', { name: '周榜' }).click()
+  await expect(page.getByRole('link', { name: new RegExp(data.books[0]!.title) })).toBeVisible()
+})

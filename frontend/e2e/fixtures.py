@@ -7,12 +7,12 @@ import json
 import re
 import secrets
 from unittest.mock import patch
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from redis.asyncio import Redis
-from sqlalchemy import delete, text
+from sqlalchemy import delete, func, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
@@ -23,7 +23,13 @@ from src.auth.utils import generate_passwd_hash
 from src.books.invalidation import INVALIDATE_DETAIL
 from src.config import Config
 from src.db.main import async_engine
-from src.db.models import Book, Listing, Order, OutboxEvent, Tag, User
+from src.db.models import Book, FlashActivity, FlashRequest, Listing, Order, OutboxEvent, Tag, User
+from src.flash_sales.admission import activate
+from src.flash_sales.consumer import StreamConsumer
+from src.flash_sales.inventory import RETURN_FLASH_STOCK
+from src.flash_sales.runtime import SaleKeys, isolated_mode, redis_client
+from src.flash_sales.schemas import FlashActivityCreate
+from src.flash_sales.service import FlashSaleService
 
 
 def require_isolation():
@@ -91,6 +97,21 @@ async def seed(path: Path):
                 ))
                 data["featured"].insert(0, str(listing_uid))
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    if isolated_mode():
+        sessions = async_sessionmaker(async_engine, class_=AsyncSession, expire_on_commit=False)
+        data["activities"] = []
+        async with redis_client() as redis:
+            for listing in data["featured"][1:3]:
+                async with sessions() as session:
+                    now = (await session.exec(select(func.clock_timestamp()))).one()
+                    actor = await session.get_one(User, seller_uid)
+                    activity = await FlashSaleService().create(FlashActivityCreate(
+                        listing_uid=listing, price_cents=550, quota=1,
+                        starts_at=now - timedelta(minutes=5), ends_at=now + timedelta(hours=2),
+                    ), session, actor=actor)
+                    data["activities"].append(str(activity.uid))
+                    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                    await activate(session, redis, activity.uid, actor)
     print("Browser fixture seeded in booktrade_test.")
 
 
@@ -109,7 +130,14 @@ async def cleanup(path: Path, data):
             OutboxEvent.event_type == INVALIDATE_DETAIL,
             OutboxEvent.payload["cache_prefix"].as_string() == data["prefix"],
         ))
+        activities = [UUID(uid) for uid in data.get("activities", [])]
+        await conn.execute(delete(OutboxEvent).where(
+            OutboxEvent.event_type == RETURN_FLASH_STOCK,
+            OutboxEvent.payload["activity_uid"].as_string().in_([str(uid) for uid in activities]),
+        ))
+        await conn.execute(delete(FlashRequest).where(FlashRequest.activity_uid.in_(activities)))
         await conn.execute(delete(Order.__table__).where(Order.buyer_uid.in_(users)))
+        await conn.execute(delete(FlashActivity).where(FlashActivity.uid.in_(activities)))
         await conn.execute(delete(Listing.__table__).where(Listing.seller_uid.in_(users)))
         await conn.execute(delete(Book.__table__).where(Book.user_uid.in_(users)))
         if "tag" in data:
@@ -160,11 +188,21 @@ async def email_link(data, kind):
     raise SystemExit("Expected email was not queued in isolated Redis.")
 
 
+async def drain(data, uid):
+    if not isolated_mode() or uid not in data.get("activities", []):
+        raise SystemExit("Only a seeded flash activity in isolated test mode may be drained.")
+    sessions = async_sessionmaker(async_engine, class_=AsyncSession, expire_on_commit=False)
+    async with redis_client() as redis:
+        worker = StreamConsumer(redis, sessions, SaleKeys(UUID(uid), 1), "browser-qa")
+        assert await worker.poll() == 1
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("seed", "cleanup", "email-link"))
+    parser.add_argument("command", choices=("seed", "cleanup", "email-link", "drain"))
     parser.add_argument("--fixture", type=Path, default=Path("frontend/.e2e-fixture.json"))
     parser.add_argument("--kind", choices=("verify", "password-reset-confirm"), default="verify")
+    parser.add_argument("--activity")
     args = parser.parse_args()
     require_isolation()
     try:
@@ -176,6 +214,8 @@ async def main():
                 raise SystemExit("Active Redis prefix differs from fixture metadata.")
             if args.command == "cleanup":
                 await cleanup(args.fixture, data)
+            elif args.command == "drain":
+                await drain(data, args.activity)
             else:
                 await email_link(data, args.kind)
     finally:
