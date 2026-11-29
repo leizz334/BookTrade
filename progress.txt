@@ -69,3 +69,5 @@
 
 2026-11-29 | BT2-M3 获授权；确认 M0/M1/M2 全 PASS，从 16695eb 在固定 Worktree 创建 bt2-m3/performance-deployment。T1 IN_PROGRESS：检查 PG 实际查询计划、应用并发及进程连接预算。不进入 M4，不 push。
 - BT2-M3-T1 PASS（bb68d685a3fcd6e0a514df0937d85ce91bc22924）：100000 行/表的 PG 隔离临时数据集，EXPLAIN ANALYZE BUFFERS 5 次中位数；Outbox 通用计划 24.844→0.058ms，同结果使用现有部分索引。收藏认证样本 72→24 SELECT、235.15→126.94ms；保留 /me 关联。连接池超时可重试、压满后恢复；28 项真实回归通过。其余现有索引按实测保留。下一步 T2。
+- BT2-M3-T2 IN_PROGRESS：Compose 采用新项目名独立核验，拆分 cache/critical Redis，加入迁移单入口、健康探针及四个后台进程；正在做真实依赖恢复检查，不沿用旧项目容器或卷。
+- BT2-M3-T2 PASS（c76bb628246e545ed634a901fb18b7bb12732199）：WSL Docker 独立 booktrade-m3-verify 镜像/卷，单次 Alembic exit 0，API/Worker/Beat/Dispatcher/Stream 启动，Windows 和 WSL loopback HTTP 200，不需转发 PG/Redis。单 Beat 实测 3s 调度；Outbox 经真实 Worker 仅改 cache Redis。cache 停机 ready 200/榜 unavailable，critical 停机 ready 503/live 200，重启 AOF 样本保留。发现 pinned Celery/Kombu 可能重连不消费；运维手动重启 worker 后恢复，已实测与记录，不宣称自动恢复。6 项本地专项通过。下一步 T3。
