@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     SIMULATED_PAYMENT_SECRET: SecretStr | None = None
     BOOK_DETAIL_ORIGIN_LIMIT: int = Field(default=4, ge=1, le=4)
     BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS: float = Field(default=0.75, gt=0, le=10)
+    BOOK_UV_ENABLED: bool = False
+    BOOK_UV_COOKIE_SECURE: bool = True
     FLASH_SALE_TEST_MODE: bool = False
     ORDER_EXPIRY_INTERVAL_SECONDS: int = Field(default=30, ge=1, le=3600)
     ORDER_EXPIRY_BATCH_SIZE: int = Field(default=100, ge=1, le=500)

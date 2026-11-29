@@ -4,19 +4,30 @@ from uuid import UUID
 from sqlalchemy import delete, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import lazyload
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
+from src.db.main import async_engine
 from src.db.models import Book, User
 from src.errors import BookHasListings, BookNotFound
 
 from .cache import book_detail_cache
 from .invalidation import queue_invalidation
-from .schemas import MAX_BOOK_PAGE, BookBrowseQuery, BookCreateModel, BookPage, BookUpdateModel
+from .schemas import MAX_BOOK_PAGE, BookBrowseQuery, BookCreateModel, BookDetailModel, BookPage, BookUpdateModel
+
+
+detail_sessions = async_sessionmaker(async_engine, class_=AsyncSession)
 
 
 class BookService:
+    async def load_detail(self, book_uid: UUID) -> BookDetailModel | None:
+        # Close the session before the caller fills Redis. Cache hits never open it.
+        async with detail_sessions() as session:
+            book = await self.get_book(book_uid, session)
+            return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
+
     async def get_page(
         self, query: BookBrowseQuery, session: AsyncSession, *, owner_uid: UUID | None = None
     ) -> BookPage:

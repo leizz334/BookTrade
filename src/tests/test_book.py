@@ -21,12 +21,12 @@ def test_create_book(test_client, fake_book_service, fake_session, actor, test_b
     fake_book_service.create_book.assert_awaited_once_with(BookCreateModel(**data), actor.uid, fake_session)
 
 
-def test_get_book_by_uid(test_client, fake_book_service, fake_session, test_book):
+def test_get_book_by_uid(test_client, fake_book_service, test_book):
     expected = {**test_book, "reviews": [], "tags": []}
-    fake_book_service.get_book.return_value = expected
+    fake_book_service.load_detail.return_value = expected
     response = test_client.get(f"{BOOKS}/{test_book['uid']}")
     assert response.status_code == 200 and response.json() == expected
-    fake_book_service.get_book.assert_awaited_once_with(UUID(test_book["uid"]), fake_session)
+    fake_book_service.load_detail.assert_awaited_once_with(UUID(test_book["uid"]))
 
 
 def test_update_book_by_uid(test_client, fake_book_service, fake_session, actor, test_book):

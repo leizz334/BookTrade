@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from src.analytics.routes import analytics_router
 from src.auth.routes import auth_router
 from src.books.routes import book_router
 from src.favorites.routes import favorite_router
@@ -55,3 +56,5 @@ app.include_router(order_router, prefix=f"{version_prefix}/orders", tags=["order
 app.include_router(flash_router, prefix=f"{version_prefix}/flash-sales", tags=["flash sales"])
 
 app.include_router(favorite_router, prefix=f"{version_prefix}/favorites", tags=["favorites"])
+
+app.include_router(analytics_router, prefix=f"{version_prefix}/analytics", tags=["analytics"])

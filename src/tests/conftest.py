@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -8,6 +8,7 @@ from src import app
 from src.auth.dependencies import get_current_user
 from src.books import routes
 from src.books.service import BookService
+from src.config import Config
 from src.db.main import get_session
 from src.db.models import User
 
@@ -19,7 +20,7 @@ def actor():
 
 @pytest.fixture
 def fake_session():
-    return object()
+    return Mock(rollback=AsyncMock())
 
 
 @pytest.fixture
@@ -35,6 +36,8 @@ def test_client(actor, fake_session, fake_book_service, monkeypatch):
         return await load()
 
     monkeypatch.setattr(routes.book_detail_cache, "get_or_load", load_without_cache)
+    monkeypatch.setattr(routes, "record_view", AsyncMock(return_value=False))
+    monkeypatch.setattr(Config, "BOOK_UV_ENABLED", False)
     monkeypatch.setitem(app.dependency_overrides, get_session, lambda: fake_session)
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
     with TestClient(app, base_url="http://localhost") as client:

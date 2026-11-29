@@ -2,13 +2,14 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.analytics.uv import observe_catalog
 from src.auth.dependencies import RoleChecker, get_current_user
-from src.books.service import BookService
-from src.db.main import async_engine, get_session
+from src.books.service import BookService, detail_sessions
+from src.config import Config
+from src.db.main import get_session
 from src.db.models import User
 from src.errors import BookNotFound
 
@@ -20,7 +21,6 @@ from .schemas import (
 
 book_router = APIRouter()
 book_service = BookService()
-detail_sessions = async_sessionmaker(async_engine, class_=AsyncSession)
 role_checker = Depends(RoleChecker(["admin", "user"]))
 FILTER_PATTERN = r"^[^\x00]*[^\x00\s\x1c-\x1f][^\x00]*$"
 
@@ -40,9 +40,14 @@ def browse_query(
 
 @book_router.get("/", response_model=BookPage)
 async def get_all_books(
+    request: Request, response: Response,
     query: BookBrowseQuery = Depends(browse_query), session: AsyncSession = Depends(get_session),
 ):
-    return await book_service.get_page(query, session)
+    result = await book_service.get_page(query, session)
+    if Config.BOOK_UV_ENABLED:
+        await session.rollback()  # Return the PG connection before optional Redis I/O.
+        await observe_catalog(request, response)
+    return result
 
 
 @book_router.get("/user/{user_uid}", response_model=BookPage, dependencies=[role_checker])
@@ -79,17 +84,12 @@ async def get_popular_books(window: Window = "day", limit: Annotated[int, Query(
     "/{book_uid}", response_model=BookDetailModel,
     responses={503: {"description": "Detail origin is busy or timed out; retry with backoff"}},
 )
-async def get_book(book_uid: UUID, request: Request) -> BookDetailModel:
-    async def load() -> BookDetailModel | None:
-        # Cache hits do not touch the pool; release the transaction before Redis fill.
-        async with detail_sessions() as session:
-            book = await book_service.get_book(book_uid, session)
-            return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
-
-    detail = await book_detail_cache.get_or_load(book_uid, load)
+async def get_book(book_uid: UUID, request: Request, response: Response) -> BookDetailModel:
+    detail = await book_detail_cache.get_or_load(book_uid, lambda: book_service.load_detail(book_uid))
     if detail is None:
         raise BookNotFound()
     await record_view(book_uid, request.client.host if request.client else None)
+    await observe_catalog(request, response)
     return detail
 
 
