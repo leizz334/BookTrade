@@ -66,3 +66,6 @@
 - 最终真实 PG/Redis/Celery 回归 142 passed、3 个依赖弃用警告（312.36s）；含 M1 抢购 10000 请求。现有前端 typecheck/lint/Vitest 22 passed，未跑 Playwright。真实 Uvicorn OpenAPI/目录/周榜 200，匿名收藏和 UV 401；只停止本次临时 Uvicorn。Ruff/diff --check 通过。
 - 服务与清理：booktrade_test 的 current/heads=d27f10010004；Redis DB 15 PING 成功。PG 保留原有 1 用户，书目/收藏/订单/活动/Outbox 测试数据及 Redis M2 测试键无残留；保留既有代理及依赖服务，不改旧数据。
 - 下一动作：停在 bt2-m2/cache-redis 等待后续授权；不进入 M3、不 push、不开放生产抢购。
+
+2026-11-29 | BT2-M3 获授权；确认 M0/M1/M2 全 PASS，从 16695eb 在固定 Worktree 创建 bt2-m3/performance-deployment。T1 IN_PROGRESS：检查 PG 实际查询计划、应用并发及进程连接预算。不进入 M4，不 push。
+- BT2-M3-T1 PASS（bb68d685a3fcd6e0a514df0937d85ce91bc22924）：100000 行/表的 PG 隔离临时数据集，EXPLAIN ANALYZE BUFFERS 5 次中位数；Outbox 通用计划 24.844→0.058ms，同结果使用现有部分索引。收藏认证样本 72→24 SELECT、235.15→126.94ms；保留 /me 关联。连接池超时可重试、压满后恢复；28 项真实回归通过。其余现有索引按实测保留。下一步 T2。
