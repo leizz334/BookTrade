@@ -121,10 +121,16 @@ services:
     environment:
       <<: *app-env
       METRICS_PORT: "9101"
-      PROMETHEUS_MULTIPROC_DIR: /run/booktrade-metrics
+      WORKER_METRICS_DIR: /run/booktrade-metrics
     tmpfs:
       - /run/booktrade-metrics:uid=10001,gid=10001,mode=0700
-    command: [celery, -A, src.celery_tasks.c_app, worker, --loglevel=INFO, --concurrency=2, --prefetch-multiplier=1]
+    command: [python, -m, src.worker_supervisor]
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; data=urlopen('http://127.0.0.1:9102/metrics',timeout=2).read(); assert b'booktrade_worker_consumption_state 1.0' in data"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   beat:
     <<: *app

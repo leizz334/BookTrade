@@ -16,7 +16,7 @@ The cache Redis is disposable (`allkeys-lru`, no persistence); the critical inst
 
 Use `docker compose ... stop` to preserve all volumes; do not use `down -v`. Worker uses Celery warm shutdown; Dispatcher and Stream watcher stop taking new work on SIGTERM and finish their current unit. Pending messages still recover via the existing leases/receipt deadlines. Each background deployment here uses one PG connection per loop/task; see `docs/performance/BT2-M3-SQL.md` for the aggregate budget.
 
-For critical Redis maintenance, after the broker is healthy, explicitly restart `worker` with `docker compose ... restart worker`. In this tested Celery/Kombu version the worker can reconnect without draining after a broker restart; a health message alone is not recovery. The verified sequence drained the broker and completed a fresh Outbox event. API/Beat/Dispatcher do not need a restart for this sequence.
+The tested Celery/Kombu versions can reconnect without draining after a broker restart. The Compose Worker now has a true-consumption probe and bounded subprocess recovery (see `docs/operations/observability.md`). If automated recovery is exhausted, investigate broker and backlog, then explicitly restart just `worker` with the same Compose project arguments. Verify consumption, not only a connection log.
 
 ## Nginx and replica scaling
 

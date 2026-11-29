@@ -1,6 +1,7 @@
 """Disposable Compose-only cross-process cache invalidation check. Run via exec -T web python -."""
 
 import asyncio
+import os
 from uuid import uuid4
 
 from redis.asyncio import Redis
@@ -30,29 +31,35 @@ async def run():
             assert (await cache.config_get('maxmemory-policy'))['maxmemory-policy'] == 'allkeys-lru'
             assert (await critical.config_get('maxmemory-policy'))['maxmemory-policy'] == 'noeviction'
             assert (await critical.config_get('appendonly'))['appendonly'] == 'yes'
-            await asyncio.gather(cache.set(key, 'stale-fixture', ex=60), critical.set(key, 'must-not-delete', ex=60))
+            await asyncio.gather(cache.set(key, 'stale-fixture', ex=180), critical.set(key, 'must-not-delete', ex=180))
             sample_trace = uuid4()
             with traced(sample_trace):
                 async with sessions.begin() as session:
                     queue_invalidation(session, uid)
                     (event,) = session.new
                     event_id = event.event_id
-            async with asyncio.timeout(25):
+            async with asyncio.timeout(int(os.getenv("SMOKE_OUTBOX_DEADLINE", "25"))):
                 while True:
                     async with sessions() as session:
                         event = await session.get_one(OutboxEvent, event_id)
                     if event.status == 'COMPLETED':
                         break
                     await asyncio.sleep(.25)
-            assert await cache.get(key) is None and await critical.get(key) == b'must-not-delete'
+            # The original connection may have been severed during the drill.
+            async with Redis.from_url(Config.cache_redis_url) as recovered_cache:
+                assert await recovered_cache.get(key) is None
+            assert await critical.get(key) == b'must-not-delete'
             print(f'Dispatcher + Celery invalidated only disposable Redis; trace_id={sample_trace}; event_id={event_id}')
         finally:
-            await asyncio.gather(cache.delete(key), critical.delete(key))
-            if event_id is not None:
-                async with sessions.begin() as session:
-                    if event := await session.get(OutboxEvent, event_id):
-                        await session.delete(event)
-            await async_engine.dispose()
+            try:
+                if event_id is not None:
+                    async with sessions.begin() as session:
+                        if event := await session.get(OutboxEvent, event_id):
+                            await session.delete(event)
+                async with Redis.from_url(Config.cache_redis_url, socket_connect_timeout=1, socket_timeout=1) as cleanup:
+                    await asyncio.gather(cleanup.delete(key), critical.delete(key), return_exceptions=True)
+            finally:
+                await async_engine.dispose()
 
 
 asyncio.run(run())

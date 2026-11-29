@@ -21,3 +21,12 @@ groups:
         for: 10s
         labels: {severity: critical}
         annotations: {summary: Flash inventory requires reconciliation}
+      - alert: WorkerNotConsuming
+        expr: booktrade_worker_consumption_state == 0 or up{job="worker-consumption"} == 0
+        for: 10s
+        labels: {severity: warning}
+        annotations: {summary: Celery did not execute a fresh default-queue probe}
+      - alert: WorkerRecoveryBudgetSpent
+        expr: booktrade_worker_autorestarts_total >= 2 and booktrade_worker_consumption_state == 0
+        labels: {severity: critical}
+        annotations: {summary: Worker recovery budget exhausted; investigate before restarting}

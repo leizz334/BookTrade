@@ -87,7 +87,13 @@ async def transaction_smoke(client):
         assert len({r.json()['uid'] for r in orders}) == 1
         assert Counter(r.status_code for r in flash_attempts) == {202: 3, 409: 3}, [r.text for r in flash_attempts]
         accepted = [(user, r.json()['request_id']) for user, r in zip(users[1:], flash_attempts) if r.status_code == 202]
-        async with asyncio.timeout(20):
+        strand = os.getenv("SMOKE_STRAND_STREAM") == "1"
+        keys = SaleKeys(activity, 1)
+        if strand:
+            async with redis_client() as redis:
+                stranded = await redis.xreadgroup(GROUP, "m4-stopped-fixture", {keys.stream: ">"}, count=1)
+                assert sum(len(batch) for _, batch in stranded) == 1
+        async with asyncio.timeout(55 if strand else 20):
             while True:
                 results = [(await client.get(f'{API}/flash-sales/requests/{uid}', headers=headers(user))).json()
                            for user, uid in accepted]
@@ -96,9 +102,17 @@ async def transaction_smoke(client):
                 await asyncio.sleep(.2)
         assert len({r['order_uid'] for r in results}) == 3
         async with redis_client() as redis:
-            async with asyncio.timeout(10):
-                while (await redis.xpending(SaleKeys(activity, 1).stream, GROUP))['pending']:
+            if strand:
+                _, fields = (await redis.xrange(keys.stream, count=1))[0]
+                await redis.xadd(keys.stream, fields)
+            async with asyncio.timeout(15):
+                while True:
+                    group = next(g for g in await redis.xinfo_groups(keys.stream) if g['name'] == GROUP)
+                    if group['pending'] == 0 and group['lag'] == 0:
+                        break
                     await asyncio.sleep(.1)
+        if strand:
+            print('Stranded PEL request recovered and duplicate Stream delivery drained')
         async with async_engine.connect() as conn:
             stock = (await conn.execute(text('SELECT stock,reserved_stock,flash_stock FROM listings WHERE uid=:uid'),
                                         {'uid': listing})).one()

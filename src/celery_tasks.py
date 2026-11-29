@@ -115,3 +115,13 @@ def finish_task(task=None, task_id=None, state=None, **_):
     TASKS.labels(name, outcome).observe(perf_counter() - started)
     emit("celery.task", task_id=safe_id(task_id), task=name, outcome=outcome)
     trace.reset(task.request.telemetry_token)
+
+
+@c_app.task(name="booktrade.worker.probe", ignore_result=True, acks_late=True)
+def consumption_probe(nonce: str) -> None:
+    """Acknowledge only after the same default-queue consumer executed this delivery."""
+    from redis import Redis
+
+    uid = UUID(nonce)
+    with Redis.from_url(Config.REDIS_URL, socket_connect_timeout=1, socket_timeout=1) as broker:
+        broker.set(f"{Config.REDIS_KEY_PREFIX}worker:probe:{uid}", "ack", ex=60)

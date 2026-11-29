@@ -13,6 +13,8 @@ scrape_configs:
     static_configs: [{targets: ['observer:9101']}]
   - job_name: worker
     static_configs: [{targets: ['worker:9101']}]
+  - job_name: worker-consumption
+    static_configs: [{targets: ['worker:9102']}]
   - job_name: dispatcher
     static_configs: [{targets: ['dispatcher:9101']}]
   - job_name: stream
