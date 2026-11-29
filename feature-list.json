@@ -1,7 +1,7 @@
 {
   "project": "BookTrade BT2",
   "version": "4.0",
-  "authorized_milestones": ["BT2-M0", "BT2-M1", "BT2-M2", "BT2-M3"],
+  "authorized_milestones": ["BT2-M0", "BT2-M1", "BT2-M2", "BT2-M3", "BT2-M4"],
   "milestones": [
     {"id": "BT2-M0", "title": "基线与启动", "depends_on": []},
     {"id": "BT2-M1", "title": "交易核心与可靠消息", "depends_on": ["BT2-M0"]},
@@ -25,7 +25,7 @@
     {"id": "BT2-M3-T1", "milestone": "BT2-M3", "title": "SQL 与应用并发优化", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "bb68d685a3fcd6e0a514df0937d85ce91bc22924"},
     {"id": "BT2-M3-T2", "milestone": "BT2-M3", "title": "Compose 与依赖治理", "depends_on": ["BT2-M3-T1"], "status": "PASS", "passes": true, "last_commit": "c76bb628246e545ed634a901fb18b7bb12732199"},
     {"id": "BT2-M3-T3", "milestone": "BT2-M3", "title": "Nginx 多实例与负载均衡", "depends_on": ["BT2-M3-T2"], "status": "PASS", "passes": true, "last_commit": "e8dfdeee3802972aa9d383b6fd63b584c87cb5ae"},
-    {"id": "BT2-M4-T1", "milestone": "BT2-M4", "title": "日志、指标及 Grafana", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
+    {"id": "BT2-M4-T1", "milestone": "BT2-M4", "title": "日志、指标及 Grafana", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "2dfc4b1bede57e243d91284afc610bde774f2d5a"},
     {"id": "BT2-M4-T2", "milestone": "BT2-M4", "title": "故障演练与跨模块恢复", "depends_on": ["BT2-M4-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M5-T1", "milestone": "BT2-M5", "title": "Vue 功能闭环", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M5-T2", "milestone": "BT2-M5", "title": "全量性能对照与正确性验收", "depends_on": ["BT2-M5-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},

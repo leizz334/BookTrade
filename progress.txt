@@ -76,3 +76,6 @@
 - 最终后端全量 147 passed、3 依赖警告（273.29s），含 10000 请求的 M1 验收；前端 typecheck/lint/Vitest 22 passed。Compose config、nginx -t、Ruff、diff --check 通过。未跑 Playwright、完整 Locust、环境专属 TLS 对接。
 - Compose 仅停止本次 booktrade-m3-verify 项目，保留两个命名数据卷；测试库 d27f10010004 无测试用户/订单/活动/Outbox 残留。既有 PG/Redis 转发仍可用且数据未动。遗留：broker 非计划中断后需检查消费并按文档重启 Worker；单 Nginx/PG/critical Redis 不具备 HA。
 - 下一动作：停在 bt2-m3/performance-deployment 等待 M4 明确授权；不 push、不开放生产抢购。
+
+2026-11-29 | BT2-M4 获授权；确认 M0–M3 PASS，从 aadcdeb 创建 bt2-m4/observability-resilience。T1 IN_PROGRESS，新增真实指标与关联日志；仅隔离项目验证，不进入 M5、不 push。
+- BT2-M4-T1 PASS（2dfc4b1bede57e243d91284afc610bde774f2d5a）：e27f10010005 在线通过；12 个真实 PG/Redis/Celery 回归通过。独立 Compose 的真实流量验证两副本抓取、PG/Cache/队列指标、3 个 202 与 3 笔 Stream PG 提交独立计数、Outbox/Worker 及 Flash 关联日志；Grafana 16 面板已加载且数据源查回真实提交值，Promtool 通过。不开放外部 metrics 或生产抢购。下一步 T2。
