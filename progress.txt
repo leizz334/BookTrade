@@ -16,3 +16,14 @@
   - 压测与种子复核（未运行完整 Locust）：benchmarks/requirements.txt 固定 locust==2.37.14，外部包目录 D:\Code\fastapi\.booktrade-locust-1795097924313 可正常导入全部 7 个 User 类；benchmarks/load.py 隔离构造 2,000 本书、6 账号、3 Listing（库存 100/10/10）并运行单实例 benchmarks.load_server:app；适配缺口：缺 V4 Outbox、Lua+Stream 抢购（202 与落单 TPS、10000 请求/100 配额多买家）、ZSet 榜/收藏/UV、Redis 故障矩阵，且 verify_host 限制 127.0.0.1 单端口尚不支持 Nginx 多实例。scripts/seed_demo.py 静态构造 4 账号、24 书、36 Listing、6 标签、18 书评、32 关联（仅限 booktrade 开发库，未写库）。
   - 复现命令：先保持 WSL 代理运行（wsl.exe -d Ubuntu-24.04 -- python3 /mnt/d/Code/fastapi/fastapi-beyond-CRUD/scripts/booktrade_wsl_proxy.py 172.24.0.3 172.24.0.2），再于仓库根目录执行 conda run -n booktrade python -m dotenv -f .env.test run -- python -m pytest -q。
 - 下一动作：BT2-M0 全部任务已验收并冻结；停止并等待用户明确授权 BT2-M1 或 BT2-M2（未自动推送 GitHub，未进入其他里程碑）。
+
+2026-11-29 | BT2-M1 开始：用户仅新增授权 M1；固定 Worktree 分支 bt2-m1/trade-outbox 自 772225a 创建。M0 两项 PASS 与历史提交一致。实测 .env.test 为 PostgreSQL booktrade_test / booktrade_test (f410ae010001)，Redis DB 15 PING 成功；复用既有 WSL 转发。BT2-M1-T1 IN_PROGRESS，后续任务不提前执行。
+- BT2-M1-T1 BLOCKED（未提交、last_commit=null）：工作树保留 a27f10010001 加表迁移、OutboxEvent、短事务 SKIP LOCKED、租约/回执超时、指数退避/重放、带令牌的 Dispatcher/Celery 消费和事务性数据库副作用入口；未接入真实业务事件，T2–T5 仍未开始。现有 V4 原文件及历史记录未改写。
+- 实测：隔离 Uvicorn OpenAPI 200（30 路径），PG 支持的目录 API 200；基础回归 5 passed（订单并发幂等、真实 Redis 详情缓存、负载辅助契约）；Outbox Dispatcher 单元 2 passed；4 个新增真实 PG/Redis/Celery 用例已收集、未执行；新增文件 Ruff、Git diff --check、离线迁移 SQL 和 Dispatcher CLI 帮助通过。只停止会话自己启动的临时 API，既有代理、PG、Redis 保持运行。
+- 阻塞：本会话权限拒绝对隔离 booktrade_test 执行在线 DDL（Modify Shared Resources）；已确认 current 仍为 f410ae010001，未修改测试库结构或开发库。不要改指向开发库、执行重置或绕过权限。
+- 恢复：在此固定 Worktree 由用户或获准的会话执行 `conda run -n booktrade python -m dotenv -f .env.test run -- python -m alembic upgrade a27f10010001`，复核 current/heads；在无后台 Dispatcher 的隔离环境运行 `conda run -n booktrade python -m dotenv -f .env.test run -- python -m pytest -q tests/test_outbox.py`，修复发现的问题并跑相关回归。T1 真实验收通过后提交并补记 SHA，再开始 T2（不自动 push、不进入 M2）。
+
+2026-11-29 | BT2-M1-T1 PASS（实现 8887e24cf03bd2b00c22cb8f2b4aa3d1c7533652）
+- PostgreSQL 实查 current_database/current_user 均为 booktrade_test，Redis DB 15 PING 成功；在线迁移 f410ae010001 → a27f10010001，current/heads 一致。
+- tests/test_outbox.py 6 passed，覆盖真实 PG/Redis/Celery；修正 Celery 5.4 嵌入式 worker 重复传入 hostname/mingle/gossip 的测试夹具错误。订单创建/到期投递/图书缓存回归通过；Ruff、git diff --check 通过。无代理或容器改动。
+- 下一动作：T2 将注册/重发验证邮件与书目、书评、标签失效接入事务 Outbox，保留提交后即时失效。

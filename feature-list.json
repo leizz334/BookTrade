@@ -1,7 +1,7 @@
 {
   "project": "BookTrade BT2",
   "version": "4.0",
-  "authorized_milestones": ["BT2-M0"],
+  "authorized_milestones": ["BT2-M0", "BT2-M1"],
   "milestones": [
     {"id": "BT2-M0", "title": "基线与启动", "depends_on": []},
     {"id": "BT2-M1", "title": "交易核心与可靠消息", "depends_on": ["BT2-M0"]},
@@ -13,7 +13,7 @@
   "features": [
     {"id": "BT2-M0-T1", "milestone": "BT2-M0", "title": "审计与恢复入口", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "5e1c7be7e8aaa37656d058e2cea2df2efb14fddc"},
     {"id": "BT2-M0-T2", "milestone": "BT2-M0", "title": "功能回归、冒烟与基线冻结", "depends_on": ["BT2-M0-T1"], "status": "PASS", "passes": true, "last_commit": "5a52be6322eb75bff7a49fa0dca58b41a969873a"},
-    {"id": "BT2-M1-T1", "milestone": "BT2-M1", "title": "事务 Outbox 与投递恢复", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
+    {"id": "BT2-M1-T1", "milestone": "BT2-M1", "title": "事务 Outbox 与投递恢复", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "8887e24cf03bd2b00c22cb8f2b4aa3d1c7533652"},
     {"id": "BT2-M1-T2", "milestone": "BT2-M1", "title": "邮件与缓存失效接入 Outbox", "depends_on": ["BT2-M1-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M1-T3", "milestone": "BT2-M1", "title": "抢购活动与库存交易模型", "depends_on": ["BT2-M1-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M1-T4a", "milestone": "BT2-M1", "title": "抢购核心交易链路", "depends_on": ["BT2-M1-T3"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
