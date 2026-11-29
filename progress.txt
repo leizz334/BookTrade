@@ -56,3 +56,6 @@
 - 最终验证：隔离真实 PG/Redis/Celery 后端 133 passed，3 个依赖弃用警告（343.37 秒）；前端已有类型检查、lint 与 Vitest 22 passed；未跑 Playwright，SMTP 使用测试捕获、未对外发信。实际 Uvicorn OpenAPI（含 9 个抢购资源路径）及 PG 活动列表均 HTTP 200。Ruff、diff --check 通过。
 - 服务与清理：booktrade_test / booktrade_test，Alembic current/heads = c27f10010003，在线/离线通过；Redis DB 15 PING OK、noeviction，测试抢购前缀无残留。PG 保留原有 1 用户；订单、活动、请求、Outbox 测试数据均无残留。仅停止本次临时 Uvicorn，保留原代理及依赖服务。
 - 下一动作：停止在 bt2-m1/trade-outbox，等待后续授权；未开启生产抢购，未进入 M2，未 push。
+
+2026-11-29 | BT2-M2 获授权；确认 M0/M1 全部 PASS，固定 Worktree 从 f91eaaa 创建 bt2-m2/cache-redis。T1 IN_PROGRESS：复用缓存及 Outbox，限制详情回源并测量 Redis 故障影响；T2/T3 顺序推进。不进入 M3，不 push。
+- BT2-M2-T1 PASS（f45563089e00681c22d178a4f0fd5b995d260ed3）：真实 PG/Redis/Celery 19 passed；保留 M1 的书目/书评/标签失效与租约围栏。Redis 断开时 28 个随机 ID 只执行 4 次 SELECT、峰值 4 连接（4×404，24×503），PG pg_sleep 超时释放连接、不写负缓存。热缓存 30/30 命中、0 SELECT、p95 2.345ms；直读 90 SELECT、p95 8.797ms；冷缓存 90 SELECT、p95 12.369ms。Ruff/diff 通过。下一步 T2。
