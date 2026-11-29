@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import func
+from sqlalchemy import func, literal_column
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -14,6 +14,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.db.models import OutboxEvent
 
 OPEN = ("PENDING", "DELIVERED")
+# Fixed literals let generic prepared plans prove the partial-index predicate.
+OPEN_SQL = tuple(literal_column(f"'{state}'") for state in OPEN)
 CLAIM_LEASE = timedelta(seconds=30)
 RECEIPT_DEADLINE = timedelta(seconds=120)
 EXTERNAL_TIMEOUT = 30
@@ -45,7 +47,7 @@ async def claim_next(sessions: Sessions) -> Claim | None:
         # Statement time is stable for the index range scan. Release the row before publishing.
         due = (
             select(OutboxEvent).where(
-                OutboxEvent.status.in_(OPEN), OutboxEvent.available_at <= func.statement_timestamp(),
+                OutboxEvent.status.in_(OPEN_SQL), OutboxEvent.available_at <= func.statement_timestamp(),
             ).order_by(OutboxEvent.available_at, OutboxEvent.event_id).limit(1).with_for_update(skip_locked=True)
         )
         event = (await session.exec(due)).first()

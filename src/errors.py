@@ -4,7 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI, status
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError, TimeoutError as PoolTimeout
 
 class BooklyException(Exception):
     """This is the base class for all bookly errors"""
@@ -505,6 +505,13 @@ def register_all_errors(app: FastAPI):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
+
+    @app.exception_handler(PoolTimeout)
+    async def database_busy(request, exc):
+        return JSONResponse(
+            status_code=503, headers={"Retry-After": "1", "Cache-Control": "no-store"},
+            content={"message": "Database temporarily busy", "error_code": "database_busy"},
+        )
 
     @app.exception_handler(SQLAlchemyError)
     async def database__error(request, exc):

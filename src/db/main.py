@@ -8,6 +8,9 @@ from src.config import Config
 async_engine = create_async_engine(
     url=Config.DATABASE_URL,
     hide_parameters=True,
+    pool_size=Config.DB_POOL_SIZE,
+    max_overflow=Config.DB_MAX_OVERFLOW,
+    pool_timeout=Config.DB_POOL_TIMEOUT_SECONDS,
 )
 
 async def initdb():

@@ -144,9 +144,10 @@ async def get_new_access_token(
 
 @auth_router.get("/me", response_model=UserBooksModel)
 async def read_current_user(
-    user: User = Depends(get_current_user), _: bool = Depends(role_checker)
+    user: User = Depends(get_current_user), _: bool = Depends(role_checker),
+    session: AsyncSession = Depends(get_session),
 ):
-    return user
+    return await user_service.load_profile(user.uid, session)
 
 
 @auth_router.get("/logout", deprecated=True)

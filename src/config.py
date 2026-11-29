@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     DOMAIN: str
     PUBLIC_BASE_URL: str = ""
     SIMULATED_PAYMENT_SECRET: SecretStr | None = None
+    DB_POOL_SIZE: int = Field(default=5, ge=1, le=30)
+    DB_MAX_OVERFLOW: int = Field(default=5, ge=0, le=20)
+    DB_POOL_TIMEOUT_SECONDS: float = Field(default=2, gt=0, le=30)
     BOOK_DETAIL_ORIGIN_LIMIT: int = Field(default=4, ge=1, le=4)
     BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS: float = Field(default=0.75, gt=0, le=10)
     BOOK_UV_ENABLED: bool = False
