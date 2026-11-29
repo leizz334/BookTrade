@@ -24,7 +24,7 @@
     {"id": "BT2-M2-T3", "milestone": "BT2-M2", "title": "UV 统计与缓存联动", "depends_on": ["BT2-M2-T1", "BT2-M2-T2"], "status": "PASS", "passes": true, "last_commit": "f4210002ff4d3c4ed3ee3cd7acd5f5ac31074528"},
     {"id": "BT2-M3-T1", "milestone": "BT2-M3", "title": "SQL 与应用并发优化", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "bb68d685a3fcd6e0a514df0937d85ce91bc22924"},
     {"id": "BT2-M3-T2", "milestone": "BT2-M3", "title": "Compose 与依赖治理", "depends_on": ["BT2-M3-T1"], "status": "PASS", "passes": true, "last_commit": "c76bb628246e545ed634a901fb18b7bb12732199"},
-    {"id": "BT2-M3-T3", "milestone": "BT2-M3", "title": "Nginx 多实例与负载均衡", "depends_on": ["BT2-M3-T2"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
+    {"id": "BT2-M3-T3", "milestone": "BT2-M3", "title": "Nginx 多实例与负载均衡", "depends_on": ["BT2-M3-T2"], "status": "PASS", "passes": true, "last_commit": "e8dfdeee3802972aa9d383b6fd63b584c87cb5ae"},
     {"id": "BT2-M4-T1", "milestone": "BT2-M4", "title": "日志、指标及 Grafana", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M4-T2", "milestone": "BT2-M4", "title": "故障演练与跨模块恢复", "depends_on": ["BT2-M4-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M5-T1", "milestone": "BT2-M5", "title": "Vue 功能闭环", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},

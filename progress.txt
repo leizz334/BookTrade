@@ -71,3 +71,8 @@
 - BT2-M3-T1 PASS（bb68d685a3fcd6e0a514df0937d85ce91bc22924）：100000 行/表的 PG 隔离临时数据集，EXPLAIN ANALYZE BUFFERS 5 次中位数；Outbox 通用计划 24.844→0.058ms，同结果使用现有部分索引。收藏认证样本 72→24 SELECT、235.15→126.94ms；保留 /me 关联。连接池超时可重试、压满后恢复；28 项真实回归通过。其余现有索引按实测保留。下一步 T2。
 - BT2-M3-T2 IN_PROGRESS：Compose 采用新项目名独立核验，拆分 cache/critical Redis，加入迁移单入口、健康探针及四个后台进程；正在做真实依赖恢复检查，不沿用旧项目容器或卷。
 - BT2-M3-T2 PASS（c76bb628246e545ed634a901fb18b7bb12732199）：WSL Docker 独立 booktrade-m3-verify 镜像/卷，单次 Alembic exit 0，API/Worker/Beat/Dispatcher/Stream 启动，Windows 和 WSL loopback HTTP 200，不需转发 PG/Redis。单 Beat 实测 3s 调度；Outbox 经真实 Worker 仅改 cache Redis。cache 停机 ready 200/榜 unavailable，critical 停机 ready 503/live 200，重启 AOF 样本保留。发现 pinned Celery/Kombu 可能重连不消费；运维手动重启 worker 后恢复，已实测与记录，不宣称自动恢复。6 项本地专项通过。下一步 T3。
+- BT2-M3-T3 IN_PROGRESS：真实 Nginx 双实例、交易/Stream、入口限制、缓存断开与单实例停止验收通过；等最终全量回归才标记 PASS。已修复实测发现的 IP 分配冲突、阻塞查询取消延迟及 cache 容器缺席时的 DNS 重试。复现步骤见 docs/operations/deployment.md。
+- BT2-M3-T3 PASS（e8dfdeee3802972aa9d383b6fd63b584c87cb5ae），M3 三项全部完成：Nginx 两个真实副本都有流量，72 请求入口检查 43×200/29×429，128KiB+1 返回 413；停止一个副本仍连续 20/20 HTTP 200。12 个同键普通下单仅 1 单；6 请求/3 抢购配额落 3 单，3 售罄，对账 0。交易采样 PG 峰值 18（含采样连接，设计 25 应用槽）；cache 下线+临时 PG 锁的 24 个请求均正确返回受控 503，释放后 404/ready 200，峰值 7。加 PG 本地语句超时和 Compose DNS 重试界限；不以定向样本声明 M5 吞吐收益。
+- 最终后端全量 147 passed、3 依赖警告（273.29s），含 10000 请求的 M1 验收；前端 typecheck/lint/Vitest 22 passed。Compose config、nginx -t、Ruff、diff --check 通过。未跑 Playwright、完整 Locust、环境专属 TLS 对接。
+- Compose 仅停止本次 booktrade-m3-verify 项目，保留两个命名数据卷；测试库 d27f10010004 无测试用户/订单/活动/Outbox 残留。既有 PG/Redis 转发仍可用且数据未动。遗留：broker 非计划中断后需检查消费并按文档重启 Worker；单 Nginx/PG/critical Redis 不具备 HA。
+- 下一动作：停在 bt2-m3/performance-deployment 等待 M4 明确授权；不 push、不开放生产抢购。
