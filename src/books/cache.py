@@ -9,6 +9,9 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+from src.errors import BookDetailUnavailable
 
 from src.config import Config
 
@@ -64,6 +67,7 @@ class BookDetailCache:
     def __init__(self, redis: Redis, prefix: str) -> None:
         self.redis = redis
         self.prefix = prefix
+        self.active_origin = 0
 
     def key(self, book_uid: UUID) -> str:
         return f"{self.prefix}cache:book-detail:v1:{book_uid}"
@@ -163,10 +167,20 @@ class BookDetailCache:
                     redis_failure("release", error)
 
     async def load_origin(self, load: BookLoader) -> BookDetailModel | None:
+        # One worker/event loop: no await between checking and reserving a slot.
+        if self.active_origin >= Config.BOOK_DETAIL_ORIGIN_LIMIT:
+            cache_event("origin_rejected")
+            raise BookDetailUnavailable()
+        self.active_origin += 1
         start = perf_counter()
         try:
-            return await load()
+            async with asyncio.timeout(Config.BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS):
+                return await load()
+        except (TimeoutError, PoolTimeout):
+            cache_event("origin_timeout")
+            raise BookDetailUnavailable() from None
         finally:
+            self.active_origin -= 1
             cache_event("origin", cache_origin_ms=(perf_counter() - start) * 1000)
 
 

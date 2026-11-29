@@ -2,11 +2,12 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import RoleChecker, get_current_user
 from src.books.service import BookService
-from src.db.main import get_session
+from src.db.main import async_engine, get_session
 from src.db.models import User
 from src.errors import BookNotFound
 
@@ -17,6 +18,7 @@ from .schemas import (
 
 book_router = APIRouter()
 book_service = BookService()
+detail_sessions = async_sessionmaker(async_engine, class_=AsyncSession)
 role_checker = Depends(RoleChecker(["admin", "user"]))
 FILTER_PATTERN = r"^[^\x00]*[^\x00\s\x1c-\x1f][^\x00]*$"
 
@@ -66,15 +68,15 @@ async def create_a_book(
 
 
 @book_router.get(
-    "/{book_uid}", response_model=BookDetailModel
+    "/{book_uid}", response_model=BookDetailModel,
+    responses={503: {"description": "Detail origin is busy or timed out; retry with backoff"}},
 )
-async def get_book(
-    book_uid: UUID,
-    session: AsyncSession = Depends(get_session),
-) -> BookDetailModel:
+async def get_book(book_uid: UUID) -> BookDetailModel:
     async def load() -> BookDetailModel | None:
-        book = await book_service.get_book(book_uid, session)
-        return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
+        # Cache hits do not touch the pool; release the transaction before Redis fill.
+        async with detail_sessions() as session:
+            book = await book_service.get_book(book_uid, session)
+            return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
 
     detail = await book_detail_cache.get_or_load(book_uid, load)
     if detail is None:

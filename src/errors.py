@@ -81,6 +81,10 @@ class BookNotFound(BooklyException):
     pass
 
 
+class BookDetailUnavailable(BooklyException):
+    pass
+
+
 class BookHasListings(BooklyException):
     pass
 
@@ -258,6 +262,13 @@ def register_all_errors(app: FastAPI):
             },
         ),
     )
+    @app.exception_handler(BookDetailUnavailable)
+    async def detail_unavailable(request, exc):
+        return JSONResponse(
+            status_code=503, headers={"Retry-After": "1", "Cache-Control": "no-store"},
+            content={"message": "Book details temporarily unavailable", "error_code": "book_detail_unavailable"},
+        )
+
     app.add_exception_handler(
         BookNotFound,
         create_exception_handler(
