@@ -1,0 +1,94 @@
+"""Redis transport for flash sales. All admission keys share an activity hash tag."""
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from redis.asyncio import Redis
+from sqlalchemy.engine import make_url
+
+from src.config import Config
+from src.db.models import FlashActivity
+
+from .service import Purchase
+
+GROUP = "booktrade-orders"
+
+
+def script(name: str) -> str:
+    return Path(__file__).with_name(f"{name}.lua").read_text(encoding="utf-8")
+
+
+WARM = script("warm")
+ADMIT = script("admit")
+FINISH = script("finish")
+
+
+class FlashUnavailable(Exception):
+    pass
+
+
+def isolated_mode() -> bool:
+    if not Config.FLASH_SALE_TEST_MODE:
+        return False
+    pg = make_url(Config.DATABASE_URL)
+    redis = urlsplit(Config.REDIS_URL)
+    return (pg.host, pg.port, pg.database, pg.username) == ("127.0.0.1", 15432, "booktrade_test", "booktrade_test") and (
+        redis.hostname, redis.port, redis.path
+    ) == ("127.0.0.1", 16379, "/15") and Config.REDIS_KEY_PREFIX.startswith("booktrade:test:")
+
+
+def redis_client() -> Redis:
+    return Redis.from_url(Config.REDIS_URL, decode_responses=True, socket_connect_timeout=1, socket_timeout=2)
+
+
+def encode(purchase: Purchase) -> str:
+    return json.dumps({
+        "activity": str(purchase.activity_uid), "buyer": str(purchase.buyer_uid), "id": str(purchase.uid),
+        "hash": purchase.request_hash, "generation": purchase.generation, "price": purchase.expected_price_cents,
+        "accepted_at": purchase.accepted_at.isoformat(), "status": "PROCESSING",
+    }, separators=(",", ":"))
+
+
+def decode(raw: str) -> Purchase:
+    value = json.loads(raw)
+    return Purchase(UUID(value["activity"]), UUID(value["buyer"]), UUID(value["id"]), value["hash"],
+                    int(value["generation"]), value["price"], datetime.fromisoformat(value["accepted_at"]))
+
+
+@dataclass(frozen=True)
+class SaleKeys:
+    activity: UUID
+    generation: int
+
+    @property
+    def base(self) -> str:
+        return f"{Config.REDIS_KEY_PREFIX}flash:{{{self.activity}}}:{self.generation}"
+
+    @property
+    def ledger(self) -> str:
+        return f"{self.base}:ledger"
+
+    @property
+    def stream(self) -> str:
+        return f"{self.base}:stream"
+
+    async def warm(self, redis: Redis, activity: FlashActivity, seller: UUID) -> None:
+        result = await redis.eval(WARM, 2, self.ledger, self.stream, self.generation, activity.available,
+                                  activity.starts_at.timestamp(), activity.ends_at.timestamp(), str(seller), GROUP)
+        if result != "OK":
+            raise FlashUnavailable()
+
+    async def admit(self, redis: Redis, purchase: Purchase) -> str:
+        return await redis.eval(ADMIT, 2, self.ledger, self.stream, self.generation, str(purchase.uid),
+                                str(purchase.buyer_uid), purchase.request_hash, purchase.accepted_at.timestamp(),
+                                encode(purchase))
+
+    async def finish(self, redis: Redis, purchase: Purchase, message_id: str, status: str) -> None:
+        done = await redis.eval(FINISH, 2, self.ledger, self.stream, self.generation, str(purchase.uid),
+                                purchase.request_hash, status, GROUP, message_id)
+        if done != "OK":
+            raise FlashUnavailable()

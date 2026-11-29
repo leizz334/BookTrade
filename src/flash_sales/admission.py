@@ -1,0 +1,74 @@
+from uuid import UUID
+
+from redis.asyncio import Redis
+from sqlalchemy import func
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.db.models import FlashActivity, FlashActivityStatus, FlashRequest, Listing, User
+from src.errors import IdempotencyConflict
+from src.listings.service import ListingService
+
+from .inventory import lock_activity
+from .runtime import FlashUnavailable, SaleKeys
+from .schemas import FlashPurchase, FlashResult
+from .service import ActivityConflict, ActivityNotFound, Purchase, fingerprint, operation_uid, result_from_row
+
+
+async def manage(session: AsyncSession, uid: UUID, actor: User) -> tuple[FlashActivity, Listing]:
+    activity = await lock_activity(session, uid)
+    if activity is None:
+        raise ActivityNotFound()
+    listing = await ListingService().lock_listing_for_management(activity.listing_uid, session, actor=actor)
+    return activity, listing
+
+
+async def activate(session: AsyncSession, redis: Redis, uid: UUID, actor: User) -> FlashActivity:
+    activity, listing = await manage(session, uid, actor)
+    if activity.status == FlashActivityStatus.ACTIVE:
+        return activity
+    now = (await session.exec(select(func.clock_timestamp()))).one()
+    if activity.status != FlashActivityStatus.READY or activity.ends_at <= now:
+        raise ActivityConflict()
+    await SaleKeys(uid, activity.generation).warm(redis, activity, listing.seller_uid)
+    activity.status = FlashActivityStatus.ACTIVE
+    await session.commit()
+    return activity
+
+
+async def submit(
+    session: AsyncSession, redis: Redis, uid: UUID, actor: User, key: str, data: FlashPurchase,
+) -> FlashResult:
+    actor_uid = actor.uid
+    request_uid = operation_uid(uid, actor_uid, key)
+    activity_query = select(FlashActivity.status, FlashActivity.generation, func.clock_timestamp()).where(
+        FlashActivity.uid == uid,
+    )
+    activity = (await session.exec(activity_query)).one_or_none()
+    if activity is None:
+        raise ActivityNotFound()
+    purchase = Purchase(uid, actor_uid, request_uid, fingerprint(data), activity.generation, data.expected_price_cents,
+                        activity[2])
+    prior = await session.get(FlashRequest, request_uid)
+    if prior is not None:
+        if not purchase.matches(prior):
+            raise IdempotencyConflict()
+        return result_from_row(prior)
+    # Release the read transaction/connection before interacting with Redis.
+    await session.rollback()
+    if activity.status != FlashActivityStatus.ACTIVE:
+        return FlashResult(request_id=purchase.public_id, status="FAILED", failure_code="not_open")
+    verdict = await SaleKeys(uid, activity.generation).admit(redis, purchase)
+    if verdict == "CONFLICT":
+        raise IdempotencyConflict()
+    if verdict in ("QUEUED", "PROCESSING"):
+        return FlashResult(request_id=purchase.public_id, status=verdict)
+    if verdict in ("SUCCEEDED", "FAILED"):
+        prior = await session.get(FlashRequest, request_uid, populate_existing=True)
+        if prior is not None and purchase.matches(prior):
+            return result_from_row(prior)
+        raise FlashUnavailable()
+    reason = {"NOT_OPEN": "not_open", "SELF": "self_purchase", "LIMIT": "buyer_limit", "SOLD_OUT": "sold_out"}.get(verdict)
+    if not reason:
+        raise FlashUnavailable()
+    return FlashResult(request_id=purchase.public_id, status="FAILED", failure_code=reason)
