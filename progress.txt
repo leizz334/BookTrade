@@ -59,3 +59,4 @@
 
 2026-11-29 | BT2-M2 获授权；确认 M0/M1 全部 PASS，固定 Worktree 从 f91eaaa 创建 bt2-m2/cache-redis。T1 IN_PROGRESS：复用缓存及 Outbox，限制详情回源并测量 Redis 故障影响；T2/T3 顺序推进。不进入 M3，不 push。
 - BT2-M2-T1 PASS（f45563089e00681c22d178a4f0fd5b995d260ed3）：真实 PG/Redis/Celery 19 passed；保留 M1 的书目/书评/标签失效与租约围栏。Redis 断开时 28 个随机 ID 只执行 4 次 SELECT、峰值 4 连接（4×404，24×503），PG pg_sleep 超时释放连接、不写负缓存。热缓存 30/30 命中、0 SELECT、p95 2.345ms；直读 90 SELECT、p95 8.797ms；冷缓存 90 SELECT、p95 12.369ms。Ruff/diff 通过。下一步 T2。
+- BT2-M2-T2 PASS（e3c802130ebccf33df00be137a17469d3a1cc01a）：d27f10010004 在线/离线通过；真实 PG/Redis/Celery 23 passed。ZSet 并发去重、peer 限频、UTC 窗口、失效书目过滤、书目/书评/标签固定 3 次 SELECT；收藏 PG 唯一、用户隔离、分页/取消、缓存丢失不丢数据（认证 Redis 故障仍 fail-closed）。下一步 T3。
