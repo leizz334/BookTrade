@@ -13,6 +13,7 @@ from src.config import Config
 from src.db.main import async_engine
 from src.db.models import OutboxEvent
 from src.flash_sales.runtime import isolated_mode
+from src.observability.telemetry import traced
 
 
 async def run():
@@ -30,10 +31,12 @@ async def run():
             assert (await critical.config_get('maxmemory-policy'))['maxmemory-policy'] == 'noeviction'
             assert (await critical.config_get('appendonly'))['appendonly'] == 'yes'
             await asyncio.gather(cache.set(key, 'stale-fixture', ex=60), critical.set(key, 'must-not-delete', ex=60))
-            async with sessions.begin() as session:
-                queue_invalidation(session, uid)
-                (event,) = session.new
-                event_id = event.event_id
+            sample_trace = uuid4()
+            with traced(sample_trace):
+                async with sessions.begin() as session:
+                    queue_invalidation(session, uid)
+                    (event,) = session.new
+                    event_id = event.event_id
             async with asyncio.timeout(25):
                 while True:
                     async with sessions() as session:
@@ -42,7 +45,7 @@ async def run():
                         break
                     await asyncio.sleep(.25)
             assert await cache.get(key) is None and await critical.get(key) == b'must-not-delete'
-            print('Dispatcher + Celery delivered a durable cache invalidation only to disposable Redis')
+            print(f'Dispatcher + Celery invalidated only disposable Redis; trace_id={sample_trace}; event_id={event_id}')
         finally:
             await asyncio.gather(cache.delete(key), critical.delete(key))
             if event_id is not None:

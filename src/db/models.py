@@ -269,6 +269,7 @@ class OutboxEvent(SQLModel, table=True):
     )
 
     event_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(pg.UUID, primary_key=True))
+    trace_id: uuid.UUID | None = Field(default=None, sa_column=Column(pg.UUID))
     event_type: str = Field(sa_column=Column(String(100), nullable=False))
     payload: dict = Field(sa_column=Column(pg.JSONB, nullable=False))
     status: str = Field(default="PENDING", sa_column=Column(String(15), nullable=False, server_default="PENDING"))

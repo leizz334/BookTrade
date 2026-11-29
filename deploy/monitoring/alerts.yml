@@ -1,0 +1,23 @@
+groups:
+  - name: booktrade
+    rules:
+      - alert: RequiredTargetDown
+        expr: up{job=~"observer|worker|dispatcher|web|stream"} == 0 or absent(up{job="web"})
+        for: 15s
+        labels: {severity: warning}
+        annotations: {summary: A scrape target is unavailable}
+      - alert: SharedDependencyDown
+        expr: booktrade_dependency_up == 0
+        for: 10s
+        labels: {severity: warning}
+        annotations: {summary: A shared dependency probe failed}
+      - alert: OutboxStalled
+        expr: booktrade_outbox_oldest_seconds > 120
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: Oldest durable event is not progressing}
+      - alert: InventoryMismatch
+        expr: booktrade_inventory_mismatches > 0
+        for: 10s
+        labels: {severity: critical}
+        annotations: {summary: Flash inventory requires reconciliation}

@@ -9,6 +9,7 @@ from src.auth.dependencies import RoleChecker, get_current_user
 from src.db.main import get_session
 from src.db.models import User
 from src.orders.routes import IdempotencyKey
+from src.observability.telemetry import emit
 
 from .admission import activate, submit, submit_pg
 from .maintenance import audit, maintain
@@ -93,6 +94,7 @@ async def purchase_activity(
     response.status_code = {
         "QUEUED": 202, "SUCCEEDED": 200, "FAILED": 409, "UNKNOWN": 503, "PROCESSING": 503,
     }[result.status]
+    emit("flash.admission", flash_request_id=uid, order_id=result.order_uid, outcome=result.status)
     return result
 
 

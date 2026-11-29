@@ -12,6 +12,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.models import OutboxEvent
+from src.observability.telemetry import trace
 
 OPEN = ("PENDING", "DELIVERED")
 # Fixed literals let generic prepared plans prove the partial-index predicate.
@@ -34,10 +35,11 @@ DATABASE_HANDLERS: dict[str, DatabaseHandler] = {}
 class Claim:
     event_id: UUID
     token: UUID
+    trace_id: UUID | None = None
 
 
 def enqueue(session: AsyncSession, event_type: str, payload: dict) -> UUID:
-    event = OutboxEvent(event_type=event_type, payload=payload)
+    event = OutboxEvent(event_type=event_type, payload=payload, trace_id=trace.get())
     session.add(event)
     return event.event_id
 
@@ -60,7 +62,7 @@ async def claim_next(sessions: Sessions) -> Claim | None:
         event.claim_token = token
         event.attempts += 1
         event.available_at = func.clock_timestamp() + CLAIM_LEASE
-        return Claim(event.event_id, token)
+        return Claim(event.event_id, token, event.trace_id)
 
 
 async def _lock_claim(session: AsyncSession, claim: Claim) -> OutboxEvent | None:

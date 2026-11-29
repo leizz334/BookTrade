@@ -10,6 +10,8 @@ class RateLimitRule(BaseModel):
 
 
 class Settings(BaseSettings):
+    METRICS_ENABLED: bool = False
+    METRICS_PORT: int = Field(default=0, ge=0, le=65535)
     API_TRUSTED_HOSTS: list[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1", "bookly-api-dc03.onrender.com"])
     DATABASE_URL: str
     JWT_SECRET: str

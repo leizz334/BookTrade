@@ -63,6 +63,8 @@ async def transaction_smoke(client):
                                user_uid=users[0].uid))
             await conn.execute(Listing.__table__.insert().values(uid=listing, book_uid=book, seller_uid=users[0].uid,
                                price_cents=590, stock=8))
+        for _ in range(4):
+            assert (await client.get(f"{API}/books/{book}")).status_code == 200
         seller = headers(users[0])
         now = datetime.now(UTC)
         created = await client.post(f'{API}/flash-sales/', headers=seller, json={

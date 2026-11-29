@@ -6,6 +6,10 @@ from collections.abc import Callable
 import logging
 from uuid import UUID
 
+from prometheus_client import start_http_server
+from src.config import Config
+from src.observability.telemetry import PUBLISH, emit, traced
+
 from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,6 +31,7 @@ def publish_to_celery(claim: Claim) -> None:
     with app.connection_for_write(transport_options=options) as connection:
         consume_outbox.apply_async(
             (str(claim.event_id), str(claim.token)), connection=connection, retry=False, ignore_result=True,
+            headers={"booktrade_trace": str(claim.trace_id)} if claim.trace_id else None,
         )
 
 
@@ -38,8 +43,13 @@ async def dispatch_one(sessions: Sessions, publish: Callable[[Claim], None] = pu
         await asyncio.to_thread(publish, claim)
     except (OperationalError, RedisError, OSError):
         await record_publish(sessions, claim, published=False)
+        outcome = "failed"
     else:
         await record_publish(sessions, claim, published=True)
+        outcome = "published"
+    PUBLISH.labels(outcome).inc()
+    with traced(claim.trace_id):
+        emit("outbox.publish", event_id=claim.event_id, outcome=outcome)
     return True
 
 
@@ -50,6 +60,8 @@ async def run(event_id: UUID | None) -> None:
             if not await replay_failed(sessions, event_id):
                 raise SystemExit("Event does not exist or is not FAILED")
             return
+        if Config.METRICS_PORT:
+            start_http_server(Config.METRICS_PORT)
         stop = shutdown_event()
         while not stop.is_set():
             try:

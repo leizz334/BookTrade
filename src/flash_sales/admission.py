@@ -8,6 +8,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.models import FlashActivity, FlashActivityStatus, FlashRequest, Listing, Order, User
 from src.errors import IdempotencyConflict
+from src.observability.telemetry import ORDERS, emit, trace
 from src.listings.service import ListingService
 
 from .inventory import lock_activity
@@ -52,7 +53,7 @@ async def submit(
     if activity.admission_mode != "REDIS":
         raise ActivityConflict()
     purchase = Purchase(uid, actor_uid, request_uid, fingerprint(data), activity.generation, data.expected_price_cents,
-                        activity[2])
+                        activity[2], trace.get())
     prior = await session.get(FlashRequest, request_uid)
     if prior is not None:
         if not purchase.matches(prior):
@@ -120,4 +121,7 @@ async def submit_pg(
     row = await FlashSaleService().finalize(session, purchase, mode="PG_TEST")
     result = result_from_row(row)
     await session.commit()
+    if order_uid := session.info.pop("flash_order_committed", None):
+        ORDERS.labels("flash_pg_test").inc()
+        emit("order.committed", order_id=order_uid, lane="flash_pg_test")
     return result

@@ -7,6 +7,7 @@ from src.health import health_router
 from src.flash_sales.routes import flash_router
 from src.listings.routes import listing_router
 from src.orders.routes import order_router
+from src.observability.routes import router as metrics_router
 from src.reviews.routes import review_router
 from src.tags.routes import tags_router
 from .errors import register_all_errors
@@ -61,3 +62,5 @@ app.include_router(favorite_router, prefix=f"{version_prefix}/favorites", tags=[
 app.include_router(analytics_router, prefix=f"{version_prefix}/analytics", tags=["analytics"])
 
 app.include_router(health_router)
+
+app.include_router(metrics_router)

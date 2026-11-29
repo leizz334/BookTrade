@@ -11,6 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, Listing, ListingStatus, Order, OrderItem, OrderPayment, OrderStatus, User
 from src.flash_sales.inventory import settle_flash_reservation
+from src.observability.telemetry import ORDERS, emit
 from src.errors import (
     IdempotencyConflict,
     InsufficientPermission,
@@ -97,6 +98,7 @@ class OrderService:
             existing, item = (await session.exec(query)).one()
             if existing.request_hash != fingerprint:
                 raise IdempotencyConflict()
+            emit("order.replay", order_id=existing.uid, lane="ordinary")
             return order_response(existing, item), False
 
         item = await self.reserve_item(order_uid, data, session, buyer_uid=actor.uid)
@@ -114,6 +116,8 @@ class OrderService:
         )
         result = order_response(order, item)
         await session.commit()
+        ORDERS.labels("ordinary").inc()
+        emit("order.committed", order_id=order.uid, lane="ordinary")
         return result, True
 
     async def reserve_item(

@@ -40,6 +40,7 @@ class Purchase:
     generation: int
     expected_price_cents: int | None
     accepted_at: datetime
+    trace_id: UUID | None = None
 
     @property
     def public_id(self) -> str:
@@ -165,4 +166,5 @@ class FlashSaleService:
                               quantity=1, total_cents=activity.price_cents))
         row.status = FlashRequestStatus.SUCCEEDED
         row.order_uid = order.uid
+        session.info["flash_order_committed"] = order.uid
         return None

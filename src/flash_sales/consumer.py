@@ -3,8 +3,10 @@
 import argparse
 import asyncio
 import logging
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
+from prometheus_client import start_http_server
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,6 +14,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from src.config import Config
+from src.observability.telemetry import ORDERS, STREAM, emit, traced
 from src.daemon import shutdown_event, wait_or_stop
 from src.db.main import async_engine
 from src.db.models import FlashActivity
@@ -38,11 +42,18 @@ class StreamConsumer:
             raise FlashUnavailable("Invalid flash Stream payload") from error
         if (purchase.activity_uid, purchase.generation) != (self.keys.activity, self.keys.generation):
             raise FlashUnavailable()
-        async with self.sessions.begin() as session:
-            result = await self.service.finalize(session, purchase, defer_paused=True)
-            status = result.status
-        # Even a known failure is a PG result. Never ACK an uncommitted transaction.
-        await self.keys.finish(self.redis, purchase, message_id, status)
+        with traced(purchase.trace_id):
+            async with self.sessions.begin() as session:
+                result = await self.service.finalize(session, purchase, defer_paused=True)
+                status, order_id = result.status, result.order_uid
+                created = session.info.get("flash_order_committed")
+            if created:
+                ORDERS.labels("flash_stream").inc()
+                emit("order.committed", order_id=created, flash_request_id=purchase.uid, lane="flash_stream")
+            await self.keys.finish(self.redis, purchase, message_id, status)
+            age = max(0, (datetime.now(UTC) - purchase.accepted_at).total_seconds())
+            STREAM.labels(status).observe(age)
+            emit("flash.ack", flash_request_id=purchase.uid, order_id=order_id, outcome=status)
 
     async def repair_prepared(self) -> None:
         self.repair_cursor, records = await self.redis.hscan(
@@ -74,6 +85,8 @@ class StreamConsumer:
 
 async def run(keys: SaleKeys | None) -> None:
     sessions = async_sessionmaker(async_engine, class_=AsyncSession, expire_on_commit=False)
+    if Config.METRICS_PORT:
+        start_http_server(Config.METRICS_PORT)
     stop = shutdown_event()
     try:
         async with redis_client() as redis:

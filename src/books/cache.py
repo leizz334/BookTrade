@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from src.errors import BookDetailUnavailable
+from src.observability.telemetry import CACHE, ORIGIN, REDIS_ERRORS
 
 from src.config import Config
 
@@ -48,6 +49,9 @@ def cache_redis(url: str) -> Redis:
 
 
 def cache_event(name: str, **fields: float) -> None:
+    CACHE.labels(name).inc()
+    if "cache_origin_ms" in fields:
+        ORIGIN.observe(fields["cache_origin_ms"] / 1000)
     logger.debug("Book detail cache %s", name, extra={"cache_event": name, **fields})
 
 
@@ -57,6 +61,7 @@ async def redis_operation(operation: Awaitable[T]) -> T:
 
 
 def redis_failure(operation: str, error: RedisError | TimeoutError) -> None:
+    REDIS_ERRORS.labels(operation).inc()
     logger.warning(
         "Book detail cache Redis %s failed (%s)", operation, type(error).__name__,
         extra={"cache_event": "redis_error", "cache_operation": operation},

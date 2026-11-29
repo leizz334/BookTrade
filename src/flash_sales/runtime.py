@@ -12,6 +12,7 @@ from sqlalchemy.engine import make_url
 
 from src.config import Config
 from src.db.models import FlashActivity
+from src.observability.telemetry import safe_id
 
 from .service import Purchase
 
@@ -60,13 +61,14 @@ def encode(purchase: Purchase) -> str:
         "activity": str(purchase.activity_uid), "buyer": str(purchase.buyer_uid), "id": str(purchase.uid),
         "hash": purchase.request_hash, "generation": purchase.generation, "price": purchase.expected_price_cents,
         "accepted_at": purchase.accepted_at.isoformat(), "status": "PROCESSING",
+        "trace_id": str(purchase.trace_id) if purchase.trace_id else None,
     }, separators=(",", ":"))
 
 
 def decode(raw: str) -> Purchase:
     value = json.loads(raw)
     return Purchase(UUID(value["activity"]), UUID(value["buyer"]), UUID(value["id"]), value["hash"],
-                    int(value["generation"]), value["price"], datetime.fromisoformat(value["accepted_at"]))
+                    int(value["generation"]), value["price"], datetime.fromisoformat(value["accepted_at"]), safe_id(value.get("trace_id")))
 
 
 @dataclass(frozen=True)
