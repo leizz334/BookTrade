@@ -2,16 +2,17 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import delete, func, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import lazyload
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
+from src.config import Config
 from src.db.main import async_engine
 from src.db.models import Book, User
-from src.errors import BookHasListings, BookNotFound
+from src.errors import BookDetailUnavailable, BookHasListings, BookNotFound
 
 from .cache import book_detail_cache
 from .invalidation import queue_invalidation
@@ -24,9 +25,19 @@ detail_sessions = async_sessionmaker(async_engine, class_=AsyncSession)
 class BookService:
     async def load_detail(self, book_uid: UUID) -> BookDetailModel | None:
         # Close the session before the caller fills Redis. Cache hits never open it.
-        async with detail_sessions() as session:
-            book = await self.get_book(book_uid, session)
-            return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
+        try:
+            async with detail_sessions() as session:
+                # Let PG cancel a blocked statement before the client-side deadline.
+                # The setting is transaction-local and never leaks into pooled writes.
+                ms = max(1, int(Config.BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS * 800))
+                conn = await session.connection()
+                await conn.exec_driver_sql(f"SET LOCAL statement_timeout = {ms}")
+                book = await self.get_book(book_uid, session)
+                return BookDetailModel.model_validate(book, from_attributes=True) if book is not None else None
+        except DBAPIError as error:
+            if getattr(error.orig, "sqlstate", None) == "57014":
+                raise BookDetailUnavailable() from None
+            raise
 
     async def get_page(
         self, query: BookBrowseQuery, session: AsyncSession, *, owner_uid: UUID | None = None

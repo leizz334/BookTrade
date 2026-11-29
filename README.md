@@ -75,9 +75,9 @@ uvicorn src:app --reload --no-proxy-headers
 ```
 Authentication rate limits use the connection peer reported by the ASGI server. Keep proxy headers disabled unless a trusted reverse proxy replaces the incoming forwarding headers and direct access is blocked.
 
-Alternatively, you can run the application using Docker:
+Alternatively, use the [WSL Docker Compose setup](docs/operations/deployment.md). Prepare a separate local env file from `.env.compose.example`, then start the isolated services through the Nginx loopback entry point:
 ```bash
-docker compose up -d
+docker compose -p booktrade-local --env-file .env.compose.local up --build --wait --scale web=2
 ```
 ## Running Tests
 Run the tests using this command
