@@ -10,6 +10,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.auth.dependencies import require_owner_or_admin
 from src.db.models import Book, Listing, ListingStatus, Order, OrderItem, OrderPayment, OrderStatus, User
+from src.flash_sales.inventory import settle_flash_reservation
 from src.errors import (
     IdempotencyConflict,
     InsufficientPermission,
@@ -200,7 +201,7 @@ class OrderService:
         return result
 
     async def cancel_locked_order(self, order: Order, item: OrderItem, session: AsyncSession) -> None:
-        cancelled_at = await self.settle_reservation(item, session, return_stock=True)
+        cancelled_at = await self.settle_reservation(order, item, session, return_stock=True)
         order.status = OrderStatus.CANCELLED
         order.update_at = cancelled_at
         await session.flush()
@@ -225,8 +226,10 @@ class OrderService:
         return delay
 
     async def settle_reservation(
-        self, item: OrderItem, session: AsyncSession, *, return_stock: bool,
+        self, order: Order, item: OrderItem, session: AsyncSession, *, return_stock: bool,
     ) -> datetime:
+        if order.flash_activity_uid is not None:
+            return await settle_flash_reservation(session, order.flash_activity_uid, item, return_stock=return_stock)
         listings = Listing.__table__.c
         changes = {
             "reserved_stock": listings.reserved_stock - item.quantity,
@@ -275,7 +278,7 @@ class OrderService:
             # A payment for a different order may have claimed this transaction ID concurrently.
             return payment_receipt(await session.get_one(OrderPayment, data.txn_id), data)
 
-        paid_at = await self.settle_reservation(item, session, return_stock=False)
+        paid_at = await self.settle_reservation(order, item, session, return_stock=False)
         # A callback can cross the deadline while waiting for transaction or inventory locks.
         if paid_at >= order.expires_at:
             raise OrderExpired()

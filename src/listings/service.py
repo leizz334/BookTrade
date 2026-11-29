@@ -165,7 +165,7 @@ class ListingService:
         if listing.status != ListingStatus.ACTIVE:
             raise ListingInactive()
         # Apply the delta to available units while holding the same row lock as other stock writers.
-        listing.stock = adjusted_stock(listing.stock, delta, reserved=listing.reserved_stock)
+        listing.stock = adjusted_stock(listing.stock, delta, reserved=listing.reserved_stock + listing.flash_stock)
         listing.update_at = datetime.now(UTC)
         await session.commit()
         return listing

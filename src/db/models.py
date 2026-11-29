@@ -131,7 +131,9 @@ class Listing(SQLModel, table=True):
         CheckConstraint("price_cents > 0", name="ck_listings_price_positive"),
         CheckConstraint("stock >= 0", name="ck_listings_stock_nonnegative"),
         CheckConstraint("reserved_stock >= 0", name="ck_listings_reserved_stock_nonnegative"),
-        CheckConstraint("CAST(stock AS bigint) + reserved_stock <= 2147483647", name="ck_listings_stock_capacity"),
+        CheckConstraint("flash_stock >= 0", name="ck_listings_flash_stock"),
+        CheckConstraint("CAST(stock AS bigint) + reserved_stock + flash_stock <= 2147483647",
+                        name="ck_listings_stock_capacity"),
         CheckConstraint("status IN ('ACTIVE', 'INACTIVE')", name="ck_listings_status"),
         Index(
             "uq_listings_active_seller_book", "seller_uid", "book_uid", unique=True,
@@ -157,6 +159,7 @@ class Listing(SQLModel, table=True):
     price_cents: int
     stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     reserved_stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    flash_stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     status: str = Field(
         default=ListingStatus.ACTIVE,
         sa_column=Column(pg.VARCHAR, nullable=False, server_default=ListingStatus.ACTIVE),
@@ -180,6 +183,8 @@ class Order(SQLModel, table=True):
     __tablename__ = "orders"
     __table_args__ = (
         UniqueConstraint("buyer_uid", "idempotency_key", name="uq_orders_buyer_idempotency_key"),
+        UniqueConstraint("flash_activity_uid", "buyer_uid", name="uq_orders_flash_buyer"),
+        CheckConstraint("(flash_activity_uid IS NULL) <> (idempotency_key IS NULL)", name="ck_orders_source"),
         CheckConstraint("status IN ('PENDING_PAYMENT', 'PAID', 'CANCELLED')", name="ck_orders_status"),
         CheckConstraint("expires_at > created_at", name="ck_orders_expiry"),
         Index("ix_orders_buyer_created_uid", "buyer_uid", "created_at", "uid"),
@@ -197,7 +202,10 @@ class Order(SQLModel, table=True):
             pg.UUID, ForeignKey("users.uid", name="fk_orders_buyer", ondelete="RESTRICT"), nullable=False
         )
     )
-    idempotency_key: str = Field(sa_column=Column(String(128), nullable=False))
+    idempotency_key: str | None = Field(default=None, sa_column=Column(String(128)))
+    flash_activity_uid: uuid.UUID | None = Field(default=None, sa_column=Column(
+        pg.UUID, ForeignKey("flash_activities.uid", name="fk_orders_flash_activity", ondelete="RESTRICT"),
+    ))
     request_hash: str = Field(sa_column=Column(String(64), nullable=False))
     status: str = Field(sa_column=Column(String, nullable=False))
     created_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
@@ -274,3 +282,75 @@ class OutboxEvent(SQLModel, table=True):
     )
     completed_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
     last_error: str | None = Field(default=None, sa_column=Column(String(32)))
+
+
+class FlashActivityStatus(StrEnum):
+    DRAFT = "DRAFT"
+    READY = "READY"
+    ACTIVE = "ACTIVE"
+    PAUSED = "PAUSED"
+    CLOSING = "CLOSING"
+    CLOSED = "CLOSED"
+
+
+class FlashActivity(SQLModel, table=True):
+    __tablename__ = "flash_activities"
+    __table_args__ = (
+        CheckConstraint("status IN ('DRAFT','READY','ACTIVE','PAUSED','CLOSING','CLOSED')", name="ck_flash_status"),
+        CheckConstraint("starts_at < ends_at AND price_cents > 0 AND generation > 0", name="ck_flash_terms"),
+        CheckConstraint("quota > 0 AND available >= 0 AND reserved >= 0 AND sold >= 0 AND returned >= 0",
+                        name="ck_flash_nonnegative"),
+        CheckConstraint("quota = CAST(available AS bigint) + reserved + sold + returned", name="ck_flash_balance"),
+        CheckConstraint("status <> 'CLOSED' OR available = 0", name="ck_flash_closed"),
+        Index("ix_flash_listing_uid", "listing_uid"),
+    )
+
+    uid: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(pg.UUID, primary_key=True))
+    listing_uid: uuid.UUID = Field(sa_column=Column(
+        pg.UUID, ForeignKey("listings.uid", name="fk_flash_listing", ondelete="RESTRICT"), nullable=False,
+    ))
+    status: str = Field(default=FlashActivityStatus.READY, sa_column=Column(String(12), nullable=False))
+    generation: int = Field(default=1)
+    price_cents: int
+    quota: int
+    available: int
+    reserved: int = Field(default=0)
+    sold: int = Field(default=0)
+    returned: int = Field(default=0)
+    starts_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    ends_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+
+
+class FlashRequestStatus(StrEnum):
+    QUEUED = "QUEUED"
+    PROCESSING = "PROCESSING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    UNKNOWN = "UNKNOWN"
+
+
+class FlashRequest(SQLModel, table=True):
+    __tablename__ = "flash_requests"
+    __table_args__ = (
+        CheckConstraint("generation > 0 AND status IN ('PROCESSING','SUCCEEDED','FAILED')", name="ck_flash_request"),
+        CheckConstraint("(status = 'SUCCEEDED') = (order_uid IS NOT NULL)", name="ck_flash_request_order"),
+        CheckConstraint("(status = 'FAILED') = (failure_code IS NOT NULL)", name="ck_flash_request_failure"),
+        UniqueConstraint("order_uid", name="uq_flash_request_order"),
+        Index("ix_flash_requests_activity", "activity_uid", "generation", "uid"),
+        Index("ix_flash_requests_buyer", "buyer_uid"),
+    )
+
+    uid: uuid.UUID = Field(sa_column=Column(pg.UUID, primary_key=True))
+    activity_uid: uuid.UUID = Field(sa_column=Column(
+        pg.UUID, ForeignKey("flash_activities.uid", name="fk_flash_request_activity", ondelete="RESTRICT"), nullable=False,
+    ))
+    buyer_uid: uuid.UUID = Field(sa_column=Column(
+        pg.UUID, ForeignKey("users.uid", name="fk_flash_request_buyer", ondelete="RESTRICT"), nullable=False,
+    ))
+    generation: int
+    request_hash: str = Field(sa_column=Column(String(64), nullable=False))
+    status: str = Field(sa_column=Column(String(12), nullable=False))
+    order_uid: uuid.UUID | None = Field(default=None, sa_column=Column(
+        pg.UUID, ForeignKey("orders.uid", name="fk_flash_request_order", ondelete="RESTRICT"),
+    ))
+    failure_code: str | None = Field(default=None, sa_column=Column(String(32)))

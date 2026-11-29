@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from src.auth.routes import auth_router
 from src.books.routes import book_router
+from src.flash_sales.routes import flash_router
 from src.listings.routes import listing_router
 from src.orders.routes import order_router
 from src.reviews.routes import review_router
@@ -49,3 +50,5 @@ app.include_router(review_router, prefix=f"{version_prefix}/reviews", tags=["rev
 app.include_router(tags_router, prefix=f"{version_prefix}/tags", tags=["tags"])
 app.include_router(listing_router, prefix=f"{version_prefix}/listings", tags=["listings"])
 app.include_router(order_router, prefix=f"{version_prefix}/orders", tags=["orders"])
+
+app.include_router(flash_router, prefix=f"{version_prefix}/flash-sales", tags=["flash sales"])
