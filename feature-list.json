@@ -21,7 +21,7 @@
     {"id": "BT2-M1-T5", "milestone": "BT2-M1", "title": "抢购并发与故障恢复验收", "depends_on": ["BT2-M1-T2", "BT2-M1-T4b"], "status": "PASS", "passes": true, "last_commit": "e078f35e6b23cea781750a2768e6f7954059d800"},
     {"id": "BT2-M2-T1", "milestone": "BT2-M2", "title": "缓存治理与故障保护", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "f45563089e00681c22d178a4f0fd5b995d260ed3"},
     {"id": "BT2-M2-T2", "milestone": "BT2-M2", "title": "热门图书排行榜与收藏", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "e3c802130ebccf33df00be137a17469d3a1cc01a"},
-    {"id": "BT2-M2-T3", "milestone": "BT2-M2", "title": "UV 统计与缓存联动", "depends_on": ["BT2-M2-T1", "BT2-M2-T2"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
+    {"id": "BT2-M2-T3", "milestone": "BT2-M2", "title": "UV 统计与缓存联动", "depends_on": ["BT2-M2-T1", "BT2-M2-T2"], "status": "PASS", "passes": true, "last_commit": "f4210002ff4d3c4ed3ee3cd7acd5f5ac31074528"},
     {"id": "BT2-M3-T1", "milestone": "BT2-M3", "title": "SQL 与应用并发优化", "depends_on": [], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M3-T2", "milestone": "BT2-M3", "title": "Compose 与依赖治理", "depends_on": ["BT2-M3-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
     {"id": "BT2-M3-T3", "milestone": "BT2-M3", "title": "Nginx 多实例与负载均衡", "depends_on": ["BT2-M3-T2"], "status": "NOT_STARTED", "passes": false, "last_commit": null},

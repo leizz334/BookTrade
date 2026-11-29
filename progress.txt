@@ -60,3 +60,9 @@
 2026-11-29 | BT2-M2 获授权；确认 M0/M1 全部 PASS，固定 Worktree 从 f91eaaa 创建 bt2-m2/cache-redis。T1 IN_PROGRESS：复用缓存及 Outbox，限制详情回源并测量 Redis 故障影响；T2/T3 顺序推进。不进入 M3，不 push。
 - BT2-M2-T1 PASS（f45563089e00681c22d178a4f0fd5b995d260ed3）：真实 PG/Redis/Celery 19 passed；保留 M1 的书目/书评/标签失效与租约围栏。Redis 断开时 28 个随机 ID 只执行 4 次 SELECT、峰值 4 连接（4×404，24×503），PG pg_sleep 超时释放连接、不写负缓存。热缓存 30/30 命中、0 SELECT、p95 2.345ms；直读 90 SELECT、p95 8.797ms；冷缓存 90 SELECT、p95 12.369ms。Ruff/diff 通过。下一步 T2。
 - BT2-M2-T2 PASS（e3c802130ebccf33df00be137a17469d3a1cc01a）：d27f10010004 在线/离线通过；真实 PG/Redis/Celery 23 passed。ZSet 并发去重、peer 限频、UTC 窗口、失效书目过滤、书目/书评/标签固定 3 次 SELECT；收藏 PG 唯一、用户隔离、分页/取消、缓存丢失不丢数据（认证 Redis 故障仍 fail-closed）。下一步 T3。
+- BT2-M2-T3 IN_PROGRESS：实现可选日 UV 与热门按需预热；真实 HLL、Redis 降级、预热对照和最终全量回归后再标记 PASS。
+  - 首轮全量 140 passed、2 failed，失败为旧路由单测 mock 没有 rollback，以及详情 mock 仍调用旧数据库层入口；已对齐路由单测边界并让 UV 关闭时跳过额外回滚，受影响专项 7 passed。等待修复后全量结果再提交；复现：`conda run -n booktrade python -m dotenv -f .env.test run -- python -m pytest -q`。
+- BT2-M2-T3 PASS（f4210002ff4d3c4ed3ee3cd7acd5f5ac31074528），M2 全部完成：真实 Redis HLL 将 3000 输入估为 2987；签名匿名标识、UTC 窗口/TTL、管理员权限、Redis 故障时查询不可用但订单支付前取消库存正常。三本热门书四轮实测首访 p95 16.144→3.420 ms；预热作业 p95 31.711 ms，含预热总 SELECT 36→40，默认不自动预热、UV 默认关闭。完整 Locust 仍留 M5。
+- 最终真实 PG/Redis/Celery 回归 142 passed、3 个依赖弃用警告（312.36s）；含 M1 抢购 10000 请求。现有前端 typecheck/lint/Vitest 22 passed，未跑 Playwright。真实 Uvicorn OpenAPI/目录/周榜 200，匿名收藏和 UV 401；只停止本次临时 Uvicorn。Ruff/diff --check 通过。
+- 服务与清理：booktrade_test 的 current/heads=d27f10010004；Redis DB 15 PING 成功。PG 保留原有 1 用户，书目/收藏/订单/活动/Outbox 测试数据及 Redis M2 测试键无残留；保留既有代理及依赖服务，不改旧数据。
+- 下一动作：停在 bt2-m2/cache-redis 等待后续授权；不进入 M3、不 push、不开放生产抢购。
