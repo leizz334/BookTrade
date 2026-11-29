@@ -27,3 +27,8 @@
 - PostgreSQL 实查 current_database/current_user 均为 booktrade_test，Redis DB 15 PING 成功；在线迁移 f410ae010001 → a27f10010001，current/heads 一致。
 - tests/test_outbox.py 6 passed，覆盖真实 PG/Redis/Celery；修正 Celery 5.4 嵌入式 worker 重复传入 hostname/mingle/gossip 的测试夹具错误。订单创建/到期投递/图书缓存回归通过；Ruff、git diff --check 通过。无代理或容器改动。
 - 下一动作：T2 将注册/重发验证邮件与书目、书评、标签失效接入事务 Outbox，保留提交后即时失效。
+
+2026-11-29 | BT2-M1-T2 PASS（实现 3c9f47c1617188e4758811876b80b2218539b0b4）
+- 注册和重发验证邮件持久化意图，Worker 按当前账号状态生成新链接；SMTP 接受后、PG 回执提交前崩溃可能重复发送。书目、书评、标签在业务事务中写失效事件，提交后即时删除，后台只重试删除及撤销回填租约。
+- 隔离真实 PG/Redis 后端全量 120 passed；另加 tests/test_outbox_business.py 1 passed，实际 Redis Broker/Celery worker，SMTP 捕获未对外发信，验证重复投递、Redis 删除暂时失败、后台补救以及迟到失效。Ruff 与 git diff --check 通过；未跑 Playwright。
+- 下一动作：T3 实现活动模型/划拨、请求终态及订单活动库存归属；使用隔离测试库在线迁移和验证。
