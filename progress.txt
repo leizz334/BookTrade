@@ -79,3 +79,7 @@
 
 2026-11-29 | BT2-M4 获授权；确认 M0–M3 PASS，从 aadcdeb 创建 bt2-m4/observability-resilience。T1 IN_PROGRESS，新增真实指标与关联日志；仅隔离项目验证，不进入 M5、不 push。
 - BT2-M4-T1 PASS（2dfc4b1bede57e243d91284afc610bde774f2d5a）：e27f10010005 在线通过；12 个真实 PG/Redis/Celery 回归通过。独立 Compose 的真实流量验证两副本抓取、PG/Cache/队列指标、3 个 202 与 3 笔 Stream PG 提交独立计数、Outbox/Worker 及 Flash 关联日志；Grafana 16 面板已加载且数据源查回真实提交值，Promtool 通过。不开放外部 metrics 或生产抢购。下一步 T2。
+- BT2-M4-T2 IN_PROGRESS：已复现原 Worker broker 重新连接后 25s 无 Outbox 完成、队列积压 11；新实消费探针/有界守护与隔离故障脚本已部署。等待实际跨组件故障演练和最终全量回归；脚本 `scripts/compose_fault_smoke.sh`，独立栈 `booktrade-m4-verify`，env 在 WSL `/tmp/booktrade-m4-verify.env` 不入库。
+  - 真故障演练完成：原 Worker 重连不消费（25s/队列 11）；守护两轮在 35s/29s 内恢复真实 Outbox。PG/两个 Redis 失败恢复、单 API 切换、旧 PEL 1 + 未读 2 及重复消息清空、缓存 handler_failed 后重试、Grafana 历史/告警/库存差 0 已实测。已停止独立 M4 栈，保留监控数据卷。首轮并行全量 150 passed/1 failed（排行榜 Redis 超时），测试断言不变；隔离单跑复测中。
+- BT2-M4-T2 PASS（7fbf74373e7dd3e63b7d39b436ca1aa3081f5842），M4 两项全部完成：独立故障演练实际观测 35s/29s 恢复真实消费、两次预算、PG/Redis 0→1、API 2→1→2、缓存告警、Outbox 重试、Stream 1 pending + 2 unread→0，重复落单无副作用、库存差 0。Grafana 18 面板已配置；数据源查回停机历史与恢复值。未修改 Celery/Kombu 版本，长时间饱和或相同 Redis epoch 的网络故障告警而非自动重启；需要时按文档处理。
+- 最终独立全量 151 passed、3 依赖弃用警告（319.20s）；包含 M1 10000 请求。前端 typecheck、lint、Vitest 22 passed；Promtool、Ruff、diff --check、Alembic 在线/离线通过。未跑 Playwright/完整 Locust。Compose 隔离库 e27f10010005，无测试用户/订单/请求/Outbox 残留；只停止本次 M4 栈，PG/Critical Redis/Prometheus/Grafana 4 个有名卷保留。当前停止在 bt2-m4/observability-resilience，等待 M5 明确授权；不 push、不开放生产抢购。
