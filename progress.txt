@@ -48,3 +48,11 @@
 - 本人/管理员查询，PG 持久化终态优先；入队异常保留预扣并修复；失败先落 PG 再执行同代次幂等补偿；开放活动取消经 Outbox 回补 Redis。支持 Redis 部分/全部丢失、暂停与重建、未知结果、守恒对账、可重入关闭。
 - 真实 PG/Redis/Celery 相关回归 15 passed；覆盖 XADD 报错、重复补偿、补偿与落单竞争、关闭与取消竞争、Redis 失效后关闭续跑、旧代次拒单/不污染新代次，以及授权。Ruff、diff --check 通过。
 - 下一动作：T5 隔离 PG 对照、100 配额/10000 个合格请求、100 次重复、交易与故障总验收；保留性能矩阵到 M5。
+- BT2-M1-T5 IN_PROGRESS：隔离测试库已应用 c27f10010003；PG_TEST 对照、HTTP 驱动、10000 请求和重放验收已实现。等待真实验收、最终全量回归与 Git 提交；不提前标记 PASS。复现入口：`conda run -n booktrade python -m dotenv -f .env.test run -- python -m pytest -q tests/test_flash_acceptance.py`。
+
+2026-11-29 | BT2-M1-T5 PASS，BT2-M1 全部 6 项验收完成（实现 e078f35e6b23cea781750a2768e6f7954059d800）
+- 隔离 PG_TEST 对照与 Redis 活动不能混用；用相同数据库落单、价格、库存和限购规则。新增 benchmarks/flash_load.py 与 docs/operations/flash-sales.md；未运行 M5 的完整性能矩阵。
+- 真实事务正确性：10000 个认证合格买家，100 次暂时受理、9900 次售罄，PG 最终 100 单／100 位买家／100 件；另 100 次同键重放、100 次同用户不同键和 100 条重复 Stream 消息，未增加订单、扣减或返库。并发的普通交易成功 12 单、3 次库存拒绝；Stream 待确认 0，对账差异均 0。故障/恢复及支付取消用例随全量回归通过。
+- 最终验证：隔离真实 PG/Redis/Celery 后端 133 passed，3 个依赖弃用警告（343.37 秒）；前端已有类型检查、lint 与 Vitest 22 passed；未跑 Playwright，SMTP 使用测试捕获、未对外发信。实际 Uvicorn OpenAPI（含 9 个抢购资源路径）及 PG 活动列表均 HTTP 200。Ruff、diff --check 通过。
+- 服务与清理：booktrade_test / booktrade_test，Alembic current/heads = c27f10010003，在线/离线通过；Redis DB 15 PING OK、noeviction，测试抢购前缀无残留。PG 保留原有 1 用户；订单、活动、请求、Outbox 测试数据均无残留。仅停止本次临时 Uvicorn，保留原代理及依赖服务。
+- 下一动作：停止在 bt2-m1/trade-outbox，等待后续授权；未开启生产抢购，未进入 M2，未 push。
