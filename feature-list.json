@@ -28,7 +28,7 @@
     {"id": "BT2-M4-T1", "milestone": "BT2-M4", "title": "日志、指标及 Grafana", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "2dfc4b1bede57e243d91284afc610bde774f2d5a"},
     {"id": "BT2-M4-T2", "milestone": "BT2-M4", "title": "故障演练与跨模块恢复", "depends_on": ["BT2-M4-T1"], "status": "PASS", "passes": true, "last_commit": "7fbf74373e7dd3e63b7d39b436ca1aa3081f5842"},
     {"id": "BT2-M5-T1", "milestone": "BT2-M5", "title": "Vue 功能闭环", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "c62bb1f2a4ea0ac6888a341813a35620887eaab1"},
-    {"id": "BT2-M5-T2", "milestone": "BT2-M5", "title": "全量性能对照与正确性验收", "depends_on": ["BT2-M5-T1"], "status": "NOT_STARTED", "passes": false, "last_commit": null},
+    {"id": "BT2-M5-T2", "milestone": "BT2-M5", "title": "全量性能对照与正确性验收", "depends_on": ["BT2-M5-T1"], "status": "PASS", "passes": true, "last_commit": "71311ef36243c3d0f8a91a335a1045018540dada"},
     {"id": "BT2-M5-T3", "milestone": "BT2-M5", "title": "README 与最终交付", "depends_on": ["BT2-M5-T2"], "status": "NOT_STARTED", "passes": false, "last_commit": null}
   ]
 }

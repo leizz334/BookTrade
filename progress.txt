@@ -86,3 +86,6 @@
 
 2026-11-29 | BT2-M5 获授权；从 42dede3 创建 bt2-m5/integration-release。T1 IN_PROGRESS：Vue 对接隔离抢购、排行与收藏，保留原交易及生产入口门禁；真实 Playwright 通过后推进 T2。
 - BT2-M5-T1 PASS（c62bb1f2a4ea0ac6888a341813a35620887eaab1）：Vue typecheck/lint/build、Vitest 22 项、真实 Playwright 6 项通过。丢失真实 202 后刷新复用同键/原代次/原参数，PG 后确认；本人支付/取消及他人结果访问、收藏与日/周榜已验。只在隔离模式下提供本人模拟支付，签名密钥不进入前端。夹具已清理，下一步 T2。
+- BT2-M5-T2 IN_PROGRESS：完成 24 轮读/回源 Locust、6 轮 PG/Stream（1,000 请求/24 在途/100 配额）、6 轮 Nginx、3 轮 EXPLAIN 与直投/Outbox 对照，原始证据见 docs/performance/m5-raw。Fresh Compose 已启动，实际故障与全量覆盖率复测在跑；未标记 PASS。复现详见 docs/performance/BT2-M5.md。
+  - 发布栈真实故障复测通过：关键 Redis 16s 正常重连+新消费（守护次数 0），PG/API/缓存与 Dispatcher 恢复；串行故障的旧认证连接曾 fail-closed，独立 Stream 复测观测 3 条积压、旧 PEL/重复清空且对账 0，Grafana 查回真实故障 [0,0,0]。栈已停止并保留具名卷；等待独立覆盖率全量结果。
+- BT2-M5-T2 PASS（71311ef36243c3d0f8a91a335a1045018540dada）：30 轮 Locust、6 轮匹配抢购及 3 次 SQL/消息对照和真实故障复测；保留原始 CSV/JSON，未把拒绝或 202 当落单。停止演练栈后独立全量 152 passed，3 个依赖警告，覆盖率 81.00%（2758/3405）。未推送或触发托管 CI；下一步 T3。
