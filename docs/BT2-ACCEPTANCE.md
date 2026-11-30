@@ -1,5 +1,7 @@
 # BookTrade BT2 V4 中文项目验收报告
 
+> 本文是 M5 历史验收快照（152 项后端 / 22 项前端）；最新演示验收为 [D5](demo-catalog/d5-acceptance.json)，GitHub 发布、CI 与环境关闭状态见 [最终交付记录](release/PUBLICATION.md)。下文“未推送 / 另行授权”描述的是当时状态。
+
 本次交付保持固定 Worktree，M5 起点 `42dede3`；业务变更、测试与结果分别提交。未向远端推送，生产抢购默认关闭。任务唯一状态清单为 [`feature-list.json`](../feature-list.json)，阶段命令与环境检查在 [`progress.txt`](../progress.txt)。
 
 ## 里程碑与证据

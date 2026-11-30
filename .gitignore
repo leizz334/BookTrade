@@ -181,3 +181,17 @@ backups/
 *.backup
 *.bak
 *.sql.gz
+
+# Release: private tooling, database files and scratch results
+.claude/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+/results/
+/tmp/
+*.pid

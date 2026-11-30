@@ -8,7 +8,8 @@
     "BT2-M3",
     "BT2-M4",
     "BT2-M5",
-    "DEMO-CATALOG"
+    "DEMO-CATALOG",
+    "RELEASE-FREEZE"
   ],
   "milestones": [
     {
@@ -57,6 +58,13 @@
       "title": "Environment recovery and verified demo expansion",
       "depends_on": [
         "BT2-M5"
+      ]
+    },
+    {
+      "id": "RELEASE-FREEZE",
+      "title": "Repository normalization, gated GitHub publication and shutdown",
+      "depends_on": [
+        "DEMO-CATALOG"
       ]
     }
   ],
@@ -388,6 +396,73 @@
       "status": "PASS",
       "passes": true,
       "verification": "Final isolated backend 182 passed/0 skipped (290.78s, 3 dependency warnings); frontend 38 plus typecheck/lint/build/OpenAPI parity; real Playwright 6 plus 9 live-demo Chromium checks. Regression containers stopped via requested command. Persistent Stop/Start preserves seeded SQL hashes, all order-state counts/inventory and unrelated containers. Final task Running, single healthy API/static frontend, flash disabled, Stream/monitoring stopped; private values absent from delivery. README/runbooks/optional monitoring config complete; no push."
+    },
+    {
+      "id": "RELEASE-R1",
+      "milestone": "RELEASE-FREEZE",
+      "title": "Verify upstream, data and asset licensing",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "Record actual license grants or unresolved blockers",
+        "Do not assign a blanket license or push blocked material"
+      ],
+      "status": "SKIPPED",
+      "passes": false,
+      "verification": "User explicitly removed further licensing review and separate source/license notices from the release scope. No blanket license assigned."
+    },
+    {
+      "id": "RELEASE-R2",
+      "milestone": "RELEASE-FREEZE",
+      "title": "Normalize README, notices, CI and reproducible configuration",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "Concise project showcase and real screenshots/performance evidence",
+        "Portable documented deploy path, dependency pins, checked CI configuration"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "verification": "README showcase with five verified screenshots and bounded historical performance; safe example defaults/ignore rules/dev pins; SHA-pinned read-only CI plus opt-in integration. Release unit checks 12 passed, flash gates 13 passed, Alembic offline head succeeded, frontend 38/typecheck/lint/build passed; four Compose combinations valid. No business code changed. Existing optional Jupyter packages lack psutil/platformdirs; application tests unaffected; environment not modified."
+    },
+    {
+      "id": "RELEASE-R3",
+      "milestone": "RELEASE-FREEZE",
+      "title": "Audit full proposed history and current tree for secrets",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "Scan reachable/pending blobs and actual private credentials without printing values",
+        "Review documentation/images and prevent private files from entering index"
+      ],
+      "status": "IN_PROGRESS",
+      "passes": false
+    },
+    {
+      "id": "RELEASE-R4",
+      "milestone": "RELEASE-FREEZE",
+      "title": "Fast-forward main, push and verify README/CI/metadata",
+      "depends_on": [
+        "RELEASE-R2",
+        "RELEASE-R3"
+      ],
+      "acceptance_criteria": [
+        "Preserve remote-only history and use no force push",
+        "Publish only after security/configuration gates pass, verify main SHA, rendered README, screenshots and CI",
+        "Update repository description and topics; no unrequested tag or GitHub Release"
+      ],
+      "status": "PENDING",
+      "passes": false
+    },
+    {
+      "id": "RELEASE-R5",
+      "milestone": "RELEASE-FREEZE",
+      "title": "Freeze and stop only BookTrade runtime",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "Disable flash and persistent task/autostart",
+        "Stop scoped containers/processes; preserve data volumes and unrelated services",
+        "Record final Git state and restart commands"
+      ],
+      "status": "PENDING",
+      "passes": false
     }
   ]
 }

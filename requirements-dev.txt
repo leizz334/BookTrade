@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==9.2.0
+coverage==7.11.0
+PyYAML==6.0.3
+python-dotenv[cli]==1.2.4

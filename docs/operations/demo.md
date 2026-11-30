@@ -1,5 +1,7 @@
 # 本地演示运行手册
 
+> 发布冻结后的实际 GitHub / CI / 服务状态以 [发布与关闭记录](../release/PUBLICATION.md) 为准。第 7 节保留的是 D5 当时的验收状态，不表示交付后服务仍在运行。
+
 本手册针对固定 Worktree 中**已存在**的演示数据：300 本书、600 个商品、50 个账号、10 个抢购活动。不要重新采集、重置数据库、删除数据卷或修改已有 `.env`。演示互动会新增真实的演示订单，不是 Mock。
 
 ## 1. 环境与访问地址
@@ -18,6 +20,8 @@
 在仓库根目录的 Windows PowerShell 执行：
 
 ```powershell
+# 发布关闭时任务被禁用；恢复本机已有任务后启动。
+Enable-ScheduledTask -TaskName 'BookTrade-Demo'
 # 已安装则复用；不会覆盖别的同名计划任务。
 .\scripts\demo.ps1 Start
 .\scripts\demo.ps1 Status
@@ -25,6 +29,8 @@
 ```
 
 `BookTrade-Demo` 是当前用户的持久计划任务，运行前台 Compose 生命周期，而不是模型保活循环；用户登录后自动启动。`Start` 对已运行任务只检查就绪，不打断操作员已选的模式；`Stop` 再 `Start` 会回到默认轻量模式。
+
+完全关闭且不在下次登录自动重启时，先运行 `Disable-ScheduledTask -TaskName 'BookTrade-Demo'`，再运行 `.\scripts\demo.ps1 Stop`。`Stop` 保留任务定义与全部数据卷，但单独使用它不会移除登录触发器；恢复时先 `Enable-ScheduledTask`，再 `Start`。若 `.ps1` 被执行策略阻止，可直接 `Start-ScheduledTask -TaskName 'BookTrade-Demo'` 启动，使用下文等价 WSL 命令进行维护，不修改执行策略。
 
 轻量模式：单个 FastAPI、静态 Vue/Nginx、PostgreSQL、critical/cache Redis、Celery Worker、单 Beat、Dispatcher；**不运行 Stream、Prometheus、Grafana、Observer**。从停止状态启动时显式关闭抢购，能力接口 `test_purchases=false`；页面保留真实活动信息与中文状态，但不允许提交。
 
