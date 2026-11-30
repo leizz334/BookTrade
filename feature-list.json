@@ -287,7 +287,8 @@
       ],
       "status": "PASS",
       "passes": true,
-      "verification": "18 targeted tests pass on isolated PostgreSQL/Redis; online and offline migration to f620a0010007; null page count/year precision, ISBN checksum/409 uniqueness, public categories and listing condition verified."
+      "verification": "18 targeted tests pass on isolated PostgreSQL/Redis; online and offline migration to f620a0010007; null page count/year precision, ISBN checksum/409 uniqueness, public categories and listing condition verified.",
+      "last_commit": "35e8e79"
     },
     {
       "id": "DEMO-CATALOG-D3",
@@ -301,8 +302,9 @@
         "Second import inserts no records and overwrites no user changes",
         "Inventory and foreign keys consistent"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "20 seed tests on isolated real PG; actual demo import 300 books, 50 users, 26 tags, 600 listings, 500 reviews, 500 favorites, 300 orders, 240 payments, 10 activities, 40 day/week ranking members. Repeat inserts=0, all SQL and ranking score hashes/expiry unchanged; 7 consistency violations=0 and inventory delta=0. See docs/demo-catalog/seed-replay-final-2026-11-30.json."
     },
     {
       "id": "DEMO-CATALOG-D4",
@@ -315,7 +317,7 @@
         "Cover fallback, search, categories, pagination, rankings, favorites and orders",
         "Screenshots and frontend automated tests"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false
     },
     {
