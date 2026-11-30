@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from src.db.models import FlashActivityStatus, FlashRequestStatus
-from src.listings.schemas import PriceCents
+from src.listings.schemas import PriceCents, PublicListingModel
 
 
 class FlashActivityCreate(BaseModel):
@@ -36,8 +36,13 @@ class FlashActivityView(FlashActivityCreate):
     returned: int
 
 
+class FlashActivityPublicView(FlashActivityView):
+    listing: PublicListingModel
+    server_time: AwareDatetime
+
+
 class FlashActivityPage(BaseModel):
-    items: list[FlashActivityView]
+    items: list[FlashActivityPublicView]
     has_next: bool
 
 

@@ -2427,7 +2427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FlashActivityView"
+                  "$ref": "#/components/schemas/FlashActivityPublicView"
                 }
               }
             }
@@ -3750,7 +3750,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/FlashActivityView"
+              "$ref": "#/components/schemas/FlashActivityPublicView"
             },
             "type": "array",
             "title": "Items"
@@ -3766,6 +3766,101 @@
           "has_next"
         ],
         "title": "FlashActivityPage"
+      },
+      "FlashActivityPublicView": {
+        "properties": {
+          "listing_uid": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Listing Uid"
+          },
+          "admission_mode": {
+            "type": "string",
+            "enum": [
+              "REDIS",
+              "PG_TEST"
+            ],
+            "title": "Admission Mode",
+            "default": "REDIS"
+          },
+          "price_cents": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Price Cents"
+          },
+          "quota": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Quota"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "uid": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Uid"
+          },
+          "generation": {
+            "type": "integer",
+            "title": "Generation"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FlashActivityStatus"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "reserved": {
+            "type": "integer",
+            "title": "Reserved"
+          },
+          "sold": {
+            "type": "integer",
+            "title": "Sold"
+          },
+          "returned": {
+            "type": "integer",
+            "title": "Returned"
+          },
+          "listing": {
+            "$ref": "#/components/schemas/PublicListingModel"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Server Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "listing_uid",
+          "price_cents",
+          "quota",
+          "starts_at",
+          "ends_at",
+          "uid",
+          "generation",
+          "status",
+          "available",
+          "reserved",
+          "sold",
+          "returned",
+          "listing",
+          "server_time"
+        ],
+        "title": "FlashActivityPublicView"
       },
       "FlashActivityStatus": {
         "type": "string",

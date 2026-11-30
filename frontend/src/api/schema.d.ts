@@ -1011,9 +1011,59 @@ export interface components {
         /** FlashActivityPage */
         FlashActivityPage: {
             /** Items */
-            items: components["schemas"]["FlashActivityView"][];
+            items: components["schemas"]["FlashActivityPublicView"][];
             /** Has Next */
             has_next: boolean;
+        };
+        /** FlashActivityPublicView */
+        FlashActivityPublicView: {
+            /**
+             * Listing Uid
+             * Format: uuid
+             */
+            listing_uid: string;
+            /**
+             * Admission Mode
+             * @default REDIS
+             * @enum {string}
+             */
+            admission_mode: "REDIS" | "PG_TEST";
+            /** Price Cents */
+            price_cents: number;
+            /** Quota */
+            quota: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Uid
+             * Format: uuid
+             */
+            uid: string;
+            /** Generation */
+            generation: number;
+            status: components["schemas"]["FlashActivityStatus"];
+            /** Available */
+            available: number;
+            /** Reserved */
+            reserved: number;
+            /** Sold */
+            sold: number;
+            /** Returned */
+            returned: number;
+            listing: components["schemas"]["PublicListingModel"];
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
         };
         /**
          * FlashActivityStatus
@@ -3047,7 +3097,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FlashActivityView"];
+                    "application/json": components["schemas"]["FlashActivityPublicView"];
                 };
             };
             /** @description Validation Error */

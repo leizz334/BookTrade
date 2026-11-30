@@ -1,7 +1,7 @@
 import { api, publicApi } from './http'
 import type { Schema } from './types'
 
-export type Activity = Schema<'FlashActivityView'>
+export type Activity = Schema<'FlashActivityPublicView'>
 export type FlashResult = Schema<'FlashResult'>
 export type FlashBody = Schema<'FlashPurchase'>
 export type RankWindow = Schema<'PopularBooks'>['window']

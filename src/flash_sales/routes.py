@@ -16,7 +16,7 @@ from .admission import activate, submit, submit_pg
 from .maintenance import audit, maintain
 from .results import lookup
 from .runtime import FlashUnavailable, isolated_mode, redis_client
-from .schemas import FlashActivityCreate, FlashActivityPage, FlashActivityView, FlashCapabilities, FlashPurchase, FlashResult
+from .schemas import FlashActivityCreate, FlashActivityPage, FlashActivityPublicView, FlashActivityView, FlashCapabilities, FlashPurchase, FlashResult
 from .service import ActivityConflict, ActivityNotFound, FlashSaleService, operation_uid
 
 flash_router = APIRouter()
@@ -44,9 +44,11 @@ async def create_activity(data: FlashActivityCreate, session: Session, actor: Ac
 @flash_router.get("/", response_model=FlashActivityPage)
 async def list_activities(
     session: Session,
+    response: Response,
     page: Annotated[int, Query(ge=1, le=10_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
+    response.headers["Cache-Control"] = "no-store"
     rows = await service.page(session, page, page_size)
     return {"items": rows[:page_size], "has_next": len(rows) > page_size}
 
@@ -68,10 +70,11 @@ async def simulate_flash_payment(order_uid: UUID, session: Session, actor: Actor
     ), session)
 
 
-@flash_router.get("/{activity_uid}", response_model=FlashActivityView)
-async def get_activity(activity_uid: UUID, session: Session):
+@flash_router.get("/{activity_uid}", response_model=FlashActivityPublicView)
+async def get_activity(activity_uid: UUID, session: Session, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     try:
-        return await service.get(activity_uid, session)
+        return await service.public_get(activity_uid, session)
     except ActivityNotFound:
         raise HTTPException(404, "Activity not found") from None
 

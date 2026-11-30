@@ -4,6 +4,7 @@ from hashlib import sha256
 from uuid import UUID, uuid5
 
 from sqlalchemy import func, update
+from sqlalchemy.orm import lazyload
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -12,11 +13,11 @@ from src.db.models import (
     OrderItem, OrderStatus, User,
 )
 from src.errors import IdempotencyConflict, InsufficientStock, ListingInactive
-from src.listings.service import ListingService
+from src.listings.service import ListingService, listing_with_context
 from src.orders.service import ORDER_TTL
 
 from .inventory import lock_activity
-from .schemas import FlashActivityCreate, FlashPurchase, FlashResult
+from .schemas import FlashActivityCreate, FlashActivityPublicView, FlashActivityView, FlashPurchase, FlashResult
 
 
 class ActivityNotFound(Exception):
@@ -91,11 +92,34 @@ class FlashSaleService:
             raise ActivityNotFound()
         return activity
 
-    async def page(self, session: AsyncSession, page: int, size: int) -> list[FlashActivity]:
-        query = select(FlashActivity).order_by(FlashActivity.starts_at.desc(), FlashActivity.uid.desc()).offset(
+    @staticmethod
+    def public_query():
+        # One statement, one clock snapshot, no eager relationship/N+1 loads.
+        return (select(FlashActivity, Listing, Book, User.username, func.statement_timestamp())
+                .join(Listing, Listing.uid == FlashActivity.listing_uid)
+                .join(Book, Book.uid == Listing.book_uid)
+                .join(User, User.uid == Listing.seller_uid)
+                .options(lazyload(Book.reviews), lazyload(Book.tags)))
+
+    @staticmethod
+    def public_view(row) -> FlashActivityPublicView:
+        activity, listing, book, seller, now = row
+        return FlashActivityPublicView(
+            **FlashActivityView.model_validate(activity).model_dump(),
+            listing=listing_with_context((listing, book, seller)), server_time=now,
+        )
+
+    async def public_get(self, uid: UUID, session: AsyncSession) -> FlashActivityPublicView:
+        row = (await session.exec(self.public_query().where(FlashActivity.uid == uid))).one_or_none()
+        if row is None:
+            raise ActivityNotFound()
+        return self.public_view(row)
+
+    async def page(self, session: AsyncSession, page: int, size: int) -> list[FlashActivityPublicView]:
+        query = self.public_query().order_by(FlashActivity.starts_at.desc(), FlashActivity.uid.desc()).offset(
             (page - 1) * size,
         ).limit(size + 1)
-        return list((await session.exec(query)).all())
+        return [self.public_view(row) for row in (await session.exec(query)).all()]
 
     async def finalize(
         self, session: AsyncSession, purchase: Purchase, *, terminate: str | None = None, defer_paused: bool = False, mode: str = "REDIS",

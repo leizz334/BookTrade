@@ -101,7 +101,8 @@ def test_activity_permission_integer_price_and_concurrent_allocation(run_api, id
             assert await stock(listing) in ((1, 0, 4), (1, 4, 0))
             last = await client.post(f"{FLASH}/", headers=seller_headers, json={**data, "quota": 1})
             assert last.status_code == 201, last.text
-            assert (await client.get(f"{FLASH}/{last.json()['uid']}")).json() == last.json()
+            public = (await client.get(f"{FLASH}/{last.json()['uid']}")).json()
+            assert {key: public[key] for key in last.json()} == last.json()
             assert last.json()["status"] == "READY"
             assert last.json()["price_cents"] == 499
             assert await stock(listing) in ((0, 0, 5), (0, 4, 1))

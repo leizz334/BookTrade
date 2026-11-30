@@ -323,11 +323,57 @@
       "verification": "Built Vue served by persistent Nginx; 15 real Chromium demo checks + 12 desktop/mobile screenshots; existing isolated Playwright suite 6 passed (50.2s), fixture cleaned; Vitest 26 passed; typecheck/lint/build and live OpenAPI parity passed. Fixed actual favorite-button overlap locally in DiscoveryView."
     },
     {
+      "id": "DEMO-FLASH-F1",
+      "milestone": "DEMO-CATALOG",
+      "title": "Public product API and responsive sale pages",
+      "depends_on": [
+        "DEMO-CATALOG-D4"
+      ],
+      "acceptance_criteria": [
+        "Single joined public activity/product query and database server time",
+        "Chinese state, countdown, disabled capability and original idempotent purchase flow",
+        "Affected backend and frontend tests pass"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "verification": "Real isolated PG/Redis 8 passed; one SELECT asserted; Vitest 38 passed; typecheck/lint/build and Ruff passed. Existing additive contract assertion updated. Browser acceptance follows in F3."
+    },
+    {
+      "id": "DEMO-FLASH-F2",
+      "milestone": "DEMO-CATALOG",
+      "title": "Isolated demo mode and ten activity scenarios",
+      "depends_on": [
+        "DEMO-FLASH-F1"
+      ],
+      "acceptance_criteria": [
+        "Explicit demo database/role/Redis gate; default remains off",
+        "Stream consumer and safe enable/disable commands",
+        "Existing ten activities arranged via safe lifecycle; no inventory fabrication"
+      ],
+      "status": "PENDING",
+      "passes": false
+    },
+    {
+      "id": "DEMO-FLASH-F3",
+      "milestone": "DEMO-CATALOG",
+      "title": "Real-browser and transaction acceptance",
+      "depends_on": [
+        "DEMO-FLASH-F2"
+      ],
+      "acceptance_criteria": [
+        "Desktop/mobile list/detail and countdown evidence",
+        "Login, async purchase, payment/cancel and stock reconciliation",
+        "No overselling or duplicate orders; affected Playwright tests pass"
+      ],
+      "status": "PENDING",
+      "passes": false
+    },
+    {
       "id": "DEMO-CATALOG-D5",
       "milestone": "DEMO-CATALOG",
       "title": "Regression, operations and delivery",
       "depends_on": [
-        "DEMO-CATALOG-D4"
+        "DEMO-FLASH-F3"
       ],
       "acceptance_criteria": [
         "Full regression against isolated real PostgreSQL",
