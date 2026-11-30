@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Dialog from 'primevue/dialog'
 import { catalog, reviews, tags, type Review, type Tag } from '../api/catalog'
 import { discovery } from '../api/discovery'
-import { displayDate, languageLabel } from '../lib/catalog'
+import { displayDate, languageLabel, publicationDate } from '../lib/catalog'
 import { useAction, useResource } from '../lib/resource'
 import { useAuth } from '../stores/auth'
 import BookCover from '../components/BookCover.vue'
@@ -96,15 +96,17 @@ async function linkTag() {
     <ResourceState :busy="busy" :issue="issue" @retry="reload">
       <template v-if="book">
         <div class="detail-grid">
-          <div class="detail-cover"><BookCover :uid="book.uid" :title="book.title" :author="book.author" /></div>
+          <div class="detail-cover"><BookCover :uid="book.uid" :title="book.title" :author="book.author" :cover-url="book.cover_url" /></div>
           <div class="detail-summary">
             <p class="eyebrow mb-3">图书资料</p><h1>{{ book.title }}</h1><p class="muted mt-3 text-lg">{{ book.author }}</p>
             <dl class="detail-specs">
               <div><dt>出版社</dt><dd>{{ book.publisher }}</dd></div>
-              <div><dt>出版日期</dt><dd>{{ displayDate(book.published_date) }}</dd></div>
+              <div><dt>出版日期</dt><dd>{{ publicationDate(book.published_date, book.published_date_precision) }}</dd></div>
               <div><dt>语言</dt><dd>{{ languageLabel(book.language) }}</dd></div>
-              <div><dt>页数</dt><dd>{{ book.page_count }} 页</dd></div>
+              <div><dt>页数</dt><dd>{{ book.page_count == null ? '未知（来源未提供）' : book.page_count + ' 页' }}</dd></div>
+              <div v-if="book.isbn"><dt>ISBN</dt><dd>{{ book.isbn }}</dd></div>
             </dl>
+            <p v-if="book.description" class="muted mb-4">{{ book.description }}</p>
             <div v-if="book.tags.length" class="flex gap-2 flex-wrap">
               <span v-for="tag in book.tags" :key="tag.uid" class="book-language"><Bookmark :size="13" class="inline" /> {{ tag.name }}</span>
             </div>

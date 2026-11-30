@@ -30,12 +30,12 @@ async function remove(uid: string) {
     </div>
     <ResourceState :busy="busy" :issue="issue || (data?.rank?.available === false ? '排行榜暂不可用，请稍后重试。' : '')"
       :empty="!(data?.rank?.items.length || data?.favorites?.items.length)" :empty-text="favorites ? '还没有收藏。' : '本周期暂无排行数据。'" @retry="reload">
-      <ol v-if="data?.rank" class="book-grid">
+      <ol v-if="data?.rank" class="book-grid discovery-grid">
         <li v-for="(item, index) in data.rank.items" :key="item.book.uid">
           <BookCard :book="item.book" /><p class="muted mt-2">第 {{ index + 1 }} 名 · 热度 {{ item.score }}</p>
         </li>
       </ol>
-      <ul v-if="data?.favorites" class="book-grid">
+      <ul v-if="data?.favorites" class="book-grid discovery-grid">
         <li v-for="item in data.favorites.items" :key="item.book.uid">
           <BookCard :book="item.book" />
           <button class="button button-outline mt-2" type="button" :disabled="actionBusy" @click="remove(item.book.uid)">取消收藏</button>
@@ -45,3 +45,9 @@ async function remove(uid: string) {
     <PagerNav v-if="data?.favorites && (page > 1 || data.favorites.has_next)" :page="page" :next="data.favorites.has_next" :busy="busy" @change="page = $event" />
   </section>
 </template>
+
+<style scoped>
+.discovery-grid > li { display: flex; flex-direction: column; min-width: 0; }
+.discovery-grid :deep(.book-card) { height: auto; flex: 1; }
+.discovery-grid > li > button { align-self: flex-start; }
+</style>

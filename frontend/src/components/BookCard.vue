@@ -8,7 +8,7 @@ defineProps<{ book: Book }>()
 
 <template>
   <RouterLink class="book-card" :to="{ name: 'book', params: { uid: book.uid } }">
-    <BookCover :uid="book.uid" :title="book.title" :author="book.author" />
+    <BookCover :uid="book.uid" :title="book.title" :author="book.author" :cover-url="book.cover_url" />
     <div class="book-card-copy">
       <span class="book-language">{{ languageLabel(book.language) }}</span>
       <h3>{{ book.title }}</h3>

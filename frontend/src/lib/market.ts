@@ -22,3 +22,10 @@ export function formatCents(value: number | bigint) {
   const cents = BigInt(value)
   return '¥' + new Intl.NumberFormat('zh-CN').format(cents / 100n) + '.' + String(cents % 100n).padStart(2, '0')
 }
+
+export function conditionLabel(value?: string | null): string {
+  const labels: Record<string, string> = {
+    LIKE_NEW: '近全新', VERY_GOOD: '品相很好', GOOD: '品相良好', ACCEPTABLE: '可正常阅读',
+  }
+  return value ? labels[value] ?? value : '未说明品相'
+}

@@ -1,6 +1,6 @@
 import type { paths } from './schema'
 import type { Book, BookDetail, Schema } from './types'
-import { api } from './http'
+import { api, publicApi } from './http'
 
 export type BookInput = Schema<'BookCreateModel'>
 export type BookQuery = NonNullable<paths['/api/v1/books/']['get']['parameters']['query']>
@@ -9,6 +9,7 @@ export type Tag = Schema<'TagModel'>
 const path = (uid: string) => '/books/' + encodeURIComponent(uid)
 
 export const catalog = {
+  tags: async (signal?: AbortSignal) => (await publicApi.get<Tag[]>('/books/tags', { signal })).data,
   list: async (params: BookQuery, signal?: AbortSignal) =>
     (await api.get<Schema<'BookPage'>>('/books/', { params, signal })).data,
   mine: async (uid: string, page: number, signal?: AbortSignal) =>

@@ -171,6 +171,7 @@ h3 { font-size: 1.04rem; }
 .resource-empty svg { color: var(--pine); }
 .pager { display: flex; flex-wrap: wrap; gap: 13px; align-items: center; justify-content: center; margin-top: 24px; font-size: .85rem; }
 .catalog-filters { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 14px; }
+.catalog-category-filters { grid-template-columns: 1.3fr 1fr .7fr 1fr auto; }
 @media(max-width: 1000px) { .catalog-filters { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media(max-width: 760px) {
   .shelf { padding-block: 38px 48px; }

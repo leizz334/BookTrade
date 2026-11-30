@@ -28,3 +28,11 @@ export function featuredBooks<T extends { author: string }>(books: readonly T[],
   }
   return [...byAuthor.values()].slice(0, limit)
 }
+
+export function publicationDate(value: string, precision: 'day' | 'month' | 'year' = 'day'): string {
+  const parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!parts) return '—'
+  if (precision === 'year') return `${parts[1]}年`
+  if (precision === 'month') return `${parts[1]}年${Number(parts[2])}月`
+  return `${parts[1]}年${Number(parts[2])}月${Number(parts[3])}日`
+}

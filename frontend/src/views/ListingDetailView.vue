@@ -4,7 +4,7 @@ import { ArrowLeft, PackageCheck } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { market } from '../api/market'
 import { useAction, useResource } from '../lib/resource'
-import { formatCents } from '../lib/market'
+import { conditionLabel, formatCents } from '../lib/market'
 import { useAuth } from '../stores/auth'
 import BookCover from '../components/BookCover.vue'
 import ResourceState from '../components/ResourceState.vue'
@@ -36,7 +36,7 @@ async function deactivate() {
     <RouterLink to="/market" class="text-action mb-6"><ArrowLeft :size="16" /> 返回书市</RouterLink>
     <ResourceState :busy="busy" :issue="issue" @retry="reload">
       <div v-if="data" class="detail-grid listing-detail">
-        <div class="detail-cover"><BookCover :uid="data.book.uid" :title="data.book.title" :author="data.book.author" /></div>
+        <div class="detail-cover"><BookCover :uid="data.book.uid" :title="data.book.title" :author="data.book.author" :cover-url="data.book.cover_url" /></div>
         <div class="detail-summary">
           <p class="eyebrow mb-3">商品详情</p>
           <h1>{{ data.book.title }}</h1><p class="muted mt-3">{{ data.book.author }} · {{ data.book.publisher }}</p>
@@ -46,6 +46,7 @@ async function deactivate() {
               <PackageCheck :size="16" aria-hidden="true" /> {{ data.stock > 0 ? '可售 ' + data.stock + ' 件' : '暂时缺货' }}
             </span>
           </div>
+          <p class="muted mt-3">品相：{{ conditionLabel(data.condition) }}</p>
           <p class="muted mt-3">卖家 <strong>{{ data.seller_username }}</strong></p>
           <CheckoutPanel :key="data.uid" :listing="data" />
           <div class="flex gap-2 flex-wrap mt-6">

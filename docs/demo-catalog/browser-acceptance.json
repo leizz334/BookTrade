@@ -1,0 +1,88 @@
+{
+  "recorded_at": "2026-11-30T05:20:26.154Z",
+  "baseURL": "http://127.0.0.1:5181",
+  "browser": "Chromium headless",
+  "checks": [
+    {
+      "name": "live health, exact 300-book/600-listing catalog, 26 categories, and closed flash capability",
+      "passed": true
+    },
+    {
+      "name": "existing home design, separate new/featured shelves, natural paper covers",
+      "passed": true
+    },
+    {
+      "name": "catalog pagination and next-page URL",
+      "passed": true
+    },
+    {
+      "name": "ISBN search resolves the exact retained edition",
+      "passed": true
+    },
+    {
+      "name": "category filter is server-backed, preserves URL, and returns matching books",
+      "passed": true
+    },
+    {
+      "name": "unknown page counts and month/year publication precision render honestly",
+      "passed": true
+    },
+    {
+      "name": "real image decode failure returns to the original paper cover (response-only fixture)",
+      "passed": true
+    },
+    {
+      "name": "market, seller offers and condition labels use real listings",
+      "passed": true
+    },
+    {
+      "name": "day/week ranking switches use seeded current UTC windows",
+      "passed": true
+    },
+    {
+      "name": "real browser login restores the seeded buyer session",
+      "passed": true
+    },
+    {
+      "name": "favorite add/remove round trip preserves every original favorite",
+      "passed": true
+    },
+    {
+      "name": "seeded paid orders and immutable order detail are visible",
+      "passed": true
+    },
+    {
+      "name": "second seeded account shows cancelled orders without modifying historical transactions",
+      "passed": true
+    },
+    {
+      "name": "all 10 activities are viewable but purchases stay unavailable",
+      "passed": true
+    },
+    {
+      "name": "phone catalog keeps covers/filters readable without horizontal overflow",
+      "passed": true
+    }
+  ],
+  "screenshots": [
+    "screenshots/01-home.jpg",
+    "screenshots/02-catalog.jpg",
+    "screenshots/03-isbn-search.jpg",
+    "screenshots/04-category.jpg",
+    "screenshots/05-book-metadata.jpg",
+    "screenshots/06-listing.jpg",
+    "screenshots/07-week-ranking.jpg",
+    "screenshots/08-favorites.jpg",
+    "screenshots/09-orders.jpg",
+    "screenshots/09b-cancelled-orders.jpg",
+    "screenshots/10-activity-closed.jpg",
+    "screenshots/11-mobile-catalog.jpg"
+  ],
+  "passed": true,
+  "catalog": {
+    "books": 300,
+    "listings": 600,
+    "tags": 26
+  },
+  "javascript_errors": []
+}

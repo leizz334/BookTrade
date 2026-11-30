@@ -101,6 +101,24 @@
               ],
               "title": "Language"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[^\\x00]*[^\\x00\\s\\x1c-\\x1f][^\\x00]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
           }
         ],
         "responses": {
@@ -271,6 +289,24 @@
               ],
               "title": "Language"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[^\\x00]*[^\\x00\\s\\x1c-\\x1f][^\\x00]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
           }
         ],
         "responses": {
@@ -290,6 +326,31 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/books/tags": {
+      "get": {
+        "tags": [
+          "books"
+        ],
+        "summary": "Get Catalog Tags",
+        "operationId": "get_catalog_tags_api_v1_books_tags_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagModel"
+                  },
+                  "type": "array",
+                  "title": "Response Get Catalog Tags Api V1 Books Tags Get"
                 }
               }
             }
@@ -3061,13 +3122,63 @@
             "format": "date",
             "title": "Published Date"
           },
+          "published_date_precision": {
+            "type": "string",
+            "enum": [
+              "day",
+              "month",
+              "year"
+            ],
+            "title": "Published Date Precision",
+            "default": "day"
+          },
           "page_count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Page Count"
           },
           "language": {
             "type": "string",
             "title": "Language"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           },
           "created_at": {
             "anyOf": [
@@ -3101,7 +3212,6 @@
           "author",
           "publisher",
           "published_date",
-          "page_count",
           "language",
           "created_at",
           "update_at"
@@ -3136,10 +3246,27 @@
             "format": "date",
             "title": "Published Date"
           },
+          "published_date_precision": {
+            "type": "string",
+            "enum": [
+              "day",
+              "month",
+              "year"
+            ],
+            "title": "Published Date Precision",
+            "default": "day"
+          },
           "page_count": {
-            "type": "integer",
-            "maximum": 2147483647.0,
-            "exclusiveMinimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Page Count"
           },
           "language": {
@@ -3148,6 +3275,42 @@
             "minLength": 1,
             "pattern": "^[^\\x00]+$",
             "title": "Language"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           }
         },
         "additionalProperties": false,
@@ -3157,7 +3320,6 @@
           "author",
           "publisher",
           "published_date",
-          "page_count",
           "language"
         ],
         "title": "BookCreateModel"
@@ -3186,13 +3348,63 @@
             "format": "date",
             "title": "Published Date"
           },
+          "published_date_precision": {
+            "type": "string",
+            "enum": [
+              "day",
+              "month",
+              "year"
+            ],
+            "title": "Published Date Precision",
+            "default": "day"
+          },
           "page_count": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Page Count"
           },
           "language": {
             "type": "string",
             "title": "Language"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           },
           "created_at": {
             "anyOf": [
@@ -3240,7 +3452,6 @@
           "author",
           "publisher",
           "published_date",
-          "page_count",
           "language",
           "created_at",
           "update_at",
@@ -3336,6 +3547,22 @@
             ],
             "title": "Published Date"
           },
+          "published_date_precision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "month",
+                  "year"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date Precision"
+          },
           "page_count": {
             "anyOf": [
               {
@@ -3362,6 +3589,42 @@
               }
             ],
             "title": "Language"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
           }
         },
         "additionalProperties": false,
@@ -3724,6 +3987,20 @@
             "minimum": 0.0,
             "title": "Stock",
             "default": 0
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
           }
         },
         "additionalProperties": false,
@@ -3754,6 +4031,17 @@
           "price_cents": {
             "type": "integer",
             "title": "Price Cents"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
           },
           "stock": {
             "type": "integer",
@@ -4156,6 +4444,17 @@
           "price_cents": {
             "type": "integer",
             "title": "Price Cents"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
           },
           "stock": {
             "type": "integer",

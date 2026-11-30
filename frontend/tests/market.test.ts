@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, listingReference, parsePrice } from '../src/lib/market'
+import { conditionLabel, formatCents, listingReference, parsePrice } from '../src/lib/market'
 describe('seller inputs', () => {
   it('converts decimal text to integer cents without rounding', () => {
     expect(parsePrice('0.29')).toBe(29)
@@ -14,4 +14,11 @@ describe('seller inputs', () => {
     expect(listingReference('https://example.test/listings/' + uid + '?copy=true')).toBe(uid)
     expect(listingReference('https://example.test/other/' + uid)).toBe('')
   })
+})
+
+it('labels seeded listing conditions while preserving existing free-text condition descriptions', () => {
+  expect(conditionLabel('LIKE_NEW')).toBe('近全新')
+  expect(conditionLabel('GOOD')).toBe('品相良好')
+  expect(conditionLabel('九五新')).toBe('九五新')
+  expect(conditionLabel(null)).toBe('未说明品相')
 })
