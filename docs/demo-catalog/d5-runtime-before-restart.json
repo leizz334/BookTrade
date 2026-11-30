@@ -1,0 +1,534 @@
+{
+  "containers": {
+    "booktrade-m5-verify-web-1": {
+      "running": true,
+      "started_at": "2026-11-30T07:43:59.866546718Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:37e307d6eed018aa6a0b4d664b98d00044c4d184a3874c3add9c66adad097729"
+    },
+    "booktrade-m5-verify-stream-1": {
+      "running": false,
+      "started_at": "2026-11-30T07:25:15.459155411Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:37e307d6eed018aa6a0b4d664b98d00044c4d184a3874c3add9c66adad097729"
+    },
+    "booktrade-m5-verify-beat": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:39.273885058Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:c5971485d03e1d58af354c0b98b1d090d87e3e2b4a001c6e4373c1387ee1576f"
+    },
+    "booktrade-m5-verify-worker-1": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:38.558507058Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:c5971485d03e1d58af354c0b98b1d090d87e3e2b4a001c6e4373c1387ee1576f"
+    },
+    "booktrade-m5-verify-dispatcher-1": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:38.796339316Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:c5971485d03e1d58af354c0b98b1d090d87e3e2b4a001c6e4373c1387ee1576f"
+    },
+    "booktrade-m5-verify-migrate-1": {
+      "running": false,
+      "started_at": "2026-11-30T05:31:35.851584043Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:c5971485d03e1d58af354c0b98b1d090d87e3e2b4a001c6e4373c1387ee1576f"
+    },
+    "booktrade-demo-regression-db-1": {
+      "running": false,
+      "started_at": "2026-11-30T04:36:25.277427599Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "booktrade-demo-regression-redis-1": {
+      "running": false,
+      "started_at": "2026-11-30T04:36:25.514969787Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "booktrade-m5-verify-proxy-1": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:45.277911492Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+    },
+    "booktrade-m5-verify-db-1": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:08.752130169Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "booktrade-m5-verify-redis-cache-1": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:08.944891996Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "booktrade-m5-verify-redis-critical-1": {
+      "running": true,
+      "started_at": "2026-11-30T05:31:08.523008939Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "booktrade-m5-verify-observer-1": {
+      "running": false,
+      "started_at": "2026-11-29T16:30:12.744228363Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:9e85d49b4f42347d73aec7cf08feacbd1cc5d23f91fb655551643c8b7a05f0c4"
+    },
+    "booktrade-m5-verify-grafana-1": {
+      "running": false,
+      "started_at": "2026-11-29T16:30:05.665269847Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:a1701c2180249361737a99a01bc770db39381640e4d631825d38ff4535efa47d"
+    },
+    "booktrade-m5-verify-prometheus-1": {
+      "running": false,
+      "started_at": "2026-11-29T16:30:04.556846Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996"
+    },
+    "booktrade-m4-verify-web-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:44:40.683152492Z",
+      "exit_code": 143,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-dispatcher-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:52:22.351693665Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-worker-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:44:39.593323168Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-web-2": {
+      "running": false,
+      "started_at": "2026-11-29T10:52:05.197317413Z",
+      "exit_code": 143,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-observer-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:44:39.872367414Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-stream-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:52:51.531101513Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-beat": {
+      "running": false,
+      "started_at": "2026-11-29T10:44:40.409064062Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-migrate-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:52:48.324273188Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:4d4202951cc9c57314688ead13373be392ebadc0d852e2cdd688fb51ca7d5321"
+    },
+    "booktrade-m4-verify-proxy-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:40:08.413789632Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+    },
+    "booktrade-m4-verify-grafana-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:39:43.959165291Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:a1701c2180249361737a99a01bc770db39381640e4d631825d38ff4535efa47d"
+    },
+    "booktrade-m4-verify-db-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:51:50.51454608Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "booktrade-m4-verify-redis-cache-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:52:34.42727574Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "booktrade-m4-verify-redis-critical-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:51:21.465650612Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "booktrade-m4-verify-prometheus-1": {
+      "running": false,
+      "started_at": "2026-11-29T10:39:43.402691018Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996"
+    },
+    "booktrade-m3-verify-stream-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:02.644339126Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-beat": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:02.932614415Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-worker-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:01.776795163Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-dispatcher-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:02.050804455Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-web-2": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:55.23651166Z",
+      "exit_code": 143,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-web-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:02.320976205Z",
+      "exit_code": 143,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-migrate-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:05:59.041137527Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:d10edd5ef65bc223f2b65de227d8a6698cd65833a9e724435284d53e77296a43"
+    },
+    "booktrade-m3-verify-proxy-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:02:25.681567621Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236"
+    },
+    "booktrade-m3-verify-db-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:02:14.622290745Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "booktrade-m3-verify-redis-critical-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:02:14.829914753Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "booktrade-m3-verify-redis-cache-1": {
+      "running": false,
+      "started_at": "2026-11-29T09:06:40.518897515Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "adaptive-rag-real-agent-dev-api-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.694847128Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:3bcaeb16e0d2ce1960f89006e8b1d415d0bcef045dea12500bcab21fd9e82f88"
+    },
+    "adaptive-rag-showcase-api-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.687286979Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:dea778f7e1250927dc57cf9a7cfde2f338a838283a7c0f1ed530e3017d999e9a"
+    },
+    "p4b_usability_20261114_01-postgres-1": {
+      "running": false,
+      "started_at": "2026-11-14T11:42:56.084021703Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "p4b_usability_20261114_01-redis-1": {
+      "running": false,
+      "started_at": "2026-11-14T11:42:55.597943551Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "p4b_usability_20261114_01-qdrant-1": {
+      "running": false,
+      "started_at": "2026-11-14T11:42:55.85576889Z",
+      "exit_code": 143,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:05fecce7dce45d1254e0468bc037e8210e187fd56fa847688b012293d5f08aae"
+    },
+    "adaptive-rag-real-agent-dev-initialize-1": {
+      "running": false,
+      "started_at": "2026-11-14T08:54:31.802440881Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:e13df9b2cfda3ceab2b969b0ec68e0678486e689b55a8fb866dd88c86e38513f"
+    },
+    "adaptive-rag-real-agent-dev-postgres-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.698631146Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "adaptive-rag-real-agent-dev-redis-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.713002517Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "adaptive-rag-real-agent-dev-qdrant-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.722888001Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:05fecce7dce45d1254e0468bc037e8210e187fd56fa847688b012293d5f08aae"
+    },
+    "adaptive-rag-real-agent-dev-bootstrap-1": {
+      "running": false,
+      "started_at": "2026-11-14T08:54:23.988658045Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:e13df9b2cfda3ceab2b969b0ec68e0678486e689b55a8fb866dd88c86e38513f"
+    },
+    "p4b_ww_w4_20261113_01-postgres-1": {
+      "running": false,
+      "started_at": "2026-11-13T16:13:02.78787046Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "p4b_ww_w4_20261113_01-redis-1": {
+      "running": false,
+      "started_at": "2026-11-13T16:14:12.986476133Z",
+      "exit_code": 0,
+      "health": "unhealthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "p4b_ww_w4_20261113_01-qdrant-1": {
+      "running": false,
+      "started_at": "2026-11-13T16:13:09.219658391Z",
+      "exit_code": 143,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:05fecce7dce45d1254e0468bc037e8210e187fd56fa847688b012293d5f08aae"
+    },
+    "adaptive-rag-showcase-initialize-1": {
+      "running": false,
+      "started_at": "2026-11-13T11:17:24.063849814Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:2cf86bc6d5acc074e78d252d58eb77a599dbfbecbd28ed1b2bdad01480072a74"
+    },
+    "adaptive-rag-showcase-postgres-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.717864418Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:f377d590e5474681d4d7838635031a2b50647923b7abfa803ce9b5ff35d5c663"
+    },
+    "adaptive-rag-showcase-redis-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.653955179Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    "adaptive-rag-showcase-qdrant-1": {
+      "running": true,
+      "started_at": "2026-11-30T04:34:04.727071276Z",
+      "exit_code": 0,
+      "health": "healthy",
+      "oom_killed": false,
+      "image": "sha256:05fecce7dce45d1254e0468bc037e8210e187fd56fa847688b012293d5f08aae"
+    },
+    "adaptive-rag-showcase-bootstrap-1": {
+      "running": false,
+      "started_at": "2026-11-13T11:17:17.690606157Z",
+      "exit_code": 0,
+      "health": null,
+      "oom_killed": false,
+      "image": "sha256:79aa0f5df39c98dce5858ec949895905b22426396ac52eda2fe04c7148d4db36"
+    }
+  },
+  "audit": {
+    "consistency": {
+      "baseline_inventory_delta": 0,
+      "current_inventory_units": 3655,
+      "initial_inventory_units": 3900,
+      "paid_units": 245,
+      "violations": {
+        "flash_inventory_mismatch": 0,
+        "flash_quota_mismatch": 0,
+        "negative_inventory": 0,
+        "normal_reservation_mismatch": 0,
+        "order_item_mismatch": 0,
+        "orphaned_relations": 0,
+        "payment_mismatch": 0
+      }
+    },
+    "counts": {
+      "book_favorites": 500,
+      "books": 300,
+      "booktag": 438,
+      "flash_activities": 10,
+      "listings": 600,
+      "order_items": 300,
+      "order_payments": 240,
+      "orders": 300,
+      "reviews": 500,
+      "tags": 26,
+      "users": 50
+    },
+    "database": "booktrade_demo",
+    "fingerprints": {
+      "book_favorites": "76cd1478c9aca9911d71df5db3bdfd79c43f34130415b2b80747758f8a559b90",
+      "books": "bab9ae2f8133b4ab846d2454d3dd5bea926def4a1f9c719876d9808a8cf44cfc",
+      "booktag": "f2b3291796b7704e7e9693d274348f32accc01e9b808befd5b17b528e03d6e04",
+      "flash_activities": "cc13375e5b5e5c8f8c0296b15029ca242d2c6bfcf17e7dc19e47dc3b2413d06d",
+      "listings": "1f5721dc1203353416290df7640760cca07de56afbeaafb8c6653c4697cd57be",
+      "order_items": "ef90af7fcc69adfa0b3dd649074746377c00e6e2c503e0e9f44c07dca50d3d9f",
+      "order_payments": "8b81e1b6c56bcba12602d884d71e668a28750235d9bd5fdadd3c2187bea91314",
+      "orders": "44cf79c68e3ad4fc10591c2ade8903c2d27977889f6a4aeca30c9dd30153aaa3",
+      "reviews": "67ebbb0903413247e4ef4a4011c2e7d0e0bc7fc66322ffa734d9fb103e79fe12",
+      "tags": "57f6813e98f459b8b928b757818c669c10b4a3fe594bb6fbb3c6b6ddef071c65",
+      "users": "1bd0cac0a77d755f300cd76736eb8a84cf68e8cc60325f66e70386e48f0104ec"
+    },
+    "inserted": {},
+    "order_states": {
+      "CANCELLED": 67,
+      "PAID": 245
+    },
+    "rankings": {
+      "day": {
+        "expires_at": 1796256000,
+        "inserted": 0,
+        "members": 46,
+        "scores_sha256": "913a22eaa392f5a9cd3f05e5a50b296f177558ba3d260fe44e0e05423e22a445",
+        "ttl_seconds": 231180
+      },
+      "week": {
+        "expires_at": 1796774400,
+        "inserted": 0,
+        "members": 46,
+        "scores_sha256": "958ddb41e617b2bf44d1ec0303c84011c22aaed1e0e7cf50de8ef77b7e5077a3",
+        "ttl_seconds": 749580
+      }
+    },
+    "synthetic_engagement": true
+  }
+}

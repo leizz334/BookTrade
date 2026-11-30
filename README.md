@@ -2,12 +2,12 @@
 
 BookTrade 是一个 FastAPI + Vue 的二手书交易项目。它把书目、卖家商品、库存、订单和消息处理做成一个可运行、可验收的模块化单体，重点不是 CRUD 数量，而是并发下的库存守恒、订单幂等以及服务中断后的恢复。
 
-**[中文验收报告](docs/BT2-ACCEPTANCE.md) · [性能对照与原始记录](docs/performance/BT2-M5.md) · [部署](docs/operations/deployment.md) · [故障演练](docs/operations/observability.md)**
+**[本地演示运行手册](docs/operations/demo.md) · [中文验收报告](docs/BT2-ACCEPTANCE.md) · [性能对照与原始记录](docs/performance/BT2-M5.md) · [部署](docs/operations/deployment.md) · [故障演练](docs/operations/observability.md)**
 
 ## 已实现
 
 - **交易**：书目、书评、标签、商品上架与库存调整；JWT 会话、角色/所有者授权；普通下单、幂等重放、模拟支付、取消和过期回收。
-- **限时抢购**：普通库存与活动配额分离，Lua 预扣、Redis Stream 和 PostgreSQL 事务落单。Vue 支持倒计时、原操作持久化、退避轮询、结果查询及订单支付/取消。**抢购写入及浏览器模拟支付只允许隔离测试配置，默认关闭。**
+- **限时抢购**：普通库存与活动配额分离，Lua 预扣、Redis Stream 和 PostgreSQL 事务落单。Vue 支持倒计时、原操作持久化、退避轮询、结果查询及订单支付/取消。**抢购写入及浏览器模拟支付仅允许明确隔离的测试配置，或独立 opt-in 的 `booktrade_demo` 配置；默认关闭，不开放生产。**
 - **可靠消息与读优化**：Outbox 支撑验证邮件和缓存失效；详情支持 Cache-Aside、随机 TTL、负缓存、Lua 回填令牌及有界回源。热门榜用 ZSet，收藏用 PG，日 UV 可选用 HLL。
 - **部署与观测**：Compose 独立迁移入口，Nginx 双 API 副本，缓存 Redis 与关键 Redis 隔离；Celery Worker、独立 Beat、Dispatcher，隔离 Stream Consumer；Prometheus、Grafana 和跨 HTTP/消息的关联日志。
 
@@ -42,6 +42,20 @@ flowchart LR
 **异步抢购**：先从普通库存划拨活动配额 → Lua 检查代次、资格和库存，记录操作并入 Stream → HTTP `202` 只说明受理 → Consumer 提交 PG 订单和活动库存，再更新 Redis 和 ACK → Vue 查询到 PG 终态才显示成功。遇到 `UNKNOWN` 时保留原操作、代次和参数，不自动换键重买。
 
 **Outbox 与缓存**：业务写入与事件一起提交；Dispatcher 短事务领取，Celery 处理并写回执，未完成项可以重试或重放。缓存写入使用领取时的令牌，变更提交后先删缓存和租约，Outbox 再兜底。HTTP、库存、消息和 Worker 实际消费由 Prometheus/Grafana 观测。详见 [抢购运维](docs/operations/flash-sales.md)、[缓存与发现](docs/operations/book-discovery.md)。
+
+## 已有 300 本书的本地演示
+
+当前演示前端与 API 同源地址为 **<http://127.0.0.1:5181/>**，抢购页面 **<http://127.0.0.1:5181/flash-sales>**。复用现有数据，不需要重新采集、初始化或删除数据卷。
+
+```powershell
+.\scripts\demo.ps1 Start        # 默认轻量：单 API，无监控、无 Stream
+.\scripts\demo.ps1 FlashOn      # 精确隔离 booktrade_demo，启动真实 Stream Consumer
+.\scripts\demo.ps1 FlashCheck   # PG/Redis 库存、重复订单和 Stream 静止点对账
+.\scripts\demo.ps1 FlashOff     # 禁止新抢购，再停止 Stream；保留原订单/消息
+.\scripts\demo.ps1 Stop         # 仅停止本项目，保留数据卷
+```
+
+活动页面展示真实书目/商品、原价/活动价、优惠、库存和中文生命周期；倒计时采用数据库时间。`202` 仅表示处理中，PG 落单后才展示成功。演示账号、私有密码读取命令、完整监控模式、启动停止及验收证据见 [演示运行手册](docs/operations/demo.md)。
 
 ## 本地启动
 
@@ -78,7 +92,9 @@ npm --prefix frontend run test
 conda run -n booktrade python -m dotenv -f .env.test run -- python -m scripts.run_browser_qa
 ```
 
-发布验收：后端 152 项、行覆盖率 81.00%；前端 22 项单测和 6 项真实浏览器用例通过。三轮匹配抢购实验中，Lua + Stream 将入口 QPS 从 50.87 提高到 67.46，但实际订单 TPS 从 35.40 降至 31.42，端到端更慢。详细读缓存、SQL、Outbox 和双实例对照见 [性能报告](docs/performance/BT2-M5.md)。这些是本机局部实验，不是生产容量或 SLA。
+D5 演示收尾验收（2026-11-30）：后端 **182 passed**，前端 **38 passed**，原有 Playwright **6 passed**，真实演示栈另有 **9 项 Chromium 检查**；桌面/移动截图、并发与库存证据见 `docs/demo-catalog/`。本轮未重新测覆盖率，不能把历史覆盖率当成本次值。
+
+M5 历史发布验收：后端 152 项、行覆盖率 81.00%；前端 22 项单测和 6 项真实浏览器用例通过。三轮匹配抢购实验中，Lua + Stream 将入口 QPS 从 50.87 提高到 67.46，但实际订单 TPS 从 35.40 降至 31.42，端到端更慢。详细读缓存、SQL、Outbox 和双实例对照见 [性能报告](docs/performance/BT2-M5.md)。这些是本机局部实验，不是生产容量或 SLA。
 
 ## 交付边界与来源
 

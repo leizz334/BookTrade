@@ -1,0 +1,12 @@
+# Optional monitoring overlay; retain the demo DB, static frontend and single API.
+# Apply AFTER compose.demo.yml; never use the retained test environment file.
+services:
+  web:
+    environment:
+      METRICS_ENABLED: "true"
+  observer:
+    mem_limit: 128m
+  prometheus:
+    mem_limit: 256m
+  grafana:
+    mem_limit: 256m

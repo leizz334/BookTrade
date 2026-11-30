@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Install', 'Start', 'Stop', 'Status')]
+    [ValidateSet('Install', 'Start', 'Stop', 'Status', 'FlashOn', 'FlashOff', 'FlashCheck')]
     [string]$Action = 'Status'
 )
 # A per-user, persistent foreground Compose task. No credentials are stored here.
@@ -24,6 +24,28 @@ if ($Action -in @('Install', 'Start') -and -not $Task) {
 }
 if ($Action -eq 'Start') {
     if ($Task.State -ne 'Running') { Start-ScheduledTask -TaskName $TaskName }
+    $Client = New-Object System.Net.WebClient
+    $Client.Proxy = $null
+    $Ready = $false
+    try {
+        for ($Attempt = 0; $Attempt -lt 90; $Attempt++) {
+            try {
+                $Health = $Client.DownloadString('http://127.0.0.1:5181/health/ready') | ConvertFrom-Json
+                if ($Health.status -eq 'ready') { $Ready = $true; break }
+            } catch { }
+            if ((Get-ScheduledTask -TaskName $TaskName).State -ne 'Running') {
+                $Result = (Get-ScheduledTaskInfo -TaskName $TaskName).LastTaskResult
+                throw "BookTrade task exited before readiness (result=$Result); inspect scripts/demo.sh logs."
+            }
+            Start-Sleep -Seconds 1
+        }
+    } finally { $Client.Dispose() }
+    if (-not $Ready) { throw 'Demo did not become HTTP-ready within 90 attempts; inspect scoped container logs.' }
+} elseif ($Action -in @('FlashOn', 'FlashOff', 'FlashCheck')) {
+    if (-not $Task -or $Task.State -ne 'Running') { throw 'Start the persistent demo task before changing flash mode.' }
+    $Operation = @{ FlashOn = 'flash-on'; FlashOff = 'flash-off'; FlashCheck = 'flash-check' }[$Action]
+    & wsl.exe -d Ubuntu-24.04 -u root -- bash "$WslRepo/scripts/demo.sh" $Operation
+    if ($LASTEXITCODE -ne 0) { throw "Demo operation $Operation failed; inspect scoped logs and preserve pending requests." }
 } elseif ($Action -eq 'Stop') {
     & wsl.exe -d Ubuntu-24.04 -u root -- bash "$WslRepo/scripts/demo.sh" stop
     if ($LASTEXITCODE -ne 0) { throw 'Compose stop failed; task was not forcibly terminated.' }

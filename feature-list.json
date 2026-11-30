@@ -370,7 +370,8 @@
       ],
       "status": "PASS",
       "passes": true,
-      "verification": "9 live demo Chromium checks; 13 desktop/mobile/queued/confirmed/paid/cancelled screenshots captured and inspected. Existing isolated Playwright 6 passed (45.2s), fixture cleaned. Fresh 8-buyer x3 wave created exactly 2 orders for 2 available units, cancelled both; same-key replay and one-order-per-buyer verified. PG differences, Redis stock difference, Stream pending/lag and duplicate orders all 0. Vitest 38/typecheck/lint/build pass."
+      "verification": "9 live demo Chromium checks; 13 desktop/mobile/queued/confirmed/paid/cancelled screenshots captured and inspected. Existing isolated Playwright 6 passed (45.2s), fixture cleaned. Fresh 8-buyer x3 wave created exactly 2 orders for 2 available units, cancelled both; same-key replay and one-order-per-buyer verified. PG differences, Redis stock difference, Stream pending/lag and duplicate orders all 0. Vitest 38/typecheck/lint/build pass.",
+      "last_commit": "0d50348"
     },
     {
       "id": "DEMO-CATALOG-D5",
@@ -384,8 +385,9 @@
         "Reusable start-stop-import commands and local Git commit",
         "Keep services running or report platform blocker truthfully"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "Final isolated backend 182 passed/0 skipped (290.78s, 3 dependency warnings); frontend 38 plus typecheck/lint/build/OpenAPI parity; real Playwright 6 plus 9 live-demo Chromium checks. Regression containers stopped via requested command. Persistent Stop/Start preserves seeded SQL hashes, all order-state counts/inventory and unrelated containers. Final task Running, single healthy API/static frontend, flash disabled, Stream/monitoring stopped; private values absent from delivery. README/runbooks/optional monitoring config complete; no push."
     }
   ]
 }

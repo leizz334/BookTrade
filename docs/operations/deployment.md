@@ -1,5 +1,7 @@
 # WSL Docker Compose deployment
 
+For the retained 300-book local demo, use the [demo runbook](demo.md): it reuses the fixed worktree/volumes with the separate `booktrade_demo` role/database, lightweight static frontend, optional monitoring overlay and independent opt-in demo gate. The generic deployment commands below do not initialize that catalog.
+
 Keep the existing Windows `.env` and volumes untouched. Run Compose from the repo in WSL (use your authorized Docker account). Copy `.env.compose.example` to a new untracked `.env.compose.local` and generate distinct URL-safe secret values for `POSTGRES_PASSWORD` and `JWT_SECRET`. Set SMTP settings explicitly if you intend to deliver real email; defaults only address the app container's local loopback. `PUBLIC_BASE_URL` should point at the public app host when enabled.
 
 ```sh
