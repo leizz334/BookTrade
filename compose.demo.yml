@@ -27,6 +27,9 @@ services:
   dispatcher:
     restart: unless-stopped
     mem_limit: 128m
+  stream:
+    restart: unless-stopped
+    mem_limit: 192m
   proxy:
     restart: unless-stopped
     mem_limit: 64m

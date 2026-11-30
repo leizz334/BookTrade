@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     BOOK_UV_ENABLED: bool = False
     BOOK_UV_COOKIE_SECURE: bool = True
     FLASH_SALE_TEST_MODE: bool = False
+    FLASH_SALE_DEMO_MODE: bool = False
     ORDER_EXPIRY_INTERVAL_SECONDS: int = Field(default=30, ge=1, le=3600)
     ORDER_EXPIRY_BATCH_SIZE: int = Field(default=100, ge=1, le=500)
     @property

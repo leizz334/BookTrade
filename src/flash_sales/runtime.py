@@ -39,16 +39,23 @@ class FlashUnavailable(Exception):
 
 
 def isolated_mode() -> bool:
-    if not Config.FLASH_SALE_TEST_MODE:
-        return False
     pg = make_url(Config.DATABASE_URL)
     redis = urlsplit(Config.REDIS_URL)
+    compose = (pg.host, pg.port, redis.hostname, redis.port) == ("db", 5432, "redis-critical", 6379)
+    # Independent opt-in, exact demo identity/namespace and internal Compose endpoints.
+    # A production DB, a test flag or a similar-looking prefix cannot enable this gate.
+    if Config.FLASH_SALE_DEMO_MODE:
+        return (not Config.FLASH_SALE_TEST_MODE and compose
+                and (pg.database, pg.username) == ("booktrade_demo", "booktrade_demo")
+                and redis.path == "/0" and Config.REDIS_KEY_PREFIX == "booktrade:demo:"
+                and not pg.query and not redis.query and not redis.fragment)
+    if not Config.FLASH_SALE_TEST_MODE:
+        return False
     if (pg.database, pg.username) != ("booktrade_test", "booktrade_test") or redis.path != "/15":
         return False
     if not Config.REDIS_KEY_PREFIX.startswith("booktrade:test:"):
         return False
     local = pg.host == redis.hostname == "127.0.0.1" and (pg.port, redis.port) == (15432, 16379)
-    compose = (pg.host, pg.port, redis.hostname, redis.port) == ("db", 5432, "redis-critical", 6379)
     return local or compose
 
 

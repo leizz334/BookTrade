@@ -350,8 +350,9 @@
         "Stream consumer and safe enable/disable commands",
         "Existing ten activities arranged via safe lifecycle; no inventory fabrication"
       ],
-      "status": "PENDING",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "18 real integration/gate tests pass; isolated demo on/off/on verified via live capability. Four live, three upcoming, one safely closed/returned, two sold-out via four Stream orders/payments. Prepare replay identical; original seeded record hashes unchanged; all stock differences 0."
     },
     {
       "id": "DEMO-FLASH-F3",
@@ -365,7 +366,7 @@
         "Login, async purchase, payment/cancel and stock reconciliation",
         "No overselling or duplicate orders; affected Playwright tests pass"
       ],
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "passes": false
     },
     {
