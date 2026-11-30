@@ -421,7 +421,8 @@
       ],
       "status": "PASS",
       "passes": true,
-      "verification": "README showcase with five verified screenshots and bounded historical performance; safe example defaults/ignore rules/dev pins; SHA-pinned read-only CI plus opt-in integration. Release unit checks 12 passed, flash gates 13 passed, Alembic offline head succeeded, frontend 38/typecheck/lint/build passed; four Compose combinations valid. No business code changed. Existing optional Jupyter packages lack psutil/platformdirs; application tests unaffected; environment not modified."
+      "verification": "README showcase with five verified screenshots and bounded historical performance; safe example defaults/ignore rules/dev pins; SHA-pinned read-only CI plus opt-in integration. Release unit checks 12 passed, flash gates 13 passed, Alembic offline head succeeded, frontend 38/typecheck/lint/build passed; four Compose combinations valid. No business code changed. Existing optional Jupyter packages lack psutil/platformdirs; application tests unaffected; environment not modified.",
+      "last_commit": "f086d9f"
     },
     {
       "id": "RELEASE-R3",
@@ -432,8 +433,9 @@
         "Scan reachable/pending blobs and actual private credentials without printing values",
         "Review documentation/images and prevent private files from entering index"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "Working files, staged index, all 1215 reachable blobs and 177 commits scanned; 19 real private credential/DSN variants; no findings. Twelve release/scanner tests pass. Private env/artifacts excluded, five README screenshots visually inspected. Scanner limits recorded; unrelated untracked user files not staged."
     },
     {
       "id": "RELEASE-R4",
@@ -448,7 +450,7 @@
         "Publish only after security/configuration gates pass, verify main SHA, rendered README, screenshots and CI",
         "Update repository description and topics; no unrequested tag or GitHub Release"
       ],
-      "status": "PENDING",
+      "status": "IN_PROGRESS",
       "passes": false
     },
     {

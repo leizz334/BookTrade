@@ -1,0 +1,14 @@
+{
+  "recorded_at": "2026-11-30T08:45:49.021970+00:00",
+  "head": "f086d9f1bf402760af365b174bfe47de1feb3e2a",
+  "history_scanned": true,
+  "history_blobs": 1215,
+  "history_commits": 177,
+  "index_blobs": 563,
+  "untracked_files": 8,
+  "inspected_files_and_objects": 2526,
+  "private_value_variants_checked": 19,
+  "findings": [],
+  "passed": true,
+  "limits": "Token-pattern and known-private-value scan, including DSN passwords; not a guarantee against unknown credentials or secrets embedded in images. README images were visually reviewed separately."
+}
