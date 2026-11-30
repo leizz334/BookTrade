@@ -1,0 +1,30 @@
+# Fully separate containers/volume, never the demo PostgreSQL server or Redis.
+services:
+  db:
+    image: postgres:16-alpine
+    pull_policy: never
+    mem_limit: 192m
+    environment:
+      POSTGRES_DB: booktrade_test
+      POSTGRES_USER: booktrade_test
+      POSTGRES_PASSWORD: ${REGRESSION_POSTGRES_PASSWORD:?Use scripts/demo_regression.py}
+    ports: ['127.0.0.1:15432:5432']
+    volumes: [regression-postgres-v16:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, booktrade_test, -d, booktrade_test]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    pull_policy: never
+    mem_limit: 96m
+    command: [redis-server, --save, '', --appendonly, 'no', --maxmemory, 64mb, --maxmemory-policy, noeviction]
+    ports: ['127.0.0.1:16379:6379']
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+volumes:
+  regression-postgres-v16:

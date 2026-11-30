@@ -1,0 +1,37 @@
+# Overlay for the retained M5 project, not a second copy of its volumes.
+# Always use scripts/demo.sh so the private demo env and explicit service list apply.
+services:
+  db:
+    restart: unless-stopped
+    mem_limit: 256m
+  redis-critical:
+    restart: unless-stopped
+    mem_limit: 192m
+  redis-cache:
+    restart: unless-stopped
+    mem_limit: 96m
+  web:
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      METRICS_ENABLED: "false"
+      DB_POOL_SIZE: "3"
+      DB_MAX_OVERFLOW: "1"
+      FLASH_SALE_TEST_MODE: "false"
+  worker:
+    restart: unless-stopped
+    mem_limit: 384m
+  beat:
+    restart: unless-stopped
+    mem_limit: 128m
+  dispatcher:
+    restart: unless-stopped
+    mem_limit: 128m
+  proxy:
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - '127.0.0.1:${DEMO_FRONTEND_PORT:-5181}:8080'
+    volumes:
+      - ./deploy/nginx/demo.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro

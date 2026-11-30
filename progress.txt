@@ -90,3 +90,15 @@
   - 发布栈真实故障复测通过：关键 Redis 16s 正常重连+新消费（守护次数 0），PG/API/缓存与 Dispatcher 恢复；串行故障的旧认证连接曾 fail-closed，独立 Stream 复测观测 3 条积压、旧 PEL/重复清空且对账 0，Grafana 查回真实故障 [0,0,0]。栈已停止并保留具名卷；等待独立覆盖率全量结果。
 - BT2-M5-T2 PASS（71311ef36243c3d0f8a91a335a1045018540dada）：30 轮 Locust、6 轮匹配抢购及 3 次 SQL/消息对照和真实故障复测；保留原始 CSV/JSON，未把拒绝或 202 当落单。停止演练栈后独立全量 152 passed，3 个依赖警告，覆盖率 81.00%（2758/3405）。未推送或触发托管 CI；下一步 T3。
 - BT2-M5-T3 PASS（a8851a1858250a5fe6da3f6501d82f789842abc8）：独立 BookTrade README、中文验收与完整性能/故障指引。验证从新隔离 Compose 数据库迁移 e27f10010005 到 Nginx/API 与监控就绪；最终发布按 FLASH_SALE_TEST_MODE=false 运行，真实 Vue 构建 preview 同源访问新 API/OpenAPI，capabilities 明确 false。仅停止本次隔离项目，具名 PG/Redis/Prometheus/Grafana 卷保留；测试库无订单/Outbox 残留。上游及素材许可待复核，不声称存在独立 LICENSE。19/19 项 PASS，停止在 bt2-m5/integration-release，不 push、不开放生产抢购。
+
+2026-11-30 | DEMO-CATALOG authorized by user; fixed worktree demo/catalog-expansion at 283d6e8. Existing 19 PASS tasks retained.
+- Audited instructions, README, progress, modified metadata/tag/condition code and 134 raw bibliography rows. No competing collector, node or Python writer found.
+- Root cause: WSL stopped; M5 containers stopped; /tmp env absent. Original PG/Redis/monitoring volumes and edge subnet retained. Recovered private settings to /home/panda/.booktrade-m5-verify.env (0600) without logging secrets; FLASH_SALE_TEST_MODE=false.
+- Rebuilt image, applied f520a0010006; Windows API/OpenAPI/Prometheus/Grafana HTTP 200, two replicas healthy, Redis PONG, true worker consumption metric. Actual DB/role booktrade_test, empty; will NOT seed demo records into test DB.
+- Platform killed WSL keepalive task bhmujzffq for critical host-memory pressure. WSL then stopped. Did not restart keepalive or bypass platform reaping; continuously-running final-state requirement currently BLOCKED.
+- Open Library queries cached under /home/panda/booktrade_openlibrary_cache; original ISBN checksums all valid but multiple exact ISBN/title/author conflicts. 401 publisher-filtered candidates, 392 ISBN edition matches, 300 verified Chinese editions selected with source URLs. Unknown page counts retained as null, date precision retained. Covers not downloaded without established rights; reuse unified placeholder. Google API returned 429; no bypass.
+- Pending: dedicated non-superuser booktrade_demo DB, migration/regression, import/idempotency, browser verification, local commit. No task newly PASS.
+
+2026-11-30 | DEMO-CATALOG resumed; audited retained 300-row snapshot (SHA256 9ac37a931b5330619174f20bf91b2ad585f9609e5e3f6612f082468827c0b4d1), current diff, M5 volumes/env and instructions.
+- Fixed worktree/branch retained; no recollection, no reset, no push. WSL Ubuntu-24.04 Docker Engine 29.9.3 / Compose 5.7.1; host free RAM fluctuates between 331MB and 2.3GB. Adaptive-RAG services/volumes untouched.
+- Implementing minimal single-API overlay, static frontend in existing Nginx, and persistent per-user foreground Compose lifecycle (not an Agent keepalive). Private demo provisioning now persists credentials before SQL and resumes partial setup without password reset. No new task marked PASS.

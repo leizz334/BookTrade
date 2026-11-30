@@ -4,7 +4,7 @@ x-app: &app
   init: true
   stop_grace_period: 40s
   environment: &app-env
-    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-booktrade}:${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}@db:5432/${POSTGRES_DB:-booktrade}
+    DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-booktrade}:${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}@db:5432/${POSTGRES_DB:-booktrade}}
     REDIS_URL: redis://redis-critical:6379/${CRITICAL_REDIS_DB:-0}
     CACHE_REDIS_URL: redis://redis-cache:6379/0
     REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-booktrade:}

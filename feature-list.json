@@ -1,34 +1,334 @@
 {
   "project": "BookTrade BT2",
   "version": "4.0",
-  "authorized_milestones": ["BT2-M0", "BT2-M1", "BT2-M2", "BT2-M3", "BT2-M4", "BT2-M5"],
+  "authorized_milestones": [
+    "BT2-M0",
+    "BT2-M1",
+    "BT2-M2",
+    "BT2-M3",
+    "BT2-M4",
+    "BT2-M5",
+    "DEMO-CATALOG"
+  ],
   "milestones": [
-    {"id": "BT2-M0", "title": "基线与启动", "depends_on": []},
-    {"id": "BT2-M1", "title": "交易核心与可靠消息", "depends_on": ["BT2-M0"]},
-    {"id": "BT2-M2", "title": "缓存与 Redis 数据结构", "depends_on": ["BT2-M0"]},
-    {"id": "BT2-M3", "title": "性能与部署", "depends_on": ["BT2-M1", "BT2-M2"]},
-    {"id": "BT2-M4", "title": "可观测与稳定性", "depends_on": ["BT2-M3"]},
-    {"id": "BT2-M5", "title": "前端、整体验收与交付", "depends_on": ["BT2-M4"]}
+    {
+      "id": "BT2-M0",
+      "title": "基线与启动",
+      "depends_on": []
+    },
+    {
+      "id": "BT2-M1",
+      "title": "交易核心与可靠消息",
+      "depends_on": [
+        "BT2-M0"
+      ]
+    },
+    {
+      "id": "BT2-M2",
+      "title": "缓存与 Redis 数据结构",
+      "depends_on": [
+        "BT2-M0"
+      ]
+    },
+    {
+      "id": "BT2-M3",
+      "title": "性能与部署",
+      "depends_on": [
+        "BT2-M1",
+        "BT2-M2"
+      ]
+    },
+    {
+      "id": "BT2-M4",
+      "title": "可观测与稳定性",
+      "depends_on": [
+        "BT2-M3"
+      ]
+    },
+    {
+      "id": "BT2-M5",
+      "title": "前端、整体验收与交付",
+      "depends_on": [
+        "BT2-M4"
+      ]
+    },
+    {
+      "id": "DEMO-CATALOG",
+      "title": "Environment recovery and verified demo expansion",
+      "depends_on": [
+        "BT2-M5"
+      ]
+    }
   ],
   "features": [
-    {"id": "BT2-M0-T1", "milestone": "BT2-M0", "title": "审计与恢复入口", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "5e1c7be7e8aaa37656d058e2cea2df2efb14fddc"},
-    {"id": "BT2-M0-T2", "milestone": "BT2-M0", "title": "功能回归、冒烟与基线冻结", "depends_on": ["BT2-M0-T1"], "status": "PASS", "passes": true, "last_commit": "5a52be6322eb75bff7a49fa0dca58b41a969873a"},
-    {"id": "BT2-M1-T1", "milestone": "BT2-M1", "title": "事务 Outbox 与投递恢复", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "8887e24cf03bd2b00c22cb8f2b4aa3d1c7533652"},
-    {"id": "BT2-M1-T2", "milestone": "BT2-M1", "title": "邮件与缓存失效接入 Outbox", "depends_on": ["BT2-M1-T1"], "status": "PASS", "passes": true, "last_commit": "3c9f47c1617188e4758811876b80b2218539b0b4"},
-    {"id": "BT2-M1-T3", "milestone": "BT2-M1", "title": "抢购活动与库存交易模型", "depends_on": ["BT2-M1-T1"], "status": "PASS", "passes": true, "last_commit": "bc2e3a8ca4b17cdca02fe09c2766df8e0ca68238"},
-    {"id": "BT2-M1-T4a", "milestone": "BT2-M1", "title": "抢购核心交易链路", "depends_on": ["BT2-M1-T3"], "status": "PASS", "passes": true, "last_commit": "bde7df515e58ff5de3f02794089695c643a7883d"},
-    {"id": "BT2-M1-T4b", "milestone": "BT2-M1", "title": "抢购结果与恢复闭环", "depends_on": ["BT2-M1-T4a"], "status": "PASS", "passes": true, "last_commit": "8b1c80311da293fb88055482f76b69ffa6307eb2"},
-    {"id": "BT2-M1-T5", "milestone": "BT2-M1", "title": "抢购并发与故障恢复验收", "depends_on": ["BT2-M1-T2", "BT2-M1-T4b"], "status": "PASS", "passes": true, "last_commit": "e078f35e6b23cea781750a2768e6f7954059d800"},
-    {"id": "BT2-M2-T1", "milestone": "BT2-M2", "title": "缓存治理与故障保护", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "f45563089e00681c22d178a4f0fd5b995d260ed3"},
-    {"id": "BT2-M2-T2", "milestone": "BT2-M2", "title": "热门图书排行榜与收藏", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "e3c802130ebccf33df00be137a17469d3a1cc01a"},
-    {"id": "BT2-M2-T3", "milestone": "BT2-M2", "title": "UV 统计与缓存联动", "depends_on": ["BT2-M2-T1", "BT2-M2-T2"], "status": "PASS", "passes": true, "last_commit": "f4210002ff4d3c4ed3ee3cd7acd5f5ac31074528"},
-    {"id": "BT2-M3-T1", "milestone": "BT2-M3", "title": "SQL 与应用并发优化", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "bb68d685a3fcd6e0a514df0937d85ce91bc22924"},
-    {"id": "BT2-M3-T2", "milestone": "BT2-M3", "title": "Compose 与依赖治理", "depends_on": ["BT2-M3-T1"], "status": "PASS", "passes": true, "last_commit": "c76bb628246e545ed634a901fb18b7bb12732199"},
-    {"id": "BT2-M3-T3", "milestone": "BT2-M3", "title": "Nginx 多实例与负载均衡", "depends_on": ["BT2-M3-T2"], "status": "PASS", "passes": true, "last_commit": "e8dfdeee3802972aa9d383b6fd63b584c87cb5ae"},
-    {"id": "BT2-M4-T1", "milestone": "BT2-M4", "title": "日志、指标及 Grafana", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "2dfc4b1bede57e243d91284afc610bde774f2d5a"},
-    {"id": "BT2-M4-T2", "milestone": "BT2-M4", "title": "故障演练与跨模块恢复", "depends_on": ["BT2-M4-T1"], "status": "PASS", "passes": true, "last_commit": "7fbf74373e7dd3e63b7d39b436ca1aa3081f5842"},
-    {"id": "BT2-M5-T1", "milestone": "BT2-M5", "title": "Vue 功能闭环", "depends_on": [], "status": "PASS", "passes": true, "last_commit": "c62bb1f2a4ea0ac6888a341813a35620887eaab1"},
-    {"id": "BT2-M5-T2", "milestone": "BT2-M5", "title": "全量性能对照与正确性验收", "depends_on": ["BT2-M5-T1"], "status": "PASS", "passes": true, "last_commit": "71311ef36243c3d0f8a91a335a1045018540dada"},
-    {"id": "BT2-M5-T3", "milestone": "BT2-M5", "title": "README 与最终交付", "depends_on": ["BT2-M5-T2"], "status": "PASS", "passes": true, "last_commit": "a8851a1858250a5fe6da3f6501d82f789842abc8"}
+    {
+      "id": "BT2-M0-T1",
+      "milestone": "BT2-M0",
+      "title": "审计与恢复入口",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "5e1c7be7e8aaa37656d058e2cea2df2efb14fddc"
+    },
+    {
+      "id": "BT2-M0-T2",
+      "milestone": "BT2-M0",
+      "title": "功能回归、冒烟与基线冻结",
+      "depends_on": [
+        "BT2-M0-T1"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "5a52be6322eb75bff7a49fa0dca58b41a969873a"
+    },
+    {
+      "id": "BT2-M1-T1",
+      "milestone": "BT2-M1",
+      "title": "事务 Outbox 与投递恢复",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "8887e24cf03bd2b00c22cb8f2b4aa3d1c7533652"
+    },
+    {
+      "id": "BT2-M1-T2",
+      "milestone": "BT2-M1",
+      "title": "邮件与缓存失效接入 Outbox",
+      "depends_on": [
+        "BT2-M1-T1"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "3c9f47c1617188e4758811876b80b2218539b0b4"
+    },
+    {
+      "id": "BT2-M1-T3",
+      "milestone": "BT2-M1",
+      "title": "抢购活动与库存交易模型",
+      "depends_on": [
+        "BT2-M1-T1"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "bc2e3a8ca4b17cdca02fe09c2766df8e0ca68238"
+    },
+    {
+      "id": "BT2-M1-T4a",
+      "milestone": "BT2-M1",
+      "title": "抢购核心交易链路",
+      "depends_on": [
+        "BT2-M1-T3"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "bde7df515e58ff5de3f02794089695c643a7883d"
+    },
+    {
+      "id": "BT2-M1-T4b",
+      "milestone": "BT2-M1",
+      "title": "抢购结果与恢复闭环",
+      "depends_on": [
+        "BT2-M1-T4a"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "8b1c80311da293fb88055482f76b69ffa6307eb2"
+    },
+    {
+      "id": "BT2-M1-T5",
+      "milestone": "BT2-M1",
+      "title": "抢购并发与故障恢复验收",
+      "depends_on": [
+        "BT2-M1-T2",
+        "BT2-M1-T4b"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "e078f35e6b23cea781750a2768e6f7954059d800"
+    },
+    {
+      "id": "BT2-M2-T1",
+      "milestone": "BT2-M2",
+      "title": "缓存治理与故障保护",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "f45563089e00681c22d178a4f0fd5b995d260ed3"
+    },
+    {
+      "id": "BT2-M2-T2",
+      "milestone": "BT2-M2",
+      "title": "热门图书排行榜与收藏",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "e3c802130ebccf33df00be137a17469d3a1cc01a"
+    },
+    {
+      "id": "BT2-M2-T3",
+      "milestone": "BT2-M2",
+      "title": "UV 统计与缓存联动",
+      "depends_on": [
+        "BT2-M2-T1",
+        "BT2-M2-T2"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "f4210002ff4d3c4ed3ee3cd7acd5f5ac31074528"
+    },
+    {
+      "id": "BT2-M3-T1",
+      "milestone": "BT2-M3",
+      "title": "SQL 与应用并发优化",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "bb68d685a3fcd6e0a514df0937d85ce91bc22924"
+    },
+    {
+      "id": "BT2-M3-T2",
+      "milestone": "BT2-M3",
+      "title": "Compose 与依赖治理",
+      "depends_on": [
+        "BT2-M3-T1"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "c76bb628246e545ed634a901fb18b7bb12732199"
+    },
+    {
+      "id": "BT2-M3-T3",
+      "milestone": "BT2-M3",
+      "title": "Nginx 多实例与负载均衡",
+      "depends_on": [
+        "BT2-M3-T2"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "e8dfdeee3802972aa9d383b6fd63b584c87cb5ae"
+    },
+    {
+      "id": "BT2-M4-T1",
+      "milestone": "BT2-M4",
+      "title": "日志、指标及 Grafana",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "2dfc4b1bede57e243d91284afc610bde774f2d5a"
+    },
+    {
+      "id": "BT2-M4-T2",
+      "milestone": "BT2-M4",
+      "title": "故障演练与跨模块恢复",
+      "depends_on": [
+        "BT2-M4-T1"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "7fbf74373e7dd3e63b7d39b436ca1aa3081f5842"
+    },
+    {
+      "id": "BT2-M5-T1",
+      "milestone": "BT2-M5",
+      "title": "Vue 功能闭环",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "c62bb1f2a4ea0ac6888a341813a35620887eaab1"
+    },
+    {
+      "id": "BT2-M5-T2",
+      "milestone": "BT2-M5",
+      "title": "全量性能对照与正确性验收",
+      "depends_on": [
+        "BT2-M5-T1"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "71311ef36243c3d0f8a91a335a1045018540dada"
+    },
+    {
+      "id": "BT2-M5-T3",
+      "milestone": "BT2-M5",
+      "title": "README 与最终交付",
+      "depends_on": [
+        "BT2-M5-T2"
+      ],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "a8851a1858250a5fe6da3f6501d82f789842abc8"
+    },
+    {
+      "id": "DEMO-CATALOG-D1",
+      "milestone": "DEMO-CATALOG",
+      "title": "Recover services and separate demo database",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "Retain M5 volumes and original test database",
+        "Verify real HTTP, SQL and message consumption",
+        "Persist private env outside /tmp"
+      ],
+      "status": "IN_PROGRESS",
+      "passes": false
+    },
+    {
+      "id": "DEMO-CATALOG-D2",
+      "milestone": "DEMO-CATALOG",
+      "title": "Verify metadata and adapt the API contract",
+      "depends_on": [
+        "DEMO-CATALOG-D1"
+      ],
+      "acceptance_criteria": [
+        "ISBN uniqueness and checksums",
+        "Unknown page counts stay null; publication date precision retained",
+        "Migrations and isolated tests pass"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false
+    },
+    {
+      "id": "DEMO-CATALOG-D3",
+      "milestone": "DEMO-CATALOG",
+      "title": "Seed complete deterministic demo records",
+      "depends_on": [
+        "DEMO-CATALOG-D2"
+      ],
+      "acceptance_criteria": [
+        "300 books, 20-30 tags, 50 users, 600 listings, 500 reviews, 500 favorites, 300 orders, 10 activities",
+        "Second import inserts no records and overwrites no user changes",
+        "Inventory and foreign keys consistent"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false
+    },
+    {
+      "id": "DEMO-CATALOG-D4",
+      "milestone": "DEMO-CATALOG",
+      "title": "Verify storefront in a real browser",
+      "depends_on": [
+        "DEMO-CATALOG-D3"
+      ],
+      "acceptance_criteria": [
+        "Cover fallback, search, categories, pagination, rankings, favorites and orders",
+        "Screenshots and frontend automated tests"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false
+    },
+    {
+      "id": "DEMO-CATALOG-D5",
+      "milestone": "DEMO-CATALOG",
+      "title": "Regression, operations and delivery",
+      "depends_on": [
+        "DEMO-CATALOG-D4"
+      ],
+      "acceptance_criteria": [
+        "Full regression against isolated real PostgreSQL",
+        "Reusable start-stop-import commands and local Git commit",
+        "Keep services running or report platform blocker truthfully"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false
+    }
   ]
 }
