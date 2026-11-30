@@ -28,7 +28,8 @@ describe('flash display uses server time and authoritative lifecycle', () => {
     const future = { ...activity, starts_at: '2026-11-30T12:00:01Z' }
     expect(saleTiming(future, now)).toBe('距离开始 00:01')
     expect(saleState(future, now + 1000).open).toBe(true)
-    expect(saleTiming(activity, now)).toBe('距离结束 60:00')
+    expect(saleTiming(activity, now)).toBe('距离结束 01:00:00')
+    expect(saleTiming({ ...activity, ends_at: '2026-12-02T13:00:00Z' }, now)).toBe('距离结束 2天 01:00:00')
     expect(savings(activity)).toBe('优惠 50%')
     expect(savings({ ...activity, price_cents: 1000 })).toBe('活动专享价')
   })

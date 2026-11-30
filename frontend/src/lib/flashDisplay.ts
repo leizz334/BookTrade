@@ -1,6 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { Activity } from '../api/discovery'
-import { countdown } from './orders'
 
 export function saleState(activity: Activity, now: number) {
   if (activity.status === 'CLOSED' || Date.parse(activity.ends_at) <= now) return { label: '已结束', open: false }
@@ -13,10 +12,21 @@ export function saleState(activity: Activity, now: number) {
   return { label: '抢购中', open: true }
 }
 
+function saleCountdown(target: string, now: number) {
+  const seconds = Math.ceil((Date.parse(target) - now) / 1000)
+  if (!(seconds > 0)) return ''
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor(seconds / 3600) % 24
+  const minutes = Math.floor(seconds / 60) % 60
+  const parts = (days || hours ? [hours, minutes, seconds % 60] : [minutes, seconds % 60])
+    .map(part => String(part).padStart(2, '0')).join(':')
+  return (days ? `${days}天 ` : '') + parts
+}
+
 export function saleTiming(activity: Activity, now: number) {
   if (activity.status === 'CLOSED') return '活动已结束'
-  if (Date.parse(activity.starts_at) > now) return '距离开始 ' + countdown(activity.starts_at, now)
-  const left = countdown(activity.ends_at, now)
+  if (Date.parse(activity.starts_at) > now) return '距离开始 ' + saleCountdown(activity.starts_at, now)
+  const left = saleCountdown(activity.ends_at, now)
   return left ? '距离结束 ' + left : '活动时间已结束'
 }
 

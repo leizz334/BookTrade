@@ -318,10 +318,11 @@ h3 { font-size: 1.04rem; }
 
 /* Flash sales reuse existing catalog covers, typography and storefront colors. */
 .flash-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; list-style: none; padding: 0; }
-.flash-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fffefb; }
+.flash-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #fffefb; }
 .flash-card > a { display: block; }
 .flash-card .cover-plinth { aspect-ratio: 1.4; border-radius: 0; }
-.flash-card-copy { padding: 20px; display: grid; gap: 10px; }
+.flash-card-copy { flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.flash-card-copy > .button { margin-top: auto; }
 .flash-card h2 { font-family: var(--serif); font-size: 1.25rem; overflow-wrap: anywhere; }
 .flash-prices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
 .flash-prices del { color: var(--muted); font-size: .85rem; }

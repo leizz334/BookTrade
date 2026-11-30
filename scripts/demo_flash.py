@@ -22,7 +22,7 @@ from src.db.models import FlashActivity, FlashRequest, Listing, Order, User
 from src.flash_sales.admission import activate, submit
 from src.flash_sales.maintenance import differences, maintain
 from src.flash_sales.results import lookup
-from src.flash_sales.runtime import isolated_mode, redis_client
+from src.flash_sales.runtime import GROUP, SaleKeys, isolated_mode, redis_client
 from src.flash_sales.schemas import FlashPurchase
 from src.orders.schemas import SimulatedPaymentModel
 from src.orders.service import OrderService
@@ -110,7 +110,7 @@ async def arrange():
 
 
 async def report():
-    async with Sessions() as session:
+    async with Sessions() as session, redis_client() as redis:
         await verify(session)
         rows = []
         for index, uid in enumerate(IDS):
@@ -118,9 +118,19 @@ async def report():
             delta = {key: int(value) for key, value in (await differences(session, uid)).items()}
             if any(delta.values()):
                 raise RuntimeError(f'Inventory reconciliation failed: {uid}: {delta}')
+            transport = {}
+            if activity.status == 'ACTIVE':
+                keys = SaleKeys(uid, activity.generation)
+                ledger_stock = await redis.hget(keys.ledger, 'stock')
+                groups = await redis.xinfo_groups(keys.stream)
+                group = next(group for group in groups if group['name'] == GROUP)
+                transport = dict(ledger_stock=int(ledger_stock), stock_difference=int(ledger_stock) - activity.available,
+                                 pending=group['pending'], lag=group['lag'])
+                if any(transport[key] for key in ('stock_difference', 'pending', 'lag')):
+                    raise RuntimeError(f'Activity not quiescent/reconciled yet: {uid}: {transport}')
             rows.append(dict(index=index, uid=str(uid), status=activity.status, starts_at=activity.starts_at.isoformat(),
                              ends_at=activity.ends_at.isoformat(), available=activity.available, quota=activity.quota,
-                             reserved=activity.reserved, sold=activity.sold, returned=activity.returned, differences=delta))
+                             reserved=activity.reserved, sold=activity.sold, returned=activity.returned, differences=delta, transport=transport))
         duplicates = (await session.exec(text(
             'SELECT count(*) FROM (SELECT flash_activity_uid,buyer_uid FROM orders '
             'WHERE flash_activity_uid IS NOT NULL GROUP BY 1,2 HAVING count(*)>1) x'

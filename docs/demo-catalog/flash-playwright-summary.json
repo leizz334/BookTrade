@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "tests": 6,
+  "duration_seconds": 45.2,
+  "real_services": true,
+  "isolated_database": "booktrade_test",
+  "fixture_cleaned": true,
+  "command": "conda run -n booktrade python -m dotenv -f .env.test run -- python -m scripts.run_browser_qa"
+}

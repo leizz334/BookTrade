@@ -57,7 +57,7 @@ case "${1:-status}" in
     export FLASH_SALE_DEMO_MODE=true
     demo up -d --no-build --no-deps --wait web stream
     demo exec -T proxy nginx -s reload
-    demo run --rm --no-deps -v "$ROOT/scripts:/app/scripts:ro" \n      --env-from-file "$DEMO_ENV" -e FLASH_SALE_DEMO_MODE=true -e PYTHONPATH=/app web python -m scripts.demo_flash prepare
+    demo run --rm --no-deps -v "$ROOT/scripts:/app/scripts:ro"  --env-from-file "$DEMO_ENV" -e FLASH_SALE_DEMO_MODE=true -e PYTHONPATH=/app web python -m scripts.demo_flash prepare
     ;;
   flash-off)
     export FLASH_SALE_DEMO_MODE=false
@@ -67,7 +67,7 @@ case "${1:-status}" in
     demo stop stream
     ;;
   flash-check)
-    demo run --rm --no-deps -v "$ROOT/scripts:/app/scripts:ro" \n      --env-from-file "$DEMO_ENV" -e FLASH_SALE_DEMO_MODE=true -e PYTHONPATH=/app web python -m scripts.demo_flash check
+    demo run --rm --no-deps -v "$ROOT/scripts:/app/scripts:ro"  --env-from-file "$DEMO_ENV" -e FLASH_SALE_DEMO_MODE=true -e PYTHONPATH=/app web python -m scripts.demo_flash check
     ;;
   logs)
     demo logs --tail 60 web worker beat dispatcher proxy stream
