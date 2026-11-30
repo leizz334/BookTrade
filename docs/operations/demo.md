@@ -32,6 +32,8 @@ Enable-ScheduledTask -TaskName 'BookTrade-Demo'
 
 完全关闭且不在下次登录自动重启时，先运行 `Disable-ScheduledTask -TaskName 'BookTrade-Demo'`，再运行 `.\scripts\demo.ps1 Stop`。`Stop` 保留任务定义与全部数据卷，但单独使用它不会移除登录触发器；恢复时先 `Enable-ScheduledTask`，再 `Start`。若 `.ps1` 被执行策略阻止，可直接 `Start-ScheduledTask -TaskName 'BookTrade-Demo'` 启动，使用下文等价 WSL 命令进行维护，不修改执行策略。
 
+本机共享 Docker 宿主现由单独授权的 `WSL-Docker-Host` 用户任务承载，与 BookTrade 解耦。停止 BookTrade 时不要禁用该共享任务或执行 WSL 全局关闭，否则可能中断其他项目；本轮发生过自动退出并已恢复，详见 [发布事件记录](../release/PUBLICATION.md)。
+
 轻量模式：单个 FastAPI、静态 Vue/Nginx、PostgreSQL、critical/cache Redis、Celery Worker、单 Beat、Dispatcher；**不运行 Stream、Prometheus、Grafana、Observer**。从停止状态启动时显式关闭抢购，能力接口 `test_purchases=false`；页面保留真实活动信息与中文状态，但不允许提交。
 
 启动仅检查迁移并执行现有幂等回放：SQL 已有行不更新，缓存 Redis 重启后只用 `NX` 补回缺失的模拟榜单成员，不覆盖实时分数、不延长已有过期时间。**这不是重新初始化。** 不需要为了使用已运行的演示重复运行 `prepare` 或 `seed`。

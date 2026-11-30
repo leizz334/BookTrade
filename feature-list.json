@@ -435,7 +435,8 @@
       ],
       "status": "PASS",
       "passes": true,
-      "verification": "Working files, staged index, all 1215 reachable blobs and 177 commits scanned; 19 real private credential/DSN variants; no findings. Twelve release/scanner tests pass. Private env/artifacts excluded, five README screenshots visually inspected. Scanner limits recorded; unrelated untracked user files not staged."
+      "verification": "Working files, staged index, all 1215 reachable blobs and 177 commits scanned; 19 real private credential/DSN variants; no findings. Twelve release/scanner tests pass. Private env/artifacts excluded, five README screenshots visually inspected. Scanner limits recorded; unrelated untracked user files not staged.",
+      "last_commit": "d3e3f19"
     },
     {
       "id": "RELEASE-R4",
@@ -450,8 +451,9 @@
         "Publish only after security/configuration gates pass, verify main SHA, rendered README, screenshots and CI",
         "Update repository description and topics; no unrequested tag or GitHub Release"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "main fast-forwarded and pushed normally through d3e3f19; remote/local SHA equality checked. CI 46384662012 succeeded in both jobs; GitHub-rendered README plus actual Chromium Mermaid/images verified; five raw screenshot HTTP responses and blob SHAs match. Description/14 topics updated. Closeout evidence is committed/pushed afterward; its final CI is checked separately in final delivery."
     },
     {
       "id": "RELEASE-R5",
@@ -463,8 +465,9 @@
         "Stop scoped containers/processes; preserve data volumes and unrelated services",
         "Record final Git state and restart commands"
       ],
-      "status": "PENDING",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "Flash already false; BookTrade-Demo Disabled, all BookTrade demo/history/regression containers stopped, dedicated listeners/processes absent. All original volumes/mounts and five private config contents/WSL modes retained. Shared WSL auto-exited after its sole foreground task ended, briefly restarting eight unrelated containers; incident disclosed, user explicitly approved independent WSL-Docker-Host task. That task is Running and eight other containers are Running/Healthy while BookTrade remains stopped. No global WSL config or unrelated container settings changed."
     }
   ]
 }

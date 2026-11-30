@@ -1,0 +1,257 @@
+{
+  "recorded_at": "2026-11-30T08:50:12.280149+00:00",
+  "verified_main": "d3e3f191294b0291a0198003a606ed157c0b4664",
+  "remote_main_matches": true,
+  "rendered_readme": true,
+  "readme_local_images": [
+    {
+      "path": "docs/demo-catalog/screenshots/01-home.jpg",
+      "status": 200,
+      "git_blob": "0928691789170d463b46cf5c25cc7545553c0414",
+      "bytes": 303873
+    },
+    {
+      "path": "docs/demo-catalog/screenshots/02-catalog.jpg",
+      "status": 200,
+      "git_blob": "792b401cbf30d36cc903178045a98e21010a4760",
+      "bytes": 207080
+    },
+    {
+      "path": "docs/demo-catalog/screenshots/06-listing.jpg",
+      "status": 200,
+      "git_blob": "2c6399e8e860582873535bd92643584d5ea21d7b",
+      "bytes": 59126
+    },
+    {
+      "path": "docs/demo-catalog/screenshots/flash-01-desktop-list.jpg",
+      "status": 200,
+      "git_blob": "409bc297a47bb56b07da4f18813e36180682198c",
+      "bytes": 404715
+    },
+    {
+      "path": "docs/demo-catalog/screenshots/flash-07-pay.jpg",
+      "status": 200,
+      "git_blob": "1e6c4ae956d712eaf68d2dedd92d7fea2334b69b",
+      "bytes": 60397
+    }
+  ],
+  "ci": {
+    "conclusion": "success",
+    "databaseId": 46384662012,
+    "headSha": "d3e3f191294b0291a0198003a606ed157c0b4664",
+    "jobs": [
+      {
+        "completedAt": "2026-11-30T08:47:39Z",
+        "conclusion": "success",
+        "databaseId": 141731859466,
+        "name": "Frontend",
+        "startedAt": "2026-11-30T08:47:07Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-11-30T08:47:10Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-11-30T08:47:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:14Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-11-30T08:47:10Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:17Z",
+            "conclusion": "success",
+            "name": "Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+            "number": 3,
+            "startedAt": "2026-11-30T08:47:14Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:22Z",
+            "conclusion": "success",
+            "name": "Run npm --prefix frontend ci",
+            "number": 4,
+            "startedAt": "2026-11-30T08:47:17Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:26Z",
+            "conclusion": "success",
+            "name": "Run npm --prefix frontend run typecheck",
+            "number": 5,
+            "startedAt": "2026-11-30T08:47:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:27Z",
+            "conclusion": "success",
+            "name": "Run npm --prefix frontend run lint",
+            "number": 6,
+            "startedAt": "2026-11-30T08:47:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:30Z",
+            "conclusion": "success",
+            "name": "Run npm --prefix frontend test",
+            "number": 7,
+            "startedAt": "2026-11-30T08:47:27Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:36Z",
+            "conclusion": "success",
+            "name": "Run npm --prefix frontend run build",
+            "number": 8,
+            "startedAt": "2026-11-30T08:47:30Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:38Z",
+            "conclusion": "success",
+            "name": "Post Run actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38",
+            "number": 15,
+            "startedAt": "2026-11-30T08:47:36Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:38Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 16,
+            "startedAt": "2026-11-30T08:47:38Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:38Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-11-30T08:47:38Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/leizz334/fastapi-beyond-CRUD/actions/runs/46384662012/job/141731859466"
+      },
+      {
+        "completedAt": "2026-11-30T08:47:28Z",
+        "conclusion": "success",
+        "databaseId": 141731859956,
+        "name": "Release and backend smoke",
+        "startedAt": "2026-11-30T08:47:07Z",
+        "status": "completed",
+        "steps": [
+          {
+            "completedAt": "2026-11-30T08:47:08Z",
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "startedAt": "2026-11-30T08:47:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:09Z",
+            "conclusion": "success",
+            "name": "Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 2,
+            "startedAt": "2026-11-30T08:47:08Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:10Z",
+            "conclusion": "success",
+            "name": "Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+            "number": 3,
+            "startedAt": "2026-11-30T08:47:09Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:20Z",
+            "conclusion": "success",
+            "name": "Install verified development dependencies",
+            "number": 4,
+            "startedAt": "2026-11-30T08:47:10Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:22Z",
+            "conclusion": "success",
+            "name": "Validate documentation, configuration and retained evidence",
+            "number": 5,
+            "startedAt": "2026-11-30T08:47:20Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:22Z",
+            "conclusion": "success",
+            "name": "Validate Compose without starting services or exposing generated values",
+            "number": 6,
+            "startedAt": "2026-11-30T08:47:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:22Z",
+            "conclusion": "success",
+            "name": "Generate private, ephemeral smoke environment",
+            "number": 7,
+            "startedAt": "2026-11-30T08:47:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:25Z",
+            "conclusion": "success",
+            "name": "Check migrations and fail-closed flash gates without services",
+            "number": 8,
+            "startedAt": "2026-11-30T08:47:22Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:26Z",
+            "conclusion": "success",
+            "name": "Post Run actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1",
+            "number": 15,
+            "startedAt": "2026-11-30T08:47:25Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:26Z",
+            "conclusion": "success",
+            "name": "Post Run actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+            "number": 16,
+            "startedAt": "2026-11-30T08:47:26Z",
+            "status": "completed"
+          },
+          {
+            "completedAt": "2026-11-30T08:47:26Z",
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 17,
+            "startedAt": "2026-11-30T08:47:26Z",
+            "status": "completed"
+          }
+        ],
+        "url": "https://github.com/leizz334/fastapi-beyond-CRUD/actions/runs/46384662012/job/141731859956"
+      }
+    ],
+    "status": "completed",
+    "url": "https://github.com/leizz334/fastapi-beyond-CRUD/actions/runs/46384662012"
+  },
+  "real_chromium": {
+    "browser": "Chromium",
+    "repository_http": 200,
+    "readme_heading": true,
+    "image_count": 6,
+    "all_images_decoded": true,
+    "mermaid_rendered": true,
+    "diagrams": [
+      "flowchart-v2"
+    ],
+    "horizontal_overflow": false
+  }
+}
