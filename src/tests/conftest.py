@@ -49,5 +49,7 @@ def test_book():
     return {
         "uid": str(uuid4()), "title": "Test Title", "author": "Test Author",
         "publisher": "Test Publications", "published_date": "2024-12-10",
-        "language": "English", "page_count": 215, "created_at": None, "update_at": None,
+        "language": "English", "page_count": 215, "published_date_precision": "day",
+        "isbn": None, "description": None, "cover_url": None,
+        "created_at": None, "update_at": None,
     }

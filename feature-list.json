@@ -268,8 +268,10 @@
         "Verify real HTTP, SQL and message consumption",
         "Persist private env outside /tmp"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "b969a87",
+      "verification": "HTTP 200; non-superuser demo SQL at f620a0010007; worker consumption; repeat provisioning preserves private env; isolated regression server has no demo DB; scheduled foreground Compose running."
     },
     {
       "id": "DEMO-CATALOG-D2",
@@ -283,8 +285,9 @@
         "Unknown page counts stay null; publication date precision retained",
         "Migrations and isolated tests pass"
       ],
-      "status": "NOT_STARTED",
-      "passes": false
+      "status": "PASS",
+      "passes": true,
+      "verification": "18 targeted tests pass on isolated PostgreSQL/Redis; online and offline migration to f620a0010007; null page count/year precision, ISBN checksum/409 uniqueness, public categories and listing condition verified."
     },
     {
       "id": "DEMO-CATALOG-D3",
@@ -298,7 +301,7 @@
         "Second import inserts no records and overwrites no user changes",
         "Inventory and foreign keys consistent"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false
     },
     {

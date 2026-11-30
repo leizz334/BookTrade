@@ -12,6 +12,7 @@ from src.config import Config
 from src.db.main import get_session
 from src.db.models import User
 from src.errors import BookNotFound
+from src.tags.schemas import TagModel
 
 from .cache import book_detail_cache
 from .ranking import Window, ranked_books, record_view
@@ -31,10 +32,11 @@ def browse_query(
     q: Annotated[str | None, Query(max_length=100, pattern=FILTER_PATTERN)] = None,
     author: Annotated[str | None, Query(max_length=100, pattern=FILTER_PATTERN)] = None,
     language: Annotated[str | None, Query(max_length=35, pattern=FILTER_PATTERN)] = None,
+    tag: Annotated[str | None, Query(max_length=100, pattern=FILTER_PATTERN)] = None,
 ) -> BookBrowseQuery:
     return BookBrowseQuery(
         page, page_size, q.strip() if q else None, author.strip() if author else None,
-        language.strip() if language else None,
+        language.strip() if language else None, tag.strip() if tag else None,
     )
 
 
@@ -72,6 +74,11 @@ async def create_a_book(
 ) -> dict:
     new_book = await book_service.create_book(book_data, actor.uid, session)
     return new_book
+
+
+@book_router.get("/tags", response_model=list[TagModel])
+async def get_catalog_tags(session: AsyncSession = Depends(get_session)):
+    return await book_service.get_public_tags(session)
 
 
 @book_router.get("/popular", response_model=PopularBooks)

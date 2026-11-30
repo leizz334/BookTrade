@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from src.books.schemas import Book
 from src.db.models import ListingStatus
@@ -13,6 +13,9 @@ MAX_LISTING_PAGE = 10_000
 MAX_INTEGER = 2_147_483_647
 PriceCents = Annotated[int, Field(strict=True, gt=0, le=MAX_INTEGER)]
 InitialStock = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
+ListingCondition = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32, pattern=r"^[^\x00]+$")
+]
 
 
 class ListingCreateModel(BaseModel):
@@ -21,6 +24,7 @@ class ListingCreateModel(BaseModel):
     book_uid: UUID
     price_cents: PriceCents
     stock: InitialStock = 0
+    condition: ListingCondition | None = None
 
 
 class ListingPriceModel(BaseModel):
@@ -55,6 +59,7 @@ class ListingModel(BaseModel):
     book_uid: UUID
     seller_uid: UUID
     price_cents: int
+    condition: str | None = None
     stock: int
     status: ListingStatus
     created_at: datetime

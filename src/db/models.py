@@ -72,6 +72,8 @@ class Book(SQLModel, table=True):
     __tablename__ = "books"
     __table_args__ = (
         Index("ix_books_catalog_order", text("created_at DESC NULLS LAST"), text("uid DESC")),
+        Index("uq_books_isbn_not_null", "isbn", unique=True, postgresql_where=text("isbn IS NOT NULL")),
+        CheckConstraint("published_date_precision IN ('day', 'month', 'year')", name="ck_books_published_date_precision"),
     )
     uid: uuid.UUID = Field(
         sa_column=Column(pg.UUID, nullable=False, primary_key=True, default=uuid.uuid4)
@@ -80,8 +82,14 @@ class Book(SQLModel, table=True):
     author: str
     publisher: str
     published_date: date
-    page_count: int
+    published_date_precision: str = Field(
+        default="day", sa_column=Column(String(8), nullable=False, server_default=text("'day'")),
+    )
+    page_count: Optional[int] = Field(default=None, sa_column=Column(Integer, nullable=True))
     language: str
+    isbn: Optional[str] = Field(default=None, sa_column=Column(String(32), nullable=True))
+    description: Optional[str] = Field(default=None, sa_column=Column(pg.TEXT, nullable=True))
+    cover_url: Optional[str] = Field(default=None, sa_column=Column(String(512), nullable=True))
     user_uid: Optional[uuid.UUID] = Field(default=None, foreign_key="users.uid")
     created_at: datetime = Field(sa_column=Column(pg.TIMESTAMP, default=datetime.now))
     update_at: datetime = Field(sa_column=Column(pg.TIMESTAMP, default=datetime.now))
@@ -157,6 +165,7 @@ class Listing(SQLModel, table=True):
         )
     )
     price_cents: int
+    condition: Optional[str] = Field(default=None, sa_column=Column(String(32), nullable=True))
     stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     reserved_stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     flash_stock: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))

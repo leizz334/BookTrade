@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_
+from sqlalchemy import delete, func, literal_column, or_
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import lazyload
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -11,8 +11,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.auth.dependencies import require_owner_or_admin
 from src.config import Config
 from src.db.main import async_engine
-from src.db.models import Book, User
-from src.errors import BookDetailUnavailable, BookHasListings, BookNotFound
+from src.db.models import TAG_NAME_WHITESPACE_SQL, Book, BookTag, Tag, User
+from src.errors import BookAlreadyExists, BookDetailUnavailable, BookHasListings, BookNotFound
 
 from .cache import book_detail_cache
 from .invalidation import queue_invalidation
@@ -49,11 +49,20 @@ class BookService:
             statement = statement.where(or_(
                 Book.title.icontains(query.q, autoescape=True),
                 Book.author.icontains(query.q, autoescape=True),
+                Book.isbn.icontains(query.q, autoescape=True),
             ))
         if query.author is not None:
             statement = statement.where(Book.author.icontains(query.author, autoescape=True))
         if query.language is not None:
             statement = statement.where(func.lower(Book.language) == query.language.lower())
+        if query.tag is not None:
+            normalized_tag = query.tag.strip().lower()
+            tagged_books = (
+                select(BookTag.book_id)
+                .join(Tag, Tag.uid == BookTag.tag_id)
+                .where(func.lower(func.btrim(Tag.name, literal_column(TAG_NAME_WHITESPACE_SQL))) == normalized_tag)
+            )
+            statement = statement.where(Book.uid.in_(tagged_books))
         statement = (
             statement.order_by(Book.created_at.desc().nulls_last(), Book.uid.desc())
             .offset(query.offset)
@@ -71,9 +80,15 @@ class BookService:
     async def create_book(self, book_data: BookCreateModel, user_uid: UUID, session: AsyncSession):
         book = Book(**book_data.model_dump(), user_uid=user_uid)
         session.add(book)
-        await session.flush()
-        queue_invalidation(session, book.uid)
-        await session.commit()
+        try:
+            await session.flush()
+            queue_invalidation(session, book.uid)
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            if getattr(error.orig.__cause__, "constraint_name", None) == "uq_books_isbn_not_null":
+                raise BookAlreadyExists() from error
+            raise
         await book_detail_cache.invalidate(book.uid)
         return book
 
@@ -88,9 +103,19 @@ class BookService:
             setattr(book, field, value)
         book.update_at = datetime.now()
         queue_invalidation(session, book_uid)
-        await session.commit()
+        try:
+            await session.commit()
+        except IntegrityError as error:
+            await session.rollback()
+            if getattr(error.orig.__cause__, "constraint_name", None) == "uq_books_isbn_not_null":
+                raise BookAlreadyExists() from error
+            raise
         await book_detail_cache.invalidate(book_uid)
         return book
+
+    async def get_public_tags(self, session: AsyncSession):
+        statement = select(Tag).order_by(Tag.name.asc(), Tag.uid.asc())
+        return (await session.exec(statement)).all()
 
     async def delete_book(self, book_uid: UUID, session: AsyncSession, *, actor: User):
         book = await self.get_book(book_uid, session, for_update=True)

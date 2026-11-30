@@ -81,6 +81,12 @@ class BookNotFound(BooklyException):
     pass
 
 
+class BookAlreadyExists(BooklyException):
+    """Book edition with same ISBN already exists."""
+
+    pass
+
+
 class BookDetailUnavailable(BooklyException):
     pass
 
@@ -276,6 +282,16 @@ def register_all_errors(app: FastAPI):
             initial_detail={
                 "message": "Book not found",
                 "error_code": "book_not_found",
+            },
+        ),
+    )
+    app.add_exception_handler(
+        BookAlreadyExists,
+        create_exception_handler(
+            status_code=status.HTTP_409_CONFLICT,
+            initial_detail={
+                "message": "Book with this ISBN already exists",
+                "error_code": "book_exists",
             },
         ),
     )

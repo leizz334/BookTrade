@@ -17,6 +17,45 @@ Language = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=35, pattern=r"^[^\x00]+$")
 ]
 PageCount = Annotated[int, Field(strict=True, gt=0, le=2_147_483_647)]
+BookDatePrecision = Literal["day", "month", "year"]
+BookDescription = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000, pattern=r"^[^\x00]+$")
+]
+
+
+def validate_isbn(value: object) -> object:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Provide a valid 10- or 13-character ISBN")
+    cleaned = value.strip().replace("-", "").upper()
+    if not re.fullmatch(r"(?:[0-9]{13}|[0-9]{9}[0-9X])", cleaned):
+        raise ValueError("Provide a valid 10- or 13-character ISBN")
+    if len(cleaned) == 13:
+        checksum = sum(int(char) * (1 if index % 2 == 0 else 3) for index, char in enumerate(cleaned)) % 10
+    else:
+        checksum = sum((10 - index) * (10 if char == "X" else int(char))
+                       for index, char in enumerate(cleaned)) % 11
+    if checksum:
+        raise ValueError("ISBN checksum is invalid")
+    return cleaned
+
+
+def validate_cover_url(value: object) -> object:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Provide a valid cover image URL")
+    cleaned = value.strip()
+    if not cleaned or len(cleaned) > 512 or any(ch.isspace() or ch == "\x00" for ch in cleaned):
+        raise ValueError("Provide a valid cover image URL")
+    if not cleaned.startswith(("https://", "http://", "/covers/")):
+        raise ValueError("Cover URL must use http(s) or a local /covers/ path")
+    return cleaned
+
+
+BookIsbn = Annotated[str, BeforeValidator(validate_isbn)]
+BookCoverUrl = Annotated[str, BeforeValidator(validate_cover_url)]
 
 
 def require_calendar_date(value: object) -> object:
@@ -36,8 +75,12 @@ class Book(BaseModel):
     author: str
     publisher: str
     published_date: date
-    page_count: int
+    published_date_precision: BookDatePrecision = "day"
+    page_count: int | None = None
     language: str
+    isbn: str | None = None
+    description: str | None = None
+    cover_url: str | None = None
     created_at: datetime | None
     update_at: datetime | None
 
@@ -54,8 +97,12 @@ class BookCreateModel(BaseModel):
     author: BookText
     publisher: BookText
     published_date: BookDate
-    page_count: PageCount
+    published_date_precision: BookDatePrecision = "day"
+    page_count: PageCount | None = None
     language: Language
+    isbn: BookIsbn | None = None
+    description: BookDescription | None = None
+    cover_url: BookCoverUrl | None = None
 
 
 class BookUpdateModel(BaseModel):
@@ -65,8 +112,12 @@ class BookUpdateModel(BaseModel):
     author: BookText | None = None
     publisher: BookText | None = None
     published_date: BookDate | None = None
+    published_date_precision: BookDatePrecision | None = None
     page_count: PageCount | None = None
     language: Language | None = None
+    isbn: BookIsbn | None = None
+    description: BookDescription | None = None
+    cover_url: BookCoverUrl | None = None
 
     @model_validator(mode="after")
     def require_changes(self):
@@ -82,6 +133,7 @@ class BookBrowseQuery:
     q: str | None = None
     author: str | None = None
     language: str | None = None
+    tag: str | None = None
 
     @property
     def offset(self) -> int:

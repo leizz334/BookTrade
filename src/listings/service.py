@@ -93,6 +93,7 @@ class ListingService:
             statement = statement.where(or_(
                 Book.title.icontains(query.q, autoescape=True),
                 Book.author.icontains(query.q, autoescape=True),
+                Book.isbn.icontains(query.q, autoescape=True),
             ))
         if query.in_stock is not None:
             statement = statement.where(Listing.stock > 0 if query.in_stock else Listing.stock == 0)
