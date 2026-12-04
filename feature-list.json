@@ -524,7 +524,7 @@
       "depends_on": [],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "791b0f9ecc1f925566ebe27c3d1988b025136bdb",
       "verification": "Baseline 47f063fbd25d38f632bd9702ff94d8e5803613dd verified; microservices branch created while preserving main and unrelated untracked files. Alembic head f620a0010007 online/offline (285 lines) verified; isolated real PG/Redis 194/194 backend tests passed, frontend typecheck/lint/build and 38/38 Vitest passed, validate_release passed. Regression containers stopped, 8 shared host containers healthy, BookTrade-Demo remains Disabled. See docs/reports/bt3/BT3-M0-T1-baseline-audit.md."
     },
     {
@@ -534,9 +534,10 @@
       "depends_on": [
         "BT3-M0-T1"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "3b2e04d26e35dd989a4e5f18125549602d3bdd9b",
+      "verification": "Frozen 4-service ownership matrix, Monorepo layout (ADR-01), read projections and book deletion barrier row-lock protocol, dual-channel Outbox/Inbox, persist-first sync idempotent reservation RPC + 202 Saga recovery, Pivot payment transaction (no PAYMENT_PROCESSING), asymmetric JWT + Redis security-version tiering (zero Auth RPC on flash sales), route ownership fixes (/analytics/uv -> Catalog, /flash-sales/orders/*/simulate-payment -> Order), WSL2 2224 MiB & PG max_connections=150 (<=44 normal / <=64 peak) budget, and 194 backend + 38 frontend test migration mapping. See docs/reports/bt3/BT3-M0-T2-ownership-and-contract-freeze.md."
     },
     {
       "id": "BT3-M1-T1",
