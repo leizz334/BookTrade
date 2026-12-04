@@ -1,6 +1,6 @@
 {
-  "project": "BookTrade BT2",
-  "version": "4.0",
+  "project": "BookTrade BT3",
+  "version": "2.0",
   "authorized_milestones": [
     "BT2-M0",
     "BT2-M1",
@@ -9,7 +9,8 @@
     "BT2-M4",
     "BT2-M5",
     "DEMO-CATALOG",
-    "RELEASE-FREEZE"
+    "RELEASE-FREEZE",
+    "BT3-M0"
   ],
   "milestones": [
     {
@@ -65,6 +66,53 @@
       "title": "Repository normalization, gated GitHub publication and shutdown",
       "depends_on": [
         "DEMO-CATALOG"
+      ]
+    },
+    {
+      "id": "BT3-M0",
+      "title": "基线审计、服务边界与契约冻结",
+      "depends_on": []
+    },
+    {
+      "id": "BT3-M1",
+      "title": "Monorepo 网关底座与 Auth/Catalog 渐进拆分",
+      "depends_on": [
+        "BT3-M0"
+      ]
+    },
+    {
+      "id": "BT3-M2",
+      "title": "RabbitMQ 双通道可靠消息、Trade 独立与读投影",
+      "depends_on": [
+        "BT3-M1"
+      ]
+    },
+    {
+      "id": "BT3-M3",
+      "title": "Order/Inventory 拆分、同步预留 RPC 与 Pivot Saga",
+      "depends_on": [
+        "BT3-M2"
+      ]
+    },
+    {
+      "id": "BT3-M4",
+      "title": "Redis 异步抢购跨服务迁移与恢复",
+      "depends_on": [
+        "BT3-M3"
+      ]
+    },
+    {
+      "id": "BT3-M5",
+      "title": "服务治理、资源预算与全链路故障演练",
+      "depends_on": [
+        "BT3-M4"
+      ]
+    },
+    {
+      "id": "BT3-M6",
+      "title": "演示迁移、性能对照与最终交付",
+      "depends_on": [
+        "BT3-M5"
       ]
     }
   ],
@@ -468,6 +516,224 @@
       "status": "PASS",
       "passes": true,
       "verification": "Flash already false; BookTrade-Demo Disabled, all BookTrade demo/history/regression containers stopped, dedicated listeners/processes absent. All original volumes/mounts and five private config contents/WSL modes retained. Shared WSL auto-exited after its sole foreground task ended, briefly restarting eight unrelated containers; incident disclosed, user explicitly approved independent WSL-Docker-Host task. That task is Running and eight other containers are Running/Healthy while BookTrade remains stopped. No global WSL config or unrelated container settings changed."
+    },
+    {
+      "id": "BT3-M0-T1",
+      "milestone": "BT3-M0",
+      "title": "基线审计与恢复入口",
+      "depends_on": [],
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "Baseline 47f063fbd25d38f632bd9702ff94d8e5803613dd verified; microservices branch created while preserving main and unrelated untracked files. Alembic head f620a0010007 online/offline (285 lines) verified; isolated real PG/Redis 194/194 backend tests passed, frontend typecheck/lint/build and 38/38 Vitest passed, validate_release passed. Regression containers stopped, 8 shared host containers healthy, BookTrade-Demo remains Disabled. See docs/reports/bt3/BT3-M0-T1-baseline-audit.md."
+    },
+    {
+      "id": "BT3-M0-T2",
+      "milestone": "BT3-M0",
+      "title": "服务所有权、V2 契约与资源预算冻结",
+      "depends_on": [
+        "BT3-M0-T1"
+      ],
+      "status": "IN_PROGRESS",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M1-T1",
+      "milestone": "BT3-M1",
+      "title": "Monorepo 骨架、Nginx 网关与基础 HTTPX 客户端",
+      "depends_on": [],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M1-T2",
+      "milestone": "BT3-M1",
+      "title": "Auth 独立服务与非对称分级鉴权",
+      "depends_on": [
+        "BT3-M1-T1"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M1-T3",
+      "milestone": "BT3-M1",
+      "title": "Catalog 独立服务与书目删除屏障",
+      "depends_on": [
+        "BT3-M1-T2"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M2-T1",
+      "milestone": "BT3-M2",
+      "title": "RabbitMQ 与双通道 Outbox/Inbox",
+      "depends_on": [],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M2-T2",
+      "milestone": "BT3-M2",
+      "title": "Trade 独立服务与书目/卖家读投影",
+      "depends_on": [
+        "BT3-M2-T1"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M2-T3",
+      "milestone": "BT3-M2",
+      "title": "三服务快照迁移、投影对账与网关切换",
+      "depends_on": [
+        "BT3-M2-T2"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M3-T1",
+      "milestone": "BT3-M3",
+      "title": "数据拆分、读投影下沉与库存预留账本",
+      "depends_on": [],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M3-T2",
+      "milestone": "BT3-M3",
+      "title": "普通下单同步幂等预留 RPC、Saga 恢复与前端兼容",
+      "depends_on": [
+        "BT3-M3-T1"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M3-T3",
+      "milestone": "BT3-M3",
+      "title": "支付 Pivot 事务、取消与超时唯一裁决",
+      "depends_on": [
+        "BT3-M3-T2"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M3-T4",
+      "milestone": "BT3-M3",
+      "title": "Saga 对账恢复及普通交易切换验收",
+      "depends_on": [
+        "BT3-M3-T3"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M4-T1",
+      "milestone": "BT3-M4",
+      "title": "活动库存、免 RPC 抢购准入与状态码分离",
+      "depends_on": [],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M4-T2",
+      "milestone": "BT3-M4",
+      "title": "跨服务异步落单、补偿与前端状态对齐",
+      "depends_on": [
+        "BT3-M4-T1"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M4-T3",
+      "milestone": "BT3-M4",
+      "title": "抢购关闭、Redis 重建及万级请求对账验收",
+      "depends_on": [
+        "BT3-M4-T2"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M5-T1",
+      "milestone": "BT3-M5",
+      "title": "超时重试、熔断隔舱与 WSL2 资源连接治理",
+      "depends_on": [],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M5-T2",
+      "milestone": "BT3-M5",
+      "title": "OpenTelemetry 跨服务追踪与指标告警",
+      "depends_on": [
+        "BT3-M5-T1"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M5-T3",
+      "milestone": "BT3-M5",
+      "title": "全链路故障矩阵演练",
+      "depends_on": [
+        "BT3-M5-T2"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M6-T1",
+      "milestone": "BT3-M6",
+      "title": "全链路浏览器验收与独立微服务演示迁移",
+      "depends_on": [],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M6-T2",
+      "milestone": "BT3-M6",
+      "title": "性能对照矩阵与全量回归",
+      "depends_on": [
+        "BT3-M6-T1"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
+    },
+    {
+      "id": "BT3-M6-T3",
+      "milestone": "BT3-M6",
+      "title": "README、独立部署手册与交付门禁",
+      "depends_on": [
+        "BT3-M6-T2"
+      ],
+      "status": "NOT_STARTED",
+      "passes": false,
+      "last_commit": null
     }
   ]
 }
