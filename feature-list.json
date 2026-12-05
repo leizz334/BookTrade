@@ -582,7 +582,7 @@
       "depends_on": [],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "e52754ad3fd9429731711885e244fb937e2c09f9",
       "verification": "Isolated rabbitmq:3.13-alpine (vhost bt3, bt3.events/bt3.commands/bt3.dlx + durable bt3.trade.projections & *.dlq, 127.8 MiB / 256 MiB) + libs/bt_common/messaging.py (V2 MessageEnvelope, Publisher Confirms + on_return_raises mandatory=True unroutable detection, SKIP LOCKED RabbitMQOutboxRelay PENDING->PUBLISHED, TransactionalInboxConsumer same-TX PG commit before basic.ack, dedup/payload-mismatch->DLQ/retry/authorized replay) + Auth & Catalog dual-channel Outbox emission & relay verified: 21/21 BT3 tests passed (5 new M2-T1 messaging & fault-recovery tests covering dual-channel isolation, zero 120s re-delivery, mandatory Basic.Return + replay, real RabbitMQ container stop/restart & lost-confirm recovery, pre-commit rollback, post-commit-pre-ACK redelivery dedup, payload mismatch/malformed/retry-exhausted DLQ & replay, and live Auth/Catalog worker event relay). Live 10-container RSS ~664.5 MiB, PG idle app conns=4 / max_connections=150. Ruff, validate_release, and release_check passed."
     },
     {
@@ -592,9 +592,10 @@
       "depends_on": [
         "BT3-M2-T1"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/trade + trade_db (bt3_trade non-superuser, independent TradeBase MetaData, Alembic bt3_trade_0001 online & offline 188-line DDL, zero cross-DB FKs) + trade-api (78.6 MiB / 160 MiB) + trade-worker (70.1 MiB / 144 MiB, single asyncio loop combining RabbitMQ TransactionalInboxConsumer on bt3.trade.projections, local flash.stock.return Outbox, periodic order expiry scanner, and on-demand flash Stream consumer) + internal cursor-paginated snapshot endpoints on Auth & Catalog + services/trade/projections_cli.py verified: tests/bt3/test_m2_t2_trade_projections.py 2/2 passed (real Auth/Catalog -> RabbitMQ -> Trade Inbox sync, monotonic version guard rejecting late v1 events for both book & seller, overlap-safe rebuild rejecting stale v2 snapshot over live v3, reconcile exit 1 -> rebuild -> reconcile exit 0 with orphan cleanup, deletion barrier 409/200 & late v99 event immunity, single-query listing search/filter/sort/paging, order idempotency/HMAC payment/6-way concurrent anti-oversell/expiry/immutable book_title snapshot, and flash-sale Lua+Stream+close+conservation diff=0). PG trade_db idle conns=3 / 150. Ruff, validate_release, and release_check passed."
     },
     {
       "id": "BT3-M2-T3",
@@ -603,7 +604,7 @@
       "depends_on": [
         "BT3-M2-T2"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },

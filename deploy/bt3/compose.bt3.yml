@@ -42,7 +42,7 @@ x-compat-base: &compat-base
     USE_CREDENTIALS: "false"
     DOMAIN: localhost
     PUBLIC_BASE_URL: http://127.0.0.1:${BT3_GATEWAY_PORT:-18180}
-    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api"]'
+    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api","trade-api"]'
 
 x-auth-base: &auth-base
   image: booktrade-bt3-auth:local
@@ -76,7 +76,7 @@ x-auth-base: &auth-base
     USE_CREDENTIALS: "false"
     DOMAIN: localhost
     PUBLIC_BASE_URL: http://127.0.0.1:${BT3_GATEWAY_PORT:-18180}
-    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api"]'
+    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api","trade-api"]'
 
 x-catalog-base: &catalog-base
   image: booktrade-bt3-catalog:local
@@ -104,7 +104,34 @@ x-catalog-base: &catalog-base
     DB_POOL_TIMEOUT_SECONDS: "2"
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
-    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api"]'
+    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api","trade-api"]'
+
+x-trade-base: &trade-base
+  image: booktrade-bt3-trade:local
+  pull_policy: never
+  init: true
+  stop_grace_period: 30s
+  environment: &trade-env
+    DATABASE_URL: postgresql+asyncpg://bt3_trade:${BT3_TRADE_DB_PASSWORD:?Set BT3_TRADE_DB_PASSWORD}@postgres:5432/trade_db
+    REDIS_URL: redis://redis-critical:6379/0
+    REDIS_KEY_PREFIX: ${BT3_REDIS_KEY_PREFIX:-booktrade:bt3:}
+    RABBITMQ_URL: amqp://${BT3_RABBITMQ_USER:-bt3_mq}:${BT3_RABBITMQ_PASSWORD:?Set BT3_RABBITMQ_PASSWORD}@rabbitmq:5672/bt3
+    JWT_PUBLIC_KEY_PATH: /run/secrets/auth_ed25519_public.pem
+    JWT_KEY_ID: ${JWT_KEY_ID:-bt3-auth-ed25519-v1}
+    INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
+    SIMULATED_PAYMENT_SECRET: ${SIMULATED_PAYMENT_SECRET:-}
+    AUTH_INTERNAL_BASE_URL: http://auth-api:8000
+    CATALOG_INTERNAL_BASE_URL: http://catalog-api:8000
+    FLASH_SALE_TEST_MODE: ${FLASH_SALE_TEST_MODE:-false}
+    FLASH_SALE_DEMO_MODE: ${FLASH_SALE_DEMO_MODE:-false}
+    ORDER_EXPIRY_INTERVAL_SECONDS: "15"
+    WORKER_POLL_INTERVAL_SECONDS: "0.5"
+    DB_POOL_SIZE: "4"
+    DB_MAX_OVERFLOW: "4"
+    DB_POOL_TIMEOUT_SECONDS: "2"
+    RES_OPTIONS: "attempts:1 timeout:1"
+    METRICS_ENABLED: "true"
+    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api","trade-api"]'
 
 services:
   postgres:
@@ -299,6 +326,68 @@ services:
       retries: 8
       start_period: 10s
 
+  trade-migrate:
+    <<: *trade-base
+    mem_limit: 160m
+    build:
+      context: ../..
+      dockerfile: services/trade/Dockerfile
+    environment:
+      <<: *trade-env
+      DB_POOL_SIZE: "1"
+      DB_MAX_OVERFLOW: "0"
+    command: [python, -m, alembic, -c, services/trade/alembic.ini, upgrade, head]
+    networks: [bt3_internal]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  trade-api:
+    <<: *trade-base
+    mem_limit: 160m
+    volumes:
+      - ${BT3_KEYS_DIR:-/home/panda/.booktrade-bt3-keys}/auth_ed25519_public.pem:/run/secrets/auth_ed25519_public.pem:ro
+    command:
+      - uvicorn
+      - services.trade.app:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers
+      - --forwarded-allow-ips=${BT3_PROXY_ADDRESS:-172.30.83.2}
+      - --no-access-log
+      - --limit-concurrency=100
+      - --timeout-graceful-shutdown=15
+    networks: [bt3_internal, bt3_edge]
+    depends_on:
+      trade-migrate: {condition: service_completed_successfully}
+      redis-critical: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/internal/health/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  trade-worker:
+    <<: *trade-base
+    mem_limit: 144m
+    environment:
+      <<: *trade-env
+      DB_POOL_SIZE: "2"
+      DB_MAX_OVERFLOW: "1"
+      METRICS_PORT: "9104"
+    command: [python, -m, services.trade.worker]
+    networks: [bt3_internal]
+    depends_on:
+      trade-migrate: {condition: service_completed_successfully}
+      redis-critical: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; data=urlopen('http://127.0.0.1:9104/metrics', timeout=2).read(); assert b'bt3_trade_worker_alive 1.0' in data"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+      start_period: 10s
+
   compat-migrate:
     <<: *compat-base
     mem_limit: 160m
@@ -355,6 +444,7 @@ services:
     depends_on:
       auth-api: {condition: service_healthy}
       catalog-api: {condition: service_healthy}
+      trade-api: {condition: service_healthy}
       compat-api: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import lazyload
@@ -52,6 +52,35 @@ async def get_user_contributions(
     return {
         "books": [Book.model_validate(b).model_dump(mode="json") for b in books],
         "reviews": [ReviewModel.model_validate(r).model_dump(mode="json") for r in reviews],
+    }
+
+
+@internal_catalog_router.get("/books")
+async def list_book_snapshots(
+    after_uid: UUID | None = None,
+    limit: int = Query(default=200, ge=1, le=500),
+    _caller: str = require_internal_service(
+        lambda: get_settings().INTERNAL_SERVICE_SECRET,
+        allowed_services=ALLOWED_CALLERS,
+    ),
+    session: AsyncSession = Depends(get_session),
+):
+    """Cursor-paginated authoritative book snapshot for book_catalog_projection rebuild & reconciliation."""
+    stmt = (
+        select(CatalogBook)
+        .options(lazyload(CatalogBook.reviews), lazyload(CatalogBook.tags))
+        .where(CatalogBook.lifecycle_status == BookLifecycleStatus.ACTIVE)
+        .order_by(CatalogBook.uid.asc())
+        .limit(limit + 1)
+    )
+    if after_uid is not None:
+        stmt = stmt.where(CatalogBook.uid > after_uid)
+    rows = (await session.execute(stmt)).scalars().all()
+    has_next = len(rows) > limit
+    page = rows[:limit]
+    return {
+        "items": [InternalBookSnapshot.model_validate(b).model_dump(mode="json") for b in page],
+        "next_after_uid": str(page[-1].uid) if has_next and page else None,
     }
 
 

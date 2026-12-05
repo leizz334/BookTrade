@@ -54,6 +54,18 @@ def safe_uuid(raw: str | UUID | None) -> UUID | None:
         return None
 
 
+safe_id = safe_uuid
+
+
+@contextmanager
+def traced(value: str | UUID | None = None):
+    token = trace_id_var.set(safe_uuid(value) or uuid4())
+    try:
+        yield trace_id_var.get()
+    finally:
+        trace_id_var.reset(token)
+
+
 def safe_traceparent(raw: str | None) -> str | None:
     if raw and TRACEPARENT_RE.fullmatch(raw.strip().lower()):
         return raw.strip().lower()
