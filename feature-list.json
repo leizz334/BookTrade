@@ -547,7 +547,7 @@
       "depends_on": [],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "28aa5b47cb48b96fd7c299c594bfa93921fae4af",
       "verification": "libs/bt_common + services/{auth,catalog,compat} + deploy/bt3 (PostgreSQL 6-DB/6-role isolation, redis-critical/cache, Nginx 1.28 dynamic DNS resolve gateway on 127.0.0.1:18180) + scripts/bt3_stack.py verified: 8/8 BT3 unit & live gateway integration tests passed (Ed25519/kid/alg-confusion, Redis security state/fail-closed, HMAC internal auth & HTTPX pool/timeout/retry, 6/6 PG cross-DB permission denied, /metrics & /internal blocked 404, spoofed X-Internal-* stripped, full compat API smoke, dynamic DNS container recreate recovery). Live RSS ~160 MiB across 5 containers; PG max_connections=150 (1 app idle conn). Ruff, validate_release, and release_check passed."
     },
     {
@@ -557,9 +557,10 @@
       "depends_on": [
         "BT3-M1-T1"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/auth + auth_db (bt3_auth non-superuser, Alembic bt3_auth_0001 online/offline 61 lines) + Ed25519 asymmetric JWT (kid, role/is_verified/cred_ver, 900s access TTL, frontend-compatible user.role claim) + auth-worker (Celery --pool=threads --concurrency=2 + consumption probe 1.0 + Auth Outbox relay) + compat-api local public-key verify & stable /internal/v1/catalog/users/{uid}/contributions verified: 12/12 BT3 unit & live integration tests passed (signup/verify/login/concurrent refresh rotation, zero compat_db dual-write, /auth/me aggregation, seller_projection pull-on-miss, password reset/logout/role change/account ban immediate revocation across Auth & downstream, zero Auth RPC when auth-api stopped, redis-critical outage fail-closed 503 while public catalog stays 200, private key absent from compat-api and auth-worker). Live RSS ~429 MiB across 7 containers (auth-worker tuned from 203.1 MiB -> 169.6 MiB / 224 MiB), PG app idle conns=3 / max_connections=150. Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M1-T3",
@@ -568,7 +569,7 @@
       "depends_on": [
         "BT3-M1-T2"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },

@@ -122,8 +122,8 @@ def test_gateway_smoke_and_dynamic_dns_recovery_on_container_recreate():
         assert client.get("/api/v1/books/popular").status_code == 200
         assert client.get("/api/v1/listings/").status_code == 200
 
-        # End-to-end compat smoke if compat still serves auth (M1-T1)
-        svc = client.get("/api/v1/books/").headers.get("x-service-name")
+        # End-to-end compat smoke only while compat still serves auth (M1-T1)
+        svc = client.get("/api/v1/auth/me").headers.get("x-service-name")
         if svc == "compat":
             tag = uuid4().hex[:6]
             pw = "SyntheticT1Pass123!"

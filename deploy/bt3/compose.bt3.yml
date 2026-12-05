@@ -13,8 +13,14 @@ x-compat-base: &compat-base
     REDIS_KEY_PREFIX: ${BT3_REDIS_KEY_PREFIX:-booktrade:bt3:}
     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
     JWT_ALGORITHM: HS256
+    JWT_PUBLIC_KEY_PATH: /run/secrets/auth_ed25519_public.pem
+    JWT_KEY_ID: ${JWT_KEY_ID:-bt3-auth-ed25519-v1}
     INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
     SIMULATED_PAYMENT_SECRET: ${SIMULATED_PAYMENT_SECRET:-}
+    BT3_AUTH_DELEGATED: "true"
+    BT3_CATALOG_DELEGATED: "false"
+    AUTH_INTERNAL_BASE_URL: http://auth-api:8000
+    CATALOG_INTERNAL_BASE_URL: http://catalog-api:8000
     DB_POOL_SIZE: "4"
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
@@ -24,6 +30,40 @@ x-compat-base: &compat-base
     BOOK_UV_ENABLED: ${BOOK_UV_ENABLED:-false}
     FLASH_SALE_TEST_MODE: ${FLASH_SALE_TEST_MODE:-false}
     FLASH_SALE_DEMO_MODE: ${FLASH_SALE_DEMO_MODE:-false}
+    METRICS_ENABLED: "true"
+    MAIL_SERVER: ${MAIL_SERVER:-127.0.0.1}
+    MAIL_PORT: ${MAIL_PORT:-1025}
+    MAIL_USERNAME: ${MAIL_USERNAME:-unused}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-unused}
+    MAIL_FROM: ${MAIL_FROM:-noreply@example.org}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-BookTrade}
+    MAIL_STARTTLS: "false"
+    MAIL_SSL_TLS: "false"
+    USE_CREDENTIALS: "false"
+    DOMAIN: localhost
+    PUBLIC_BASE_URL: http://127.0.0.1:${BT3_GATEWAY_PORT:-18180}
+    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api"]'
+
+x-auth-base: &auth-base
+  image: booktrade-bt3-auth:local
+  pull_policy: never
+  init: true
+  stop_grace_period: 30s
+  environment: &auth-env
+    DATABASE_URL: postgresql+asyncpg://bt3_auth:${BT3_AUTH_DB_PASSWORD:?Set BT3_AUTH_DB_PASSWORD}@postgres:5432/auth_db
+    REDIS_URL: redis://redis-critical:6379/0
+    REDIS_KEY_PREFIX: ${BT3_REDIS_KEY_PREFIX:-booktrade:bt3:}
+    JWT_PRIVATE_KEY_PATH: /run/secrets/auth_ed25519_private.pem
+    JWT_PUBLIC_KEY_PATH: /run/secrets/auth_ed25519_public.pem
+    JWT_KEY_ID: ${JWT_KEY_ID:-bt3-auth-ed25519-v1}
+    JWT_ACCESS_TOKEN_TTL_SECONDS: ${JWT_ACCESS_TOKEN_TTL_SECONDS:-900}
+    EMAIL_TOKEN_SECRET: ${EMAIL_TOKEN_SECRET:?Set EMAIL_TOKEN_SECRET}
+    INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
+    CATALOG_INTERNAL_BASE_URL: http://compat-api:8000
+    DB_POOL_SIZE: "4"
+    DB_MAX_OVERFLOW: "4"
+    DB_POOL_TIMEOUT_SECONDS: "2"
+    RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     MAIL_SERVER: ${MAIL_SERVER:-127.0.0.1}
     MAIL_PORT: ${MAIL_PORT:-1025}
@@ -83,6 +123,71 @@ services:
     networks: [bt3_internal]
     healthcheck: *redis-health
 
+  auth-migrate:
+    <<: *auth-base
+    mem_limit: 160m
+    build:
+      context: ../..
+      dockerfile: services/auth/Dockerfile
+    environment:
+      <<: *auth-env
+      DB_POOL_SIZE: "1"
+      DB_MAX_OVERFLOW: "0"
+    command: [python, -m, alembic, -c, services/auth/alembic.ini, upgrade, head]
+    networks: [bt3_internal]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  auth-api:
+    <<: *auth-base
+    mem_limit: 160m
+    volumes:
+      - ${BT3_KEYS_DIR:-/home/panda/.booktrade-bt3-keys}/auth_ed25519_private.pem:/run/secrets/auth_ed25519_private.pem:ro
+      - ${BT3_KEYS_DIR:-/home/panda/.booktrade-bt3-keys}/auth_ed25519_public.pem:/run/secrets/auth_ed25519_public.pem:ro
+    command:
+      - uvicorn
+      - services.auth.app:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers
+      - --forwarded-allow-ips=${BT3_PROXY_ADDRESS:-172.30.83.2}
+      - --no-access-log
+      - --limit-concurrency=100
+      - --timeout-graceful-shutdown=15
+    networks: [bt3_internal, bt3_edge]
+    depends_on:
+      auth-migrate: {condition: service_completed_successfully}
+      redis-critical: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/internal/health/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  auth-worker:
+    <<: *auth-base
+    mem_limit: 224m
+    environment:
+      <<: *auth-env
+      DB_POOL_SIZE: "1"
+      DB_MAX_OVERFLOW: "0"
+      METRICS_PORT: "9101"
+      WORKER_METRICS_DIR: /run/booktrade-metrics
+    tmpfs:
+      - /run/booktrade-metrics:uid=10001,gid=10001,mode=0700
+    command: [python, -m, services.auth.worker_supervisor]
+    networks: [bt3_internal]
+    depends_on:
+      auth-migrate: {condition: service_completed_successfully}
+      redis-critical: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; data=urlopen('http://127.0.0.1:9102/metrics', timeout=2).read(); assert b'booktrade_worker_consumption_state 1.0' in data"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+      start_period: 15s
+
   compat-migrate:
     <<: *compat-base
     mem_limit: 160m
@@ -93,7 +198,7 @@ services:
       <<: *compat-env
       DB_POOL_SIZE: "1"
       DB_MAX_OVERFLOW: "0"
-    command: [python, -m, alembic, upgrade, head]
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m services.compat.bootstrap"]
     networks: [bt3_internal]
     depends_on:
       postgres: {condition: service_healthy}
@@ -101,6 +206,8 @@ services:
   compat-api:
     <<: *compat-base
     mem_limit: 160m
+    volumes:
+      - ${BT3_KEYS_DIR:-/home/panda/.booktrade-bt3-keys}/auth_ed25519_public.pem:/run/secrets/auth_ed25519_public.pem:ro
     command:
       - uvicorn
       - services.compat.app:app
@@ -135,6 +242,7 @@ services:
       bt3_edge:
         ipv4_address: ${BT3_PROXY_ADDRESS:-172.30.83.2}
     depends_on:
+      auth-api: {condition: service_healthy}
       compat-api: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
