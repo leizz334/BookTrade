@@ -101,107 +101,33 @@ def test_internal_httpx_client_works_on_private_network():
         "import asyncio, os, httpx\n"
         "from bt_common.http_client import InternalHTTPClient\n"
         "async def main():\n"
-        "  async with httpx.AsyncClient(base_url='http://compat-api:8000') as raw:\n"
-        "    assert (await raw.get('/internal/v1/compat/ping')).status_code == 401\n"
-        "  c = InternalHTTPClient(caller_service='auth', target_service='compat',\n"
-        "      base_url='http://compat-api:8000', internal_secret=os.environ['INTERNAL_SERVICE_SECRET'])\n"
+        "  async with httpx.AsyncClient(base_url='http://catalog-api:8000') as raw:\n"
+        "    assert (await raw.get('/internal/v1/catalog/books')).status_code == 401\n"
+        "  c = InternalHTTPClient(caller_service='trade', target_service='catalog',\n"
+        "      base_url='http://catalog-api:8000', internal_secret=os.environ['INTERNAL_SERVICE_SECRET'])\n"
         "  try:\n"
-        "    r = await c.get('/internal/v1/compat/ping')\n"
-        "    assert r.status_code == 200 and r.json() == {'status': 'ok', 'service': 'compat', 'caller': 'auth'}\n"
+        "    r = await c.get('/internal/v1/catalog/books')\n"
+        "    assert r.status_code == 200 and 'items' in r.json()\n"
         "  finally:\n"
         "    await c.aclose()\n"
         "asyncio.run(main())\n"
     )
-    res = _run([*WSL, "docker", "exec", "booktrade-bt3-compat-api-1", "python", "-c", code])
+    res = _run([*WSL, "docker", "exec", "booktrade-bt3-trade-api-1", "python", "-c", code])
     assert res.returncode == 0
 
 
 def test_gateway_smoke_and_dynamic_dns_recovery_on_container_recreate():
     with httpx.Client(base_url=GATEWAY_URL, timeout=5.0) as client:
-        assert client.get("/api/v1/openapi.json").status_code == 200
+        assert client.get("/api/v1/auth/openapi.json").status_code == 200
+        assert client.get("/api/v1/books/openapi.json").status_code == 200
+        assert client.get("/api/v1/listings/openapi.json").status_code == 200
         assert client.get("/api/v1/books/popular").status_code == 200
         assert client.get("/api/v1/listings/").status_code == 200
+        # Retired compat fallback returns 404 on unknown root paths.
+        assert client.get("/").status_code == 404
 
-        # End-to-end compat smoke only while compat still serves auth (M1-T1)
-        svc = client.get("/api/v1/auth/me").headers.get("x-service-name")
-        if svc == "compat":
-            tag = uuid4().hex[:6]
-            pw = "SyntheticT1Pass123!"
-            buyer_email = f"t1b-{tag}@example.org"
-            seller_email = f"t1s-{tag}@example.org"
-            r1 = client.post(
-                "/api/v1/auth/signup",
-                json={"email": buyer_email, "username": f"b{tag}", "first_name": "B", "last_name": "T", "password": pw},
-            )
-            r2 = client.post(
-                "/api/v1/auth/signup",
-                json={"email": seller_email, "username": f"s{tag}", "first_name": "S", "last_name": "T", "password": pw},
-            )
-            assert r1.status_code == 201 and r2.status_code == 201
-            b_uid, s_uid = r1.json()["user"]["uid"], r2.json()["user"]["uid"]
-            book_uid = listing_uid = None
-            try:
-                _pg_exec(
-                    "bt3_compat",
-                    "compat_db",
-                    "BT3_COMPAT_DB_PASSWORD",
-                    f"UPDATE users SET is_verified = true WHERE uid IN ('{b_uid}', '{s_uid}');",
-                )
-                b_tok = client.post("/api/v1/auth/login", json={"email": buyer_email, "password": pw}).json()["access_token"]
-                s_tok = client.post("/api/v1/auth/login", json={"email": seller_email, "password": pw}).json()["access_token"]
-                assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {b_tok}"}).status_code == 200
-                book_r = client.post(
-                    "/api/v1/books/",
-                    headers={"Authorization": f"Bearer {s_tok}"},
-                    json={
-                        "title": f"T1 Book {tag}",
-                        "author": "Author",
-                        "publisher": "Pub",
-                        "published_date": "2024-05-01",
-                        "page_count": 150,
-                        "language": "en",
-                    },
-                )
-                assert book_r.status_code == 201
-                book_uid = book_r.json()["uid"]
-                list_r = client.post(
-                    "/api/v1/listings/",
-                    headers={"Authorization": f"Bearer {s_tok}"},
-                    json={"book_uid": book_uid, "price_cents": 2500, "stock": 5},
-                )
-                assert list_r.status_code == 201
-                listing_uid = list_r.json()["uid"]
-                idem = f"t1-idem-{tag}"
-                o1 = client.post(
-                    "/api/v1/orders/",
-                    headers={"Authorization": f"Bearer {b_tok}", "Idempotency-Key": idem},
-                    json={"listing_uid": listing_uid, "quantity": 2},
-                )
-                assert o1.status_code == 201 and o1.json()["status"] == "PENDING_PAYMENT"
-                o2 = client.post(
-                    "/api/v1/orders/",
-                    headers={"Authorization": f"Bearer {b_tok}", "Idempotency-Key": idem},
-                    json={"listing_uid": listing_uid, "quantity": 2},
-                )
-                assert o2.status_code == 200 and o2.json()["uid"] == o1.json()["uid"]
-                c_res = client.post(
-                    f"/api/v1/orders/{o1.json()['uid']}/cancel",
-                    headers={"Authorization": f"Bearer {b_tok}"},
-                )
-                assert c_res.status_code == 200 and c_res.json()["status"] == "CANCELLED"
-                assert client.get(f"/api/v1/listings/{listing_uid}").json()["stock"] == 5
-            finally:
-                cleanup = [f"DELETE FROM orders WHERE buyer_uid = '{b_uid}';"]
-                if listing_uid:
-                    cleanup.append(f"DELETE FROM listings WHERE uid = '{listing_uid}';")
-                if book_uid:
-                    cleanup.append(f"DELETE FROM books WHERE uid = '{book_uid}';")
-                cleanup.append("DELETE FROM outbox_events;")
-                cleanup.append(f"DELETE FROM users WHERE uid IN ('{b_uid}', '{s_uid}');")
-                _pg_exec("bt3_compat", "compat_db", "BT3_COMPAT_DB_PASSWORD", "\n".join(cleanup), check=False)
-
-    # Dynamic DNS recovery when compat-api is recreated with a new container & IP (gateway NOT restarted).
-    old_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-compat-api-1"]).stdout.strip()[:12]
+    # Dynamic DNS recovery when trade-api is recreated with a new container & IP (gateway NOT restarted).
+    old_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-trade-api-1"]).stdout.strip()[:12]
     repo = _run([*WSL, "wslpath", "-a", ROOT.as_posix()]).stdout.strip()
     _run(
         [
@@ -219,17 +145,17 @@ def test_gateway_smoke_and_dynamic_dns_recovery_on_container_recreate():
             "--force-recreate",
             "--no-deps",
             "--wait",
-            "compat-api",
+            "trade-api",
         ]
     )
-    new_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-compat-api-1"]).stdout.strip()[:12]
+    new_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-trade-api-1"]).stdout.strip()[:12]
     assert new_id != old_id
     recovered = False
     with httpx.Client(base_url=GATEWAY_URL, timeout=3.0) as client:
         for _ in range(12):
             r = client.get("/api/v1/listings/")
-            if r.status_code == 200:
+            if r.status_code == 200 and r.headers.get("x-service-name") == "trade":
                 recovered = True
                 break
             time.sleep(0.5)
-    assert recovered, "Gateway did not recover after compat-api recreate"
+    assert recovered, "Gateway did not recover after trade-api recreate"

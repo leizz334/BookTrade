@@ -30,7 +30,7 @@ class AuthSettings(BaseSettings):
     # Separate secret for email links, credential fingerprint, and rate-limit hashing.
     EMAIL_TOKEN_SECRET: str
     INTERNAL_SERVICE_SECRET: str
-    CATALOG_INTERNAL_BASE_URL: str = "http://compat-api:8000"
+    CATALOG_INTERNAL_BASE_URL: str = "http://catalog-api:8000"
 
     AUTH_LOGIN_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=30, account=8, window_seconds=60)
     AUTH_RESEND_RATE_LIMIT: RateLimitRule = RateLimitRule(ip=20, account=3, window_seconds=300)

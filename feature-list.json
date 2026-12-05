@@ -594,7 +594,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "041619986a64a9585e00c88463526d2c312b5e8e",
       "verification": "services/trade + trade_db (bt3_trade non-superuser, independent TradeBase MetaData, Alembic bt3_trade_0001 online & offline 188-line DDL, zero cross-DB FKs) + trade-api (78.6 MiB / 160 MiB) + trade-worker (70.1 MiB / 144 MiB, single asyncio loop combining RabbitMQ TransactionalInboxConsumer on bt3.trade.projections, local flash.stock.return Outbox, periodic order expiry scanner, and on-demand flash Stream consumer) + internal cursor-paginated snapshot endpoints on Auth & Catalog + services/trade/projections_cli.py verified: tests/bt3/test_m2_t2_trade_projections.py 2/2 passed (real Auth/Catalog -> RabbitMQ -> Trade Inbox sync, monotonic version guard rejecting late v1 events for both book & seller, overlap-safe rebuild rejecting stale v2 snapshot over live v3, reconcile exit 1 -> rebuild -> reconcile exit 0 with orphan cleanup, deletion barrier 409/200 & late v99 event immunity, single-query listing search/filter/sort/paging, order idempotency/HMAC payment/6-way concurrent anti-oversell/expiry/immutable book_title snapshot, and flash-sale Lua+Stream+close+conservation diff=0). PG trade_db idle conns=3 / 150. Ruff, validate_release, and release_check passed."
     },
     {
@@ -604,9 +604,10 @@
       "depends_on": [
         "BT3-M2-T2"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "scripts/bt3_migrate_snapshot.py (REPEATABLE READ READ ONLY snapshot extraction, Fail-Stop preflight on open outbox_events & inflight flash_requests, ON CONFLICT DO NOTHING zero-overwrite 3-service import via isolated non-superuser roles, strict row/SUM(total_cents)/SUM(amount_cents)/4x inventory conservation/projection SHA-256 fingerprint reconciliation) + Nginx gateway cutover (listings/orders/flash-sales -> trade-api, root fallback 404) + Catalog TRADE_INTERNAL_BASE_URL -> trade-api + safe retirement of compat-api/compat-migrate + services/trade/flash/maintenance.py Decimal->int fix verified: unbroken tests/bt3/ 31/31 passed in 342.90s (covering compat-api removal, migration fail-stop/idempotency/reconciliation, catalog-down & trade-down fault isolation, 12-way order storm, and systematic reuse of monolith 194-test scenarios including auth rate-limit/401 matrix, catalog ISBN/tags/cache, 8-way same-key order race, 6-way cancel, cancel-vs-payment race, trade-worker expiry, and flash Outbox return & generation recovery). Live projections_cli reconcile ok=true; monolith/release non-DB 34 passed/1 skipped; frontend typecheck/lint/38 Vitest passed; all 4 Alembic offline SQL chains passed; Ruff, validate_release, full-history release_check (2928 objects, 0 findings) passed. Live 11-container RSS 811.27 MiB / 1920 MiB (WSL 4.4 GiB available), PG idle app conns=11 post-regression (7 cold) / max_connections=150, 8 adaptive-rag containers healthy, BookTrade-Demo Disabled. See docs/reports/bt3/BT3-M2-closeout-report.md."
     },
     {
       "id": "BT3-M3-T1",

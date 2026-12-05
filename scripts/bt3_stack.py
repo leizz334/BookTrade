@@ -196,7 +196,7 @@ def main() -> int:
         return 0
 
     if args.action == "up":
-        subprocess.run(compose_cmd(repo, "up", "-d", "--wait", *args.services), check=True)
+        subprocess.run(compose_cmd(repo, "up", "-d", "--wait", "--remove-orphans", *args.services), check=True)
         return 0
 
     if args.action == "stop":

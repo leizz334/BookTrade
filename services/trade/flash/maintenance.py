@@ -45,7 +45,8 @@ async def differences(session: AsyncSession, uid: UUID) -> dict[str, int]:
           FROM flash_activities a JOIN listings l ON l.uid=a.listing_uid WHERE a.uid=:uid
     """)
     conn = await session.connection()
-    return dict((await conn.execute(sql, {"uid": uid})).mappings().one())
+    row = (await conn.execute(sql, {"uid": uid})).mappings().one()
+    return {k: int(v) for k, v in row.items()}
 
 
 async def terminate_known(session: AsyncSession, redis: Redis, keys: SaleKeys, reason: str) -> None:

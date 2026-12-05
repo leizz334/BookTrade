@@ -120,8 +120,14 @@ def _cleanup_users(*uids: str) -> None:
 
 
 def test_private_key_isolation_and_auth_worker_probe():
-    # Only auth-api has the private signing key; downstream services and auth-worker do NOT.
-    for container in ("booktrade-bt3-compat-api-1", "booktrade-bt3-auth-worker-1"):
+    # Only auth-api has the private signing key; all downstream services and workers do NOT.
+    for container in (
+        "booktrade-bt3-catalog-api-1",
+        "booktrade-bt3-catalog-worker-1",
+        "booktrade-bt3-trade-api-1",
+        "booktrade-bt3-trade-worker-1",
+        "booktrade-bt3-auth-worker-1",
+    ):
         res = _run(
             [*WSL, "docker", "exec", container, "test", "-e", "/run/secrets/auth_ed25519_private.pem"],
             check=False,
@@ -148,7 +154,6 @@ def test_auth_ed25519_lifecycle_me_aggregation_and_refresh_rotation():
     book_uid: str | None = None
     review_uid: str | None = None
     listing_uid: str | None = None
-    catalog_svc = None
     with httpx.Client(base_url=GATEWAY_URL, timeout=5.0) as client:
         try:
             # Unverified login rejected before verify
@@ -212,8 +217,7 @@ def test_auth_ed25519_lifecycle_me_aggregation_and_refresh_rotation():
                     "language": "en",
                 },
             )
-            assert b_resp.status_code == 201, b_resp.text
-            catalog_svc = b_resp.headers.get("x-service-name")
+            assert b_resp.status_code == 201 and b_resp.headers.get("x-service-name") == "catalog", b_resp.text
             book_uid = b_resp.json()["uid"]
 
             r_resp = client.post(
@@ -259,14 +263,12 @@ def test_auth_ed25519_lifecycle_me_aggregation_and_refresh_rotation():
             assert client.post("/api/v1/auth/refresh_token", headers={"Authorization": f"Bearer {refresh}"}).status_code == 401
         finally:
             if listing_uid:
-                _pg_exec("bt3_compat", "compat_db", "BT3_COMPAT_DB_PASSWORD", f"DELETE FROM listings WHERE uid = '{listing_uid}';", check=False)
+                _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM listings WHERE uid = '{listing_uid}';", check=False)
             if book_uid:
-                if catalog_svc == "catalog":
-                    _pg_exec("bt3_catalog", "catalog_db", "BT3_CATALOG_DB_PASSWORD", f"DELETE FROM books WHERE uid = '{book_uid}';", check=False)
-                else:
-                    _pg_exec("bt3_compat", "compat_db", "BT3_COMPAT_DB_PASSWORD", f"DELETE FROM books WHERE uid = '{book_uid}';", check=False)
+                _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM book_catalog_projection WHERE book_uid = '{book_uid}';", check=False)
+                _pg_exec("bt3_catalog", "catalog_db", "BT3_CATALOG_DB_PASSWORD", f"DELETE FROM books WHERE uid = '{book_uid}';", check=False)
             for uid in created_uids:
-                _pg_exec("bt3_compat", "compat_db", "BT3_COMPAT_DB_PASSWORD", f"DELETE FROM seller_projection WHERE user_uid = '{uid}';", check=False)
+                _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM seller_projection WHERE user_uid = '{uid}';", check=False)
             _cleanup_users(*created_uids)
 
 
