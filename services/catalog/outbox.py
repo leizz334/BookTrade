@@ -9,13 +9,16 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from bt_common.messaging import ROUTING_BOOK_DELETED, ROUTING_BOOK_UPSERTED, enqueue_rabbitmq_event
 from bt_common.telemetry import trace_id_var
 
 from .cache import INVALIDATION_BATCH, BookDetailCache, cache_redis, get_book_detail_cache
 from .config import get_settings
-from .models import CatalogOutboxEvent
+from .models import CatalogBook, CatalogOutboxEvent
 
 INVALIDATE_DETAIL = "books.detail.invalidate"
+BOOK_UPSERTED = ROUTING_BOOK_UPSERTED
+BOOK_DELETED = ROUTING_BOOK_DELETED
 OPEN = ("PENDING", "DELIVERED")
 OPEN_SQL = tuple(literal_column(f"'{state}'") for state in OPEN)
 CLAIM_LEASE = timedelta(seconds=30)
@@ -34,6 +37,51 @@ def queue_invalidation(session: AsyncSession, *book_uids: UUID | None) -> None:
                 trace_id=trace_id_var.get(),
             )
         )
+
+
+def queue_book_upserted(session: AsyncSession, book: CatalogBook) -> UUID:
+    return enqueue_rabbitmq_event(
+        session,
+        CatalogOutboxEvent,
+        routing_key=ROUTING_BOOK_UPSERTED,
+        event_type=BOOK_UPSERTED,
+        producer="catalog",
+        aggregate_id=book.uid,
+        aggregate_version=int(book.catalog_version),
+        payload={
+            "book_uid": str(book.uid),
+            "title": book.title,
+            "author": book.author,
+            "isbn": book.isbn,
+            "publisher": book.publisher,
+            "published_date": book.published_date.isoformat(),
+            "published_date_precision": book.published_date_precision,
+            "page_count": book.page_count,
+            "language": book.language,
+            "description": book.description,
+            "cover_url": book.cover_url,
+            "owner_uid": str(book.user_uid) if book.user_uid else None,
+            "source_version": int(book.catalog_version),
+            "created_at": book.created_at.isoformat() if book.created_at else None,
+            "update_at": book.update_at.isoformat() if book.update_at else None,
+        },
+    )
+
+
+def queue_book_deleted(session: AsyncSession, book_uid: UUID, catalog_version: int) -> UUID:
+    return enqueue_rabbitmq_event(
+        session,
+        CatalogOutboxEvent,
+        routing_key=ROUTING_BOOK_DELETED,
+        event_type=BOOK_DELETED,
+        producer="catalog",
+        aggregate_id=book_uid,
+        aggregate_version=int(catalog_version),
+        payload={
+            "book_uid": str(book_uid),
+            "source_version": int(catalog_version),
+        },
+    )
 
 
 async def process_one_invalidation(sessions: async_sessionmaker[AsyncSession]) -> bool:

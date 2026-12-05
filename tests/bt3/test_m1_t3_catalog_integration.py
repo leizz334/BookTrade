@@ -234,7 +234,20 @@ def test_catalog_domain_cache_ranking_uv_and_cross_service_order_flow():
             search = client.get("/api/v1/books/", params={"tag": tag_name, "q": isbn13})
             assert search.status_code == 200 and [b["uid"] for b in search.json()["items"]] == [book_uid]
 
-            # GET /books/{uid} populates redis-cache and ZSet ranking
+            # Wait briefly for async outbox invalidation (delayed double-delete) from create/tag/review to drain,
+            # then verify GET /books/{uid} populates redis-cache and ZSet ranking.
+            inv_deadline = time.monotonic() + 5.0
+            while time.monotonic() < inv_deadline:
+                pending_inv = _pg_exec(
+                    "bt3_catalog",
+                    "catalog_db",
+                    "BT3_CATALOG_DB_PASSWORD",
+                    f"SELECT count(*) FROM outbox_events WHERE channel='LOCAL_CELERY' AND status IN ('PENDING','DELIVERED') "
+                    f"AND payload::text LIKE '%{book_uid}%';",
+                ).stdout.strip()
+                if pending_inv == "0":
+                    break
+                time.sleep(0.2)
             detail = client.get(f"/api/v1/books/{book_uid}")
             assert detail.status_code == 200 and len(detail.json()["reviews"]) == 1
             cache_exists = _run(
@@ -277,7 +290,7 @@ def test_catalog_domain_cache_ranking_uv_and_cross_service_order_flow():
             assert ord_r.status_code == 201 and ord_r.json()["item"]["book_title"] == title, ord_r.text
             assert client.post(f"/api/v1/orders/{ord_r.json()['uid']}/cancel", headers=buyer["headers"]).status_code == 200
 
-            # Catalog cache invalidation Outbox completes via catalog-worker
+            # Catalog cache invalidation Outbox (LOCAL_CELERY -> COMPLETED) and RabbitMQ Outbox (RABBITMQ -> PUBLISHED)
             patched = client.patch(f"/api/v1/books/{book_uid}", headers=seller["headers"], json={"publisher": "Updated Press"})
             assert patched.status_code == 200
             time.sleep(1.5)
@@ -285,7 +298,9 @@ def test_catalog_domain_cache_ranking_uv_and_cross_service_order_flow():
                 "bt3_catalog",
                 "catalog_db",
                 "BT3_CATALOG_DB_PASSWORD",
-                "SELECT count(*) FROM outbox_events WHERE status NOT IN ('COMPLETED');",
+                "SELECT count(*) FROM outbox_events WHERE "
+                "(channel = 'LOCAL_CELERY' AND status <> 'COMPLETED') OR "
+                "(channel = 'RABBITMQ' AND status <> 'PUBLISHED');",
             ).stdout.strip()
             assert pending_outbox == "0"
         finally:

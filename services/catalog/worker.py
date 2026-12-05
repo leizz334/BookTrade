@@ -16,9 +16,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bt_common.http_client import InternalHTTPClient, TimeoutProfile
+from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher
 from bt_common.telemetry import emit
 
 from .config import get_settings
+from .models import CatalogOutboxEvent
 from .outbox import process_one_invalidation
 from .service import BookService
 
@@ -64,6 +66,12 @@ async def run_worker() -> None:
         max_keepalive_connections=4,
     )
     book_service = BookService()
+    rmq_publisher = RabbitMQPublisher(s.RABBITMQ_URL) if s.RABBITMQ_URL else None
+    rmq_relay = (
+        RabbitMQOutboxRelay(sessions, CatalogOutboxEvent, rmq_publisher, service_name="catalog")
+        if rmq_publisher is not None
+        else None
+    )
 
     registry = CollectorRegistry()
     alive = Gauge("bt3_catalog_worker_alive", "1 when Catalog asyncio worker loop is running", registry=registry)
@@ -76,16 +84,21 @@ async def run_worker() -> None:
         while not stop.is_set():
             did_work = False
             try:
-                did_work = await process_one_invalidation(sessions)
+                if await process_one_invalidation(sessions):
+                    did_work = True
+                if rmq_relay is not None and await rmq_relay.process_one():
+                    did_work = True
                 recovery = await book_service.recover_stuck_deleting_books(sessions, trade_client)
                 if recovery["deleted"] or recovery["reverted"]:
                     emit("catalog.worker.recovery", service="catalog", **recovery)
             except (SQLAlchemyError, OSError) as err:
                 logger.warning("Catalog worker pass failed: %s", type(err).__name__)
             if not did_work:
-                await _wait_or_stop(stop, s.WORKER_POLL_INTERVAL_SECONDS)
+                await _wait_or_stop(stop, min(0.5, s.WORKER_POLL_INTERVAL_SECONDS))
     finally:
         alive.set(0)
+        if rmq_publisher is not None:
+            await rmq_publisher.close()
         await trade_client.aclose()
         await engine.dispose()
 

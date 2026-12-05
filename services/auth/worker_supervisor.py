@@ -17,10 +17,12 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher
 from bt_common.telemetry import emit
 
 from .celery_tasks import c_app, consume_outbox, consumption_probe
 from .config import get_settings
+from .models import AuthOutboxEvent
 from .outbox import Claim, claim_next_local, record_publish
 
 logger = logging.getLogger("booktrade.auth.worker")
@@ -130,22 +132,34 @@ async def outbox_relay_loop(stop: asyncio.Event) -> None:
     s = get_settings()
     engine = create_async_engine(s.DATABASE_URL, hide_parameters=True, pool_size=1, max_overflow=0, pool_timeout=2)
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    rmq_publisher = RabbitMQPublisher(s.RABBITMQ_URL) if s.RABBITMQ_URL else None
+    rmq_relay = (
+        RabbitMQOutboxRelay(sessions, AuthOutboxEvent, rmq_publisher, service_name="auth")
+        if rmq_publisher is not None
+        else None
+    )
     try:
         while not stop.is_set():
+            did_work = False
             try:
                 claim = await claim_next_local(sessions)
                 if claim is not None:
+                    did_work = True
                     try:
                         await asyncio.to_thread(_publish_outbox, claim)
                     except (OperationalError, RedisError, OSError):
                         await record_publish(sessions, claim, published=False)
                     else:
                         await record_publish(sessions, claim, published=True)
-                    continue
+                if rmq_relay is not None and await rmq_relay.process_one():
+                    did_work = True
             except (SQLAlchemyError, OSError) as err:
                 logger.warning("Auth outbox relay pass failed: %s", type(err).__name__)
-            await wait_or_stop(stop, 1.0)
+            if not did_work:
+                await wait_or_stop(stop, 0.5)
     finally:
+        if rmq_publisher is not None:
+            await rmq_publisher.close()
         await engine.dispose()
 
 

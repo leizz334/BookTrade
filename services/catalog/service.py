@@ -38,7 +38,7 @@ from .models import (
     CatalogReview,
     CatalogTag,
 )
-from .outbox import queue_invalidation
+from .outbox import queue_book_deleted, queue_book_upserted, queue_invalidation
 from .schemas import (
     MAX_BOOK_PAGE,
     BookBrowseQuery,
@@ -132,6 +132,7 @@ class BookService:
         try:
             await session.flush()
             queue_invalidation(session, book.uid)
+            queue_book_upserted(session, book)
             await session.commit()
         except IntegrityError as error:
             await session.rollback()
@@ -156,6 +157,7 @@ class BookService:
         book.catalog_version += 1
         book.update_at = datetime.now()
         queue_invalidation(session, book_uid)
+        queue_book_upserted(session, book)
         try:
             await session.commit()
         except IntegrityError as error:
@@ -247,7 +249,7 @@ class BookService:
             emit("catalog.delete_barrier.unavailable", service="catalog", book_uid=book_uid, status=resp.status_code)
             return "unavailable"
 
-        # Phase 3: Physical delete + local invalidation Outbox in one catalog_db transaction.
+        # Phase 3: Physical delete + local invalidation + RabbitMQ book.deleted.v1 in one catalog_db transaction.
         await session.execute(
             delete(CatalogBook).where(
                 CatalogBook.uid == book_uid,
@@ -255,6 +257,7 @@ class BookService:
             )
         )
         queue_invalidation(session, book_uid)
+        queue_book_deleted(session, book_uid, catalog_version)
         await session.commit()
         await get_book_detail_cache().invalidate(book_uid)
         emit("catalog.delete_barrier.completed", service="catalog", book_uid=book_uid, catalog_version=catalog_version)

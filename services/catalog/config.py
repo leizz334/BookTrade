@@ -10,6 +10,7 @@ class CatalogSettings(BaseSettings):
     REDIS_URL: str = "redis://redis-critical:6379/0"
     CACHE_REDIS_URL: str = "redis://redis-cache:6379/0"
     REDIS_KEY_PREFIX: str = "booktrade:bt3:"
+    RABBITMQ_URL: str = ""
 
     # Read-only asymmetric JWT public key (Catalog NEVER holds Auth's signing private key).
     JWT_PUBLIC_KEY_PATH: str = "/run/secrets/auth_ed25519_public.pem"

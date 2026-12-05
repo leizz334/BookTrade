@@ -15,6 +15,7 @@ class AuthSettings(BaseSettings):
     DATABASE_URL: str
     REDIS_URL: str = "redis://redis-critical:6379/0"
     REDIS_KEY_PREFIX: str = "booktrade:bt3:"
+    RABBITMQ_URL: str = ""
 
     # Asymmetric Ed25519 JWT configuration (private key resides ONLY in Auth).
     JWT_PRIVATE_KEY_PATH: str = "/run/secrets/auth_ed25519_private.pem"

@@ -12,6 +12,7 @@ from redis.asyncio import Redis
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from bt_common.messaging import ROUTING_USER_UPSERTED, enqueue_rabbitmq_event
 from bt_common.telemetry import trace_id_var
 
 from .config import get_settings
@@ -21,6 +22,7 @@ from .security import create_email_token, sync_user_security_state
 
 VERIFY_EMAIL = "auth.email.verify"
 SYNC_SECURITY_STATE = "auth.security_state.sync"
+USER_UPSERTED = ROUTING_USER_UPSERTED
 OPEN = ("PENDING", "DELIVERED")
 OPEN_SQL = tuple(literal_column(f"'{state}'") for state in OPEN)
 CLAIM_LEASE = timedelta(seconds=30)
@@ -56,6 +58,25 @@ def queue_verification(session: AsyncSession, user_uid: UUID) -> UUID:
 
 def queue_security_sync(session: AsyncSession, user_uid: UUID) -> UUID:
     return enqueue_local(session, SYNC_SECURITY_STATE, {"user_uid": str(user_uid)})
+
+
+def queue_user_upserted(session: AsyncSession, user: AuthUser) -> UUID:
+    return enqueue_rabbitmq_event(
+        session,
+        AuthOutboxEvent,
+        routing_key=ROUTING_USER_UPSERTED,
+        event_type=USER_UPSERTED,
+        producer="auth",
+        aggregate_id=user.uid,
+        aggregate_version=int(user.profile_version),
+        payload={
+            "user_uid": str(user.uid),
+            "username": user.username,
+            "is_verified": bool(user.is_verified),
+            "is_active": bool(user.is_active),
+            "source_version": int(user.profile_version),
+        },
+    )
 
 
 async def deliver_verification(sessions: Sessions, payload: dict) -> None:

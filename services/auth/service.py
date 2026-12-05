@@ -22,7 +22,7 @@ from bt_common.errors import (
 from bt_common.http_client import InternalClientError, InternalHTTPClient, TimeoutProfile
 
 from .models import AuthUser
-from .outbox import queue_security_sync, queue_verification
+from .outbox import queue_security_sync, queue_user_upserted, queue_verification
 from .schemas import UserBooksModel, UserContributionsResponse, UserCreateModel, UserSecurityUpdateModel
 from .security import generate_passwd_hash, sync_user_security_state
 
@@ -68,6 +68,7 @@ class AuthService:
         try:
             await session.flush()
             queue_verification(session, new_user.uid)
+            queue_user_upserted(session, new_user)
             await session.commit()
         except IntegrityError as error:
             await session.rollback()
@@ -90,6 +91,7 @@ class AuthService:
             user.is_verified = True
             user.profile_version += 1
             user.update_at = datetime.now()
+            queue_user_upserted(session, user)
             await session.commit()
         return user
 
@@ -133,6 +135,7 @@ class AuthService:
         if profile_changed:
             user.profile_version += 1
             user.update_at = datetime.now()
+            queue_user_upserted(session, user)
         await session.commit()
         if security_changed:
             await sync_user_security_state(

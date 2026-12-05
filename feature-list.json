@@ -11,7 +11,8 @@
     "DEMO-CATALOG",
     "RELEASE-FREEZE",
     "BT3-M0",
-    "BT3-M1"
+    "BT3-M1",
+    "BT3-M2"
   ],
   "milestones": [
     {
@@ -579,9 +580,10 @@
       "milestone": "BT3-M2",
       "title": "RabbitMQ 与双通道 Outbox/Inbox",
       "depends_on": [],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "Isolated rabbitmq:3.13-alpine (vhost bt3, bt3.events/bt3.commands/bt3.dlx + durable bt3.trade.projections & *.dlq, 127.8 MiB / 256 MiB) + libs/bt_common/messaging.py (V2 MessageEnvelope, Publisher Confirms + on_return_raises mandatory=True unroutable detection, SKIP LOCKED RabbitMQOutboxRelay PENDING->PUBLISHED, TransactionalInboxConsumer same-TX PG commit before basic.ack, dedup/payload-mismatch->DLQ/retry/authorized replay) + Auth & Catalog dual-channel Outbox emission & relay verified: 21/21 BT3 tests passed (5 new M2-T1 messaging & fault-recovery tests covering dual-channel isolation, zero 120s re-delivery, mandatory Basic.Return + replay, real RabbitMQ container stop/restart & lost-confirm recovery, pre-commit rollback, post-commit-pre-ACK redelivery dedup, payload mismatch/malformed/retry-exhausted DLQ & replay, and live Auth/Catalog worker event relay). Live 10-container RSS ~664.5 MiB, PG idle app conns=4 / max_connections=150. Ruff, validate_release, and release_check passed."
     },
     {
       "id": "BT3-M2-T2",
@@ -590,7 +592,7 @@
       "depends_on": [
         "BT3-M2-T1"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },

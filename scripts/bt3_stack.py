@@ -56,6 +56,8 @@ def ensure_private_env_and_keys() -> None:
         "BT3_INVENTORY_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_ORDER_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_REDIS_KEY_PREFIX": "booktrade:bt3:",
+        "BT3_RABBITMQ_USER": "bt3_mq",
+        "BT3_RABBITMQ_PASSWORD": secrets.token_urlsafe(24),
         "BT3_GATEWAY_PORT": "18180",
         "BT3_PROXY_SUBNET": "172.30.83.0/24",
         "BT3_PROXY_DYNAMIC_RANGE": "172.30.83.128/25",

@@ -151,6 +151,24 @@ services:
     networks: [bt3_internal]
     healthcheck: *redis-health
 
+  rabbitmq:
+    image: rabbitmq:3.13-alpine
+    mem_limit: 256m
+    environment:
+      RABBITMQ_DEFAULT_USER: ${BT3_RABBITMQ_USER:-bt3_mq}
+      RABBITMQ_DEFAULT_PASS: ${BT3_RABBITMQ_PASSWORD:?Set BT3_RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: bt3
+    volumes:
+      - bt3_rabbitmq:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    networks: [bt3_internal]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
   auth-migrate:
     <<: *auth-base
     mem_limit: 160m
@@ -198,6 +216,7 @@ services:
     mem_limit: 224m
     environment:
       <<: *auth-env
+      RABBITMQ_URL: amqp://${BT3_RABBITMQ_USER:-bt3_mq}:${BT3_RABBITMQ_PASSWORD:?Set BT3_RABBITMQ_PASSWORD}@rabbitmq:5672/bt3
       DB_POOL_SIZE: "1"
       DB_MAX_OVERFLOW: "0"
       METRICS_PORT: "9101"
@@ -209,6 +228,7 @@ services:
     depends_on:
       auth-migrate: {condition: service_completed_successfully}
       redis-critical: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; data=urlopen('http://127.0.0.1:9102/metrics', timeout=2).read(); assert b'booktrade_worker_consumption_state 1.0' in data"]
       interval: 5s
@@ -262,6 +282,7 @@ services:
     mem_limit: 144m
     environment:
       <<: *catalog-env
+      RABBITMQ_URL: amqp://${BT3_RABBITMQ_USER:-bt3_mq}:${BT3_RABBITMQ_PASSWORD:?Set BT3_RABBITMQ_PASSWORD}@rabbitmq:5672/bt3
       DB_POOL_SIZE: "2"
       DB_MAX_OVERFLOW: "1"
       METRICS_PORT: "9103"
@@ -270,6 +291,7 @@ services:
     depends_on:
       catalog-migrate: {condition: service_completed_successfully}
       redis-critical: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; data=urlopen('http://127.0.0.1:9103/metrics', timeout=2).read(); assert b'bt3_catalog_worker_alive 1.0' in data"]
       interval: 5s
@@ -343,6 +365,7 @@ services:
 volumes:
   bt3_pgdata:
   bt3_redis_critical:
+  bt3_rabbitmq:
 
 networks:
   bt3_internal:
