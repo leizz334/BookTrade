@@ -33,7 +33,7 @@ from bt_common.telemetry import emit
 
 from .config import get_settings
 from .models import OrderInboxMessage, OrderOutboxEvent, SagaOperation, SagaStatus
-from .service import handle_order_reply, recover_next_inflight_saga
+from .service import OrderService, handle_order_reply, recover_next_inflight_saga
 
 logger = logging.getLogger("booktrade.order.worker")
 ORDER_REPLIES_CONSUMER = "order.replies"
@@ -66,6 +66,8 @@ async def _maintenance_loop(
     stop: asyncio.Event,
 ) -> None:
     s = get_settings()
+    order_service = OrderService()
+    last_expiry_scan = 0.0
     last_metrics_scan = 0.0
     while not stop.is_set():
         did_work = False
@@ -81,6 +83,19 @@ async def _maintenance_loop(
                 did_work = True
 
             now = time.monotonic()
+            if now - last_expiry_scan >= s.ORDER_EXPIRY_INTERVAL_SECONDS:
+                last_expiry_scan = now
+                expired = 0
+                while expired < 50 and not stop.is_set():
+                    async with sessions() as session:
+                        delay = await order_service.cancel_next_expired(session)
+                    if delay is None:
+                        break
+                    expired += 1
+                    did_work = True
+                if expired:
+                    emit("order.worker.orders_expired", service="order", count=expired)
+
             if now - last_metrics_scan >= 10.0:
                 last_metrics_scan = now
                 async with sessions() as session:

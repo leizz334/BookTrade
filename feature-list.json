@@ -629,7 +629,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "085643bd44f68e1f4fa5fee85db68f4040fe9b78",
       "verification": "services/order/service.py (persist-first saga_operations TX1 -> zero-lock sync POST /internal/v1/reservations -> fast-path 201 official orders+order_items / explicit 404/403/409 rejection without polluting orders / unknown timeout/5xx 202 PROCESSING without blind compensation -> order-worker bounded GET /reservations/{rid} probe & retry or safe cancel-tombstone abandonment + BLOCKED alert gauge) + frontend minimal 202 PROCESSING/FAILED compat (schema.d.ts, lib/orders.ts, CheckoutPanel.vue keeping idempotency key on 202, OrderDetailView.vue bounded exponential backoff polling & key release on settlement, OrdersView.vue) verified: tests/bt3/test_m3_t2_order_saga_and_recovery.py 2/2 passed (48.02s: 201/200/409 fast path, 8-way same-key race, 10-way concurrent anti-oversell stock=0:5, 404/403/409 explicit rejections & GET FAILED view, Order crash after reserve recovery to PENDING_PAYMENT, real inventory-api stop -> 202 zero blind release -> restart auto-heal, abandonment cancel tombstone CANCELLED:RELEASED). Frontend typecheck/lint/build & Vitest 8 files / 39 passed; Ruff, validate_release, release_check passed."
     },
     {
@@ -639,9 +639,10 @@
       "depends_on": [
         "BT3-M3-T2"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/order/service.py & worker.py (single-TX Payment Pivot PAID + OrderPayment + CommitReservation RABBITMQ Outbox without PAYMENT_PROCESSING, FOR UPDATE mutual exclusion across confirm_payment / cancel_order / cancel_next_expired, in-flight PROCESSING buyer cancel emitting ReleaseReservation tombstone, periodic order expiry scanner) verified: tests/bt3/test_m3_t3_pivot_payment_cancel_expiry.py 2/2 passed (57.49s: Payment Pivot commits 200 PAID during real RabbitMQ stop, duplicate txn_id 200 idempotency, txn_id cross-order 409 conflict, amount mismatch 409, paid-order cancel 409, RabbitMQ restart auto-converging Inventory RESERVED->COMMITTED & Order COMPLETED:COMMITTED, 4-order concurrent Payment-vs-Cancel single winner, 6-way concurrent cancel single return, Order-owned expiry 409+auto-cancel release, in-flight cancel tombstone blocking late reserve 409 RESERVATION_CANCELLED, stock conservation diff=0). Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M3-T4",
@@ -650,7 +651,7 @@
       "depends_on": [
         "BT3-M3-T3"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },

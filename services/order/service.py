@@ -21,24 +21,27 @@ from hmac import digest
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
-from sqlalchemy import DateTime, func, select
+from sqlalchemy import DateTime, func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bt_common.auth_verify import AuthenticatedActor, require_owner_or_admin
 from bt_common.errors import (
     IdempotencyConflict,
+    InsufficientPermission,
     InsufficientStock,
     ListingInactive,
     ListingNotFound,
+    OrderExpired,
     OrderNotFound,
     OrderStateConflict,
+    PaymentAmountMismatch,
     PaymentTxnConflict,
     SelfPurchase,
-    UpstreamUnavailable,
 )
 from bt_common.http_client import InternalClientError, InternalHTTPClient, TimeoutProfile
 from bt_common.messaging import (
+    ROUTING_COMMIT_RESERVATION,
     ROUTING_RELEASE_RESERVATION,
     ROUTING_RESERVATION_COMMITTED,
     ROUTING_RESERVATION_RELEASED,
@@ -150,25 +153,96 @@ def raise_for_reservation_failure(failure_code: str | None) -> None:
     raise OrderStateConflict()
 
 
-def _enqueue_release_command(session: AsyncSession, saga: SagaOperation, *, reason: str) -> None:
+def _enqueue_release_command(
+    session: AsyncSession,
+    *,
+    reservation_id: UUID,
+    order_uid: UUID,
+    buyer_uid: UUID,
+    listing_uid: UUID,
+    quantity: int,
+    reason: str,
+    flash_activity_uid: UUID | None = None,
+) -> None:
     enqueue_rabbitmq_event(
         session,
         OrderOutboxEvent,
         routing_key=ROUTING_RELEASE_RESERVATION,
         event_type=ROUTING_RELEASE_RESERVATION,
         producer="order",
-        aggregate_id=saga.order_uid,
+        aggregate_id=order_uid,
         kind="COMMAND",
         payload={
-            "reservation_id": str(saga.reservation_id),
-            "order_uid": str(saga.order_uid),
-            "buyer_uid": str(saga.buyer_uid),
-            "listing_uid": str(saga.listing_uid),
-            "quantity": int(saga.quantity),
-            "flash_activity_uid": None,
+            "reservation_id": str(reservation_id),
+            "order_uid": str(order_uid),
+            "buyer_uid": str(buyer_uid),
+            "listing_uid": str(listing_uid),
+            "quantity": int(quantity),
+            "flash_activity_uid": str(flash_activity_uid) if flash_activity_uid is not None else None,
             "reason": reason,
         },
     )
+
+
+def _enqueue_commit_command(
+    session: AsyncSession,
+    *,
+    reservation_id: UUID,
+    order_uid: UUID,
+    txn_id: str,
+    listing_uid: UUID,
+    quantity: int,
+    flash_activity_uid: UUID | None = None,
+) -> None:
+    enqueue_rabbitmq_event(
+        session,
+        OrderOutboxEvent,
+        routing_key=ROUTING_COMMIT_RESERVATION,
+        event_type=ROUTING_COMMIT_RESERVATION,
+        producer="order",
+        aggregate_id=order_uid,
+        kind="COMMAND",
+        payload={
+            "reservation_id": str(reservation_id),
+            "order_uid": str(order_uid),
+            "txn_id": txn_id,
+            "listing_uid": str(listing_uid),
+            "quantity": int(quantity),
+            "flash_activity_uid": str(flash_activity_uid) if flash_activity_uid is not None else None,
+        },
+    )
+
+
+async def _ensure_order_saga(
+    session: AsyncSession,
+    order: Order,
+    item: OrderItem,
+) -> SagaOperation:
+    saga = (
+        await session.execute(select(SagaOperation).where(SagaOperation.order_uid == order.uid).with_for_update())
+    ).scalar_one_or_none()
+    if saga is not None:
+        return saga
+    rid = reservation_id_for_order(order.uid)
+    saga = SagaOperation(
+        saga_id=uuid4(),
+        order_uid=order.uid,
+        reservation_id=rid,
+        kind=SagaKind.FLASH_ORDER if order.flash_activity_uid is not None else SagaKind.ORDINARY_ORDER,
+        buyer_uid=order.buyer_uid,
+        idempotency_key=order.idempotency_key,
+        listing_uid=item.listing_uid,
+        quantity=item.quantity,
+        request_hash=order.request_hash,
+        status=SagaStatus.ACTIVE_ORDER,
+        step=SagaStep.RESERVED,
+        settlement_state=SettlementState.NONE,
+        created_at=order.created_at,
+        updated_at=order.update_at,
+    )
+    session.add(saga)
+    await session.flush()
+    return saga
 
 
 async def finalize_reserved_saga(
@@ -195,7 +269,15 @@ async def finalize_reserved_saga(
             saga.settlement_state = SettlementState.PENDING_RELEASE
             saga.next_retry_at = now + timedelta(seconds=get_settings().SAGA_RECOVERY_LEASE_SECONDS)
             saga.updated_at = now
-            _enqueue_release_command(session, saga, reason="cancelled_during_reserve")
+            _enqueue_release_command(
+                session,
+                reservation_id=saga.reservation_id,
+                order_uid=saga.order_uid,
+                buyer_uid=saga.buyer_uid,
+                listing_uid=saga.listing_uid,
+                quantity=saga.quantity,
+                reason="cancelled_during_reserve",
+            )
         view = saga_order_view(saga)
         await session.commit()
         return view, 202 if saga.status == SagaStatus.IN_FLIGHT else 200
@@ -357,7 +439,15 @@ async def recover_next_inflight_saga(
                 delay = min(30, 2 * (2 ** max(0, claimed_attempts - 1)))
                 saga.next_retry_at = now + timedelta(seconds=delay)
                 saga.updated_at = now
-                _enqueue_release_command(session, saga, reason="saga_compensation_retry")
+                _enqueue_release_command(
+                    session,
+                    reservation_id=saga.reservation_id,
+                    order_uid=saga.order_uid,
+                    buyer_uid=saga.buyer_uid,
+                    listing_uid=saga.listing_uid,
+                    quantity=saga.quantity,
+                    reason="saga_compensation_retry",
+                )
         return True
 
     # Step is RESERVING: probe authoritative reservation state via safe GET first!
@@ -474,7 +564,15 @@ async def recover_next_inflight_saga(
                 saga.next_retry_at = now + timedelta(seconds=s.SAGA_RECOVERY_LEASE_SECONDS)
                 saga.last_error = "abandoned_tombstone_sent"
                 saga.updated_at = now
-                _enqueue_release_command(session, saga, reason="saga_timeout_abandon")
+                _enqueue_release_command(
+                    session,
+                    reservation_id=saga.reservation_id,
+                    order_uid=saga.order_uid,
+                    buyer_uid=saga.buyer_uid,
+                    listing_uid=saga.listing_uid,
+                    quantity=saga.quantity,
+                    reason="saga_timeout_abandon",
+                )
         return True
 
     # 5xx on GET probe -> backoff
@@ -745,8 +843,194 @@ class OrderService:
         require_owner_or_admin(actor, saga.buyer_uid)
         return saga_order_view(saga)
 
-    async def cancel_order(self, *args, **kwargs):
-        raise UpstreamUnavailable("Order cancellation activates in BT3-M3-T3", "order_writes_disabled")
+    async def _cancel_locked_order(
+        self,
+        order: Order,
+        item: OrderItem,
+        session: AsyncSession,
+        *,
+        reason: str,
+    ) -> None:
+        now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        order.status = OrderStatus.CANCELLED
+        order.update_at = now
+        saga = await _ensure_order_saga(session, order, item)
+        saga.status = SagaStatus.ACTIVE_ORDER
+        saga.step = SagaStep.RELEASING
+        saga.settlement_state = SettlementState.PENDING_RELEASE
+        saga.next_retry_at = None
+        saga.updated_at = now
+        _enqueue_release_command(
+            session,
+            reservation_id=saga.reservation_id,
+            order_uid=order.uid,
+            buyer_uid=order.buyer_uid,
+            listing_uid=item.listing_uid,
+            quantity=item.quantity,
+            flash_activity_uid=order.flash_activity_uid,
+            reason=reason,
+        )
+        await session.flush()
 
-    async def confirm_payment(self, *args, **kwargs):
-        raise UpstreamUnavailable("Payment Pivot activates in BT3-M3-T3", "order_writes_disabled")
+    async def cancel_order(self, uid: UUID, session: AsyncSession, *, actor: AuthenticatedActor) -> OrderModel:
+        """Buyer cancellation mutually exclusive with payment & expiry on order_db row lock."""
+        row = (
+            await session.execute(LOCKED_ORDERS.where(Order.uid == uid, Order.buyer_uid == actor.uid))
+        ).one_or_none()
+        if row is not None:
+            order, item = row
+            if order.status == OrderStatus.CANCELLED:
+                result = order_response(order, item)
+                await session.commit()
+                return result
+            if order.status != OrderStatus.PENDING_PAYMENT:
+                await session.rollback()
+                raise OrderStateConflict()
+            await self._cancel_locked_order(order, item, session, reason="buyer_cancelled")
+            result = order_response(order, item)
+            await session.commit()
+            emit("order.cancelled", service="order", order_id=order.uid, reason="buyer_cancelled")
+            return result
+
+        # Check whether an official order exists for another buyer (403) before falling back to saga_operations.
+        existing_ord = (await session.execute(select(Order.uid).where(Order.uid == uid))).scalar_one_or_none()
+        if existing_ord is not None:
+            await session.rollback()
+            raise InsufficientPermission()
+
+        saga = (
+            await session.execute(select(SagaOperation).where(SagaOperation.order_uid == uid).with_for_update())
+        ).scalar_one_or_none()
+        if saga is None:
+            await session.rollback()
+            raise OrderNotFound()
+        if saga.buyer_uid != actor.uid:
+            await session.rollback()
+            raise InsufficientPermission()
+        if saga.status == SagaStatus.CANCELLED:
+            view = saga_order_view(saga)
+            await session.commit()
+            return view
+        if saga.status == SagaStatus.FAILED:
+            await session.rollback()
+            raise OrderStateConflict()
+
+        # In-flight PROCESSING order cancel: record cancel intent & emit ReleaseReservation tombstone!
+        now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        if saga.step != SagaStep.CANCEL_REQUESTED:
+            saga.step = SagaStep.CANCEL_REQUESTED
+            saga.settlement_state = SettlementState.PENDING_RELEASE
+            saga.next_retry_at = now + timedelta(seconds=5)
+            saga.updated_at = now
+            _enqueue_release_command(
+                session,
+                reservation_id=saga.reservation_id,
+                order_uid=saga.order_uid,
+                buyer_uid=saga.buyer_uid,
+                listing_uid=saga.listing_uid,
+                quantity=saga.quantity,
+                reason="buyer_cancelled_inflight",
+            )
+        view = saga_order_view(saga)
+        await session.commit()
+        emit("order.inflight_cancel_requested", service="order", order_id=uid, reservation_id=saga.reservation_id)
+        return view
+
+    async def cancel_next_expired(self, session: AsyncSession) -> float | None:
+        """Order-owned automatic expiry adjudication (SKIP LOCKED, emits ReleaseReservation Outbox)."""
+        query = (
+            LOCKED_ORDERS.where(
+                Order.status == literal_column("'PENDING_PAYMENT'"),
+                Order.expires_at <= func.statement_timestamp(),
+            )
+            .order_by(Order.expires_at, Order.uid)
+            .limit(1)
+            .with_for_update(of=Order, skip_locked=True)
+        )
+        row = (await session.execute(query)).one_or_none()
+        if row is None:
+            return None
+        order, item = row
+        await self._cancel_locked_order(order, item, session, reason="order_expired")
+        delay = (order.update_at - order.expires_at).total_seconds()
+        await session.commit()
+        emit("order.expired", service="order", order_id=order.uid, delay_seconds=round(delay, 3))
+        return delay
+
+    async def confirm_payment(self, data: SimulatedPaymentModel, session: AsyncSession) -> PaymentReceipt:
+        """Payment Pivot Transaction (NO PAYMENT_PROCESSING): PAID + OrderPayment + CommitReservation Outbox."""
+        row = (await session.execute(LOCKED_ORDERS.where(Order.uid == data.order_uid))).one_or_none()
+        if row is None:
+            saga = (
+                await session.execute(select(SagaOperation.status).where(SagaOperation.order_uid == data.order_uid))
+            ).scalar_one_or_none()
+            await session.rollback()
+            if saga is not None:
+                raise OrderStateConflict()
+            raise OrderNotFound()
+        order, item = row
+
+        prior = await session.get(OrderPayment, data.txn_id)
+        if prior is not None:
+            receipt = payment_receipt(prior, data)
+            await session.commit()
+            return receipt
+
+        if order.status != OrderStatus.PENDING_PAYMENT:
+            await session.rollback()
+            raise OrderStateConflict()
+
+        now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        if now >= order.expires_at:
+            await session.rollback()
+            raise OrderExpired()
+        if data.amount_cents != item.total_cents:
+            await session.rollback()
+            raise PaymentAmountMismatch()
+
+        claim = (
+            pg_insert(OrderPayment.__table__)
+            .values(
+                txn_id=data.txn_id,
+                order_uid=data.order_uid,
+                amount_cents=data.amount_cents,
+                paid_at=now,
+            )
+            .on_conflict_do_nothing(index_elements=[OrderPayment.txn_id])
+            .returning(OrderPayment.txn_id)
+        )
+        if (await session.execute(claim)).scalar_one_or_none() is None:
+            existing_pay = await session.get_one(OrderPayment, data.txn_id)
+            receipt = payment_receipt(existing_pay, data)
+            await session.commit()
+            return receipt
+
+        order.status = OrderStatus.PAID
+        order.update_at = now
+        saga = await _ensure_order_saga(session, order, item)
+        saga.status = SagaStatus.ACTIVE_ORDER
+        saga.step = SagaStep.COMMITTING
+        saga.settlement_state = SettlementState.PENDING_COMMIT
+        saga.next_retry_at = None
+        saga.updated_at = now
+        _enqueue_commit_command(
+            session,
+            reservation_id=saga.reservation_id,
+            order_uid=order.uid,
+            txn_id=data.txn_id,
+            listing_uid=item.listing_uid,
+            quantity=item.quantity,
+            flash_activity_uid=order.flash_activity_uid,
+        )
+        await session.flush()
+        payment = await session.get_one(OrderPayment, data.txn_id)
+        receipt = payment_receipt(payment, data)
+        await session.commit()
+        emit(
+            "order.payment.pivot_committed",
+            service="order",
+            order_id=order.uid,
+            reservation_id=saga.reservation_id,
+            txn_id=data.txn_id,
+        )
+        return receipt
