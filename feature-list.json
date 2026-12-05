@@ -606,7 +606,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "7a3b22ca2499c9bd7efb4a97b2b6340f30a0b28f",
       "verification": "scripts/bt3_migrate_snapshot.py (REPEATABLE READ READ ONLY snapshot extraction, Fail-Stop preflight on open outbox_events & inflight flash_requests, ON CONFLICT DO NOTHING zero-overwrite 3-service import via isolated non-superuser roles, strict row/SUM(total_cents)/SUM(amount_cents)/4x inventory conservation/projection SHA-256 fingerprint reconciliation) + Nginx gateway cutover (listings/orders/flash-sales -> trade-api, root fallback 404) + Catalog TRADE_INTERNAL_BASE_URL -> trade-api + safe retirement of compat-api/compat-migrate + services/trade/flash/maintenance.py Decimal->int fix verified: unbroken tests/bt3/ 31/31 passed in 342.90s (covering compat-api removal, migration fail-stop/idempotency/reconciliation, catalog-down & trade-down fault isolation, 12-way order storm, and systematic reuse of monolith 194-test scenarios including auth rate-limit/401 matrix, catalog ISBN/tags/cache, 8-way same-key order race, 6-way cancel, cancel-vs-payment race, trade-worker expiry, and flash Outbox return & generation recovery). Live projections_cli reconcile ok=true; monolith/release non-DB 34 passed/1 skipped; frontend typecheck/lint/38 Vitest passed; all 4 Alembic offline SQL chains passed; Ruff, validate_release, full-history release_check (2928 objects, 0 findings) passed. Live 11-container RSS 811.27 MiB / 1920 MiB (WSL 4.4 GiB available), PG idle app conns=11 post-regression (7 cold) / max_connections=150, 8 adaptive-rag containers healthy, BookTrade-Demo Disabled. See docs/reports/bt3/BT3-M2-closeout-report.md."
     },
     {
