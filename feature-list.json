@@ -12,7 +12,8 @@
     "RELEASE-FREEZE",
     "BT3-M0",
     "BT3-M1",
-    "BT3-M2"
+    "BT3-M2",
+    "BT3-M3"
   ],
   "milestones": [
     {
@@ -614,9 +615,10 @@
       "milestone": "BT3-M3",
       "title": "数据拆分、读投影下沉与库存预留账本",
       "depends_on": [],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/inventory (inventory_db / bt3_inventory, independent InventoryBase MetaData, Alembic bt3_inventory_0001 online & offline 169-line DDL, versioned read projections & deletion barrier, M3-M4 fail-closed flash write gate + live public read, idempotent inventory_reservations ledger with per-reservation pg_advisory_xact_lock & cancel_tombstone, inventory-worker RabbitMQ projections/commands Inbox + reply Outbox + stale reservation gauge) + services/order (order_db / bt3_order, independent OrderBase MetaData, Alembic bt3_order_0001 online & offline 119-line DDL preserving strict orders constraints + independent saga_operations table, order-worker reply Inbox & Outbox relay, gated ORDER_WRITES_ENABLED during T1) + scripts/bt3_migrate_trade_split.py verified: tests/bt3/test_m3_t1_split_and_ledger.py 3/3 passed (4 cross-DB denials, strict orders CHECK/NOT NULL rejection of PROCESSING & NULL expires_at, cancel tombstone blocking late reserve 409 RESERVATION_CANCELLED, 6-way same-ID race single deduction, 10-way concurrent reserve against stock=3 zero oversell, duplicate commit & duplicate release idempotency, inventory conservation diff=0, trade_db split migration Fail-Stop preflight on open outbox/inflight flash + zero-overwrite repeat + 1:1 cross-DB parity). Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M3-T2",

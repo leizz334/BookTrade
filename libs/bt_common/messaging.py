@@ -38,6 +38,10 @@ DLX_EXCHANGE = "bt3.dlx"
 ROUTING_USER_UPSERTED = "user.upserted.v1"
 ROUTING_BOOK_UPSERTED = "book.upserted.v1"
 ROUTING_BOOK_DELETED = "book.deleted.v1"
+ROUTING_COMMIT_RESERVATION = "inventory.commit_reservation.v1"
+ROUTING_RELEASE_RESERVATION = "inventory.release_reservation.v1"
+ROUTING_RESERVATION_COMMITTED = "inventory.reservation_committed.v1"
+ROUTING_RESERVATION_RELEASED = "inventory.reservation_released.v1"
 
 TRADE_PROJECTIONS_QUEUE = "bt3.trade.projections"
 TRADE_PROJECTIONS_DLQ = "bt3.trade.projections.dlq"
@@ -45,6 +49,28 @@ TRADE_PROJECTIONS_ROUTING_KEYS = (
     ROUTING_BOOK_UPSERTED,
     ROUTING_BOOK_DELETED,
     ROUTING_USER_UPSERTED,
+)
+
+INVENTORY_PROJECTIONS_QUEUE = "bt3.inventory.projections"
+INVENTORY_PROJECTIONS_DLQ = "bt3.inventory.projections.dlq"
+INVENTORY_PROJECTIONS_ROUTING_KEYS = (
+    ROUTING_BOOK_UPSERTED,
+    ROUTING_BOOK_DELETED,
+    ROUTING_USER_UPSERTED,
+)
+
+INVENTORY_COMMANDS_QUEUE = "bt3.inventory.commands"
+INVENTORY_COMMANDS_DLQ = "bt3.inventory.commands.dlq"
+INVENTORY_COMMANDS_ROUTING_KEYS = (
+    ROUTING_COMMIT_RESERVATION,
+    ROUTING_RELEASE_RESERVATION,
+)
+
+ORDER_REPLIES_QUEUE = "bt3.order.replies"
+ORDER_REPLIES_DLQ = "bt3.order.replies.dlq"
+ORDER_REPLIES_ROUTING_KEYS = (
+    ROUTING_RESERVATION_COMMITTED,
+    ROUTING_RESERVATION_RELEASED,
 )
 
 DEFAULT_CLAIM_LEASE = timedelta(seconds=30)
@@ -203,7 +229,7 @@ async def declare_service_queue(
 
 
 async def declare_bt3_topology(channel: AbstractChannel) -> dict[str, AbstractExchange]:
-    """Idempotently declare frozen BT3 durable exchanges and baseline projection queues."""
+    """Idempotently declare frozen BT3 durable exchanges and service queues."""
     events = await channel.declare_exchange(EVENTS_EXCHANGE, ExchangeType.TOPIC, durable=True)
     commands = await channel.declare_exchange(COMMANDS_EXCHANGE, ExchangeType.DIRECT, durable=True)
     dlx = await channel.declare_exchange(DLX_EXCHANGE, ExchangeType.DIRECT, durable=True)
@@ -213,6 +239,27 @@ async def declare_bt3_topology(channel: AbstractChannel) -> dict[str, AbstractEx
         exchange_name=EVENTS_EXCHANGE,
         routing_keys=TRADE_PROJECTIONS_ROUTING_KEYS,
         dlq_name=TRADE_PROJECTIONS_DLQ,
+    )
+    await declare_service_queue(
+        channel,
+        queue_name=INVENTORY_PROJECTIONS_QUEUE,
+        exchange_name=EVENTS_EXCHANGE,
+        routing_keys=INVENTORY_PROJECTIONS_ROUTING_KEYS,
+        dlq_name=INVENTORY_PROJECTIONS_DLQ,
+    )
+    await declare_service_queue(
+        channel,
+        queue_name=INVENTORY_COMMANDS_QUEUE,
+        exchange_name=COMMANDS_EXCHANGE,
+        routing_keys=INVENTORY_COMMANDS_ROUTING_KEYS,
+        dlq_name=INVENTORY_COMMANDS_DLQ,
+    )
+    await declare_service_queue(
+        channel,
+        queue_name=ORDER_REPLIES_QUEUE,
+        exchange_name=EVENTS_EXCHANGE,
+        routing_keys=ORDER_REPLIES_ROUTING_KEYS,
+        dlq_name=ORDER_REPLIES_DLQ,
     )
     return {
         EVENTS_EXCHANGE: events,
