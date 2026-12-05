@@ -103,7 +103,7 @@ def test_internal_httpx_client_works_on_private_network():
         "async def main():\n"
         "  async with httpx.AsyncClient(base_url='http://catalog-api:8000') as raw:\n"
         "    assert (await raw.get('/internal/v1/catalog/books')).status_code == 401\n"
-        "  c = InternalHTTPClient(caller_service='trade', target_service='catalog',\n"
+        "  c = InternalHTTPClient(caller_service='inventory', target_service='catalog',\n"
         "      base_url='http://catalog-api:8000', internal_secret=os.environ['INTERNAL_SERVICE_SECRET'])\n"
         "  try:\n"
         "    r = await c.get('/internal/v1/catalog/books')\n"
@@ -112,7 +112,7 @@ def test_internal_httpx_client_works_on_private_network():
         "    await c.aclose()\n"
         "asyncio.run(main())\n"
     )
-    res = _run([*WSL, "docker", "exec", "booktrade-bt3-trade-api-1", "python", "-c", code])
+    res = _run([*WSL, "docker", "exec", "booktrade-bt3-inventory-api-1", "python", "-c", code])
     assert res.returncode == 0
 
 
@@ -121,13 +121,14 @@ def test_gateway_smoke_and_dynamic_dns_recovery_on_container_recreate():
         assert client.get("/api/v1/auth/openapi.json").status_code == 200
         assert client.get("/api/v1/books/openapi.json").status_code == 200
         assert client.get("/api/v1/listings/openapi.json").status_code == 200
+        assert client.get("/api/v1/orders/openapi.json").status_code == 200
         assert client.get("/api/v1/books/popular").status_code == 200
         assert client.get("/api/v1/listings/").status_code == 200
-        # Retired compat fallback returns 404 on unknown root paths.
+        # Retired compat/trade fallback returns 404 on unknown root paths.
         assert client.get("/").status_code == 404
 
-    # Dynamic DNS recovery when trade-api is recreated with a new container & IP (gateway NOT restarted).
-    old_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-trade-api-1"]).stdout.strip()[:12]
+    # Dynamic DNS recovery when inventory-api is recreated with a new container & IP (gateway NOT restarted).
+    old_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-inventory-api-1"]).stdout.strip()[:12]
     repo = _run([*WSL, "wslpath", "-a", ROOT.as_posix()]).stdout.strip()
     _run(
         [
@@ -145,17 +146,17 @@ def test_gateway_smoke_and_dynamic_dns_recovery_on_container_recreate():
             "--force-recreate",
             "--no-deps",
             "--wait",
-            "trade-api",
+            "inventory-api",
         ]
     )
-    new_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-trade-api-1"]).stdout.strip()[:12]
+    new_id = _run([*WSL, "docker", "inspect", "-f", "{{.Id}}", "booktrade-bt3-inventory-api-1"]).stdout.strip()[:12]
     assert new_id != old_id
     recovered = False
     with httpx.Client(base_url=GATEWAY_URL, timeout=3.0) as client:
         for _ in range(12):
             r = client.get("/api/v1/listings/")
-            if r.status_code == 200 and r.headers.get("x-service-name") == "trade":
+            if r.status_code == 200 and r.headers.get("x-service-name") == "inventory":
                 recovered = True
                 break
             time.sleep(0.5)
-    assert recovered, "Gateway did not recover after trade-api recreate"
+    assert recovered, "Gateway did not recover after inventory-api recreate"

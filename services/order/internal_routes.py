@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,8 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bt_common.internal_auth import require_internal_service
 
 from .config import get_settings
-from .db import get_session
+from .db import get_session, get_session_factory
 from .models import Order, OrderItem, OrderPayment, SagaOperation
+from .reconciliation import reconcile_sagas_and_inventory, redrive_stuck_settlements
 from .schemas import SagaOperationView
 
 internal_order_router = APIRouter(prefix="/internal/v1", include_in_schema=False)
@@ -82,3 +83,37 @@ async def get_sagas_summary(
         "saga_status_counts": saga_status_counts,
         "settlement_counts": settlement_counts,
     }
+
+
+@internal_order_router.get("/reconciliation")
+async def internal_reconcile(
+    request: Request,
+    stale_threshold_seconds: int = Query(default=1200, ge=0, le=86400 * 30),
+    _caller: str = require_internal_service(
+        lambda: get_settings().INTERNAL_SERVICE_SECRET,
+        allowed_services=ALLOWED_CALLERS,
+    ),
+):
+    """Cross-service Order <-> Inventory Saga & conservation reconciliation via internal RPC."""
+    return await reconcile_sagas_and_inventory(
+        get_session_factory(),
+        request.app.state.inventory_client,
+        stale_threshold_seconds=stale_threshold_seconds,
+    )
+
+
+@internal_order_router.post("/sagas/redrive-settlements")
+async def internal_redrive_settlements(
+    request: Request,
+    min_age_seconds: int = Query(default=15, ge=0, le=86400),
+    _caller: str = require_internal_service(
+        lambda: get_settings().INTERNAL_SERVICE_SECRET,
+        allowed_services=ALLOWED_CALLERS,
+    ),
+):
+    """Re-drive stuck PENDING_COMMIT / PENDING_RELEASE settlements or escalate to BLOCKED."""
+    return await redrive_stuck_settlements(
+        get_session_factory(),
+        request.app.state.inventory_client,
+        min_age_seconds=min_age_seconds,
+    )

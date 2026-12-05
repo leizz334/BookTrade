@@ -229,17 +229,10 @@ async def declare_service_queue(
 
 
 async def declare_bt3_topology(channel: AbstractChannel) -> dict[str, AbstractExchange]:
-    """Idempotently declare frozen BT3 durable exchanges and service queues."""
+    """Idempotently declare frozen BT3 4-service durable exchanges and service queues."""
     events = await channel.declare_exchange(EVENTS_EXCHANGE, ExchangeType.TOPIC, durable=True)
     commands = await channel.declare_exchange(COMMANDS_EXCHANGE, ExchangeType.DIRECT, durable=True)
     dlx = await channel.declare_exchange(DLX_EXCHANGE, ExchangeType.DIRECT, durable=True)
-    await declare_service_queue(
-        channel,
-        queue_name=TRADE_PROJECTIONS_QUEUE,
-        exchange_name=EVENTS_EXCHANGE,
-        routing_keys=TRADE_PROJECTIONS_ROUTING_KEYS,
-        dlq_name=TRADE_PROJECTIONS_DLQ,
-    )
     await declare_service_queue(
         channel,
         queue_name=INVENTORY_PROJECTIONS_QUEUE,

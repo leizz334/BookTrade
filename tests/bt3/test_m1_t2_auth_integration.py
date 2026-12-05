@@ -124,8 +124,10 @@ def test_private_key_isolation_and_auth_worker_probe():
     for container in (
         "booktrade-bt3-catalog-api-1",
         "booktrade-bt3-catalog-worker-1",
-        "booktrade-bt3-trade-api-1",
-        "booktrade-bt3-trade-worker-1",
+        "booktrade-bt3-inventory-api-1",
+        "booktrade-bt3-inventory-worker-1",
+        "booktrade-bt3-order-api-1",
+        "booktrade-bt3-order-worker-1",
         "booktrade-bt3-auth-worker-1",
     ):
         res = _run(
@@ -263,12 +265,12 @@ def test_auth_ed25519_lifecycle_me_aggregation_and_refresh_rotation():
             assert client.post("/api/v1/auth/refresh_token", headers={"Authorization": f"Bearer {refresh}"}).status_code == 401
         finally:
             if listing_uid:
-                _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM listings WHERE uid = '{listing_uid}';", check=False)
+                _pg_exec("bt3_inventory", "inventory_db", "BT3_INVENTORY_DB_PASSWORD", f"DELETE FROM listings WHERE uid = '{listing_uid}';", check=False)
             if book_uid:
-                _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM book_catalog_projection WHERE book_uid = '{book_uid}';", check=False)
+                _pg_exec("bt3_inventory", "inventory_db", "BT3_INVENTORY_DB_PASSWORD", f"DELETE FROM book_catalog_projection WHERE book_uid = '{book_uid}';", check=False)
                 _pg_exec("bt3_catalog", "catalog_db", "BT3_CATALOG_DB_PASSWORD", f"DELETE FROM books WHERE uid = '{book_uid}';", check=False)
             for uid in created_uids:
-                _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM seller_projection WHERE user_uid = '{uid}';", check=False)
+                _pg_exec("bt3_inventory", "inventory_db", "BT3_INVENTORY_DB_PASSWORD", f"DELETE FROM seller_projection WHERE user_uid = '{uid}';", check=False)
             _cleanup_users(*created_uids)
 
 

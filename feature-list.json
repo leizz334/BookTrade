@@ -641,7 +641,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "277abc8ff50b5dacac8f544d34fe0317d6b1b267",
       "verification": "services/order/service.py & worker.py (single-TX Payment Pivot PAID + OrderPayment + CommitReservation RABBITMQ Outbox without PAYMENT_PROCESSING, FOR UPDATE mutual exclusion across confirm_payment / cancel_order / cancel_next_expired, in-flight PROCESSING buyer cancel emitting ReleaseReservation tombstone, periodic order expiry scanner) verified: tests/bt3/test_m3_t3_pivot_payment_cancel_expiry.py 2/2 passed (57.49s: Payment Pivot commits 200 PAID during real RabbitMQ stop, duplicate txn_id 200 idempotency, txn_id cross-order 409 conflict, amount mismatch 409, paid-order cancel 409, RabbitMQ restart auto-converging Inventory RESERVED->COMMITTED & Order COMPLETED:COMMITTED, 4-order concurrent Payment-vs-Cancel single winner, 6-way concurrent cancel single return, Order-owned expiry 409+auto-cancel release, in-flight cancel tombstone blocking late reserve 409 RESERVATION_CANCELLED, stock conservation diff=0). Ruff, validate_release, release_check passed."
     },
     {
@@ -651,9 +651,10 @@
       "depends_on": [
         "BT3-M3-T3"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/order/reconciliation.py & reconcile_cli.py (read-only cross-service Order<->Inventory reconciliation + stuck PENDING_COMMIT/PENDING_RELEASE redrive & BLOCKED escalation, zero cross-DB SQL) + 4-service Nginx gateway cutover (bt3_inventory->inventory-api, bt3_order->order-api) + Catalog TRADE_INTERNAL_BASE_URL->inventory-api + RabbitMQ topology cleanup + safe retirement of trade-migrate/trade-api/trade-worker verified: tests/bt3/test_m3_t4_cutover_reconciliation_and_faults.py 3/3 passed (61.54s); full unbroken tests/bt3/ 34 passed, 7 skipped (410.57s; skips strictly retired trade-api tests & M3-gated flash write admission); live projections_cli reconcile & order reconcile_cli reconcile ok=true (0 dangling, 0 conservation diffs); all 5 Alembic offline SQL chains (285/61/104/169/119 lines) passed; monolith/release non-DB 34 passed/1 skipped; frontend typecheck/lint/build & 8 files / 39 Vitest passed; Ruff, validate_release, release_check passed. Live 13-container RSS 967.63 MiB / 2224 MiB (43.5%, WSL 4.2 GiB available), PG app conns 18 / 44 cap / 150 max, 0 trade-*/compat-* containers, 8 adaptive-rag containers healthy, BookTrade-Demo Disabled. See docs/reports/bt3/BT3-M3-closeout-report.md."
     },
     {
       "id": "BT3-M4-T1",

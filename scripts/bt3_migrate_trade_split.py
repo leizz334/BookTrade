@@ -550,6 +550,7 @@ def _load_bt3_env_in_wsl() -> dict[str, str]:
         check=True,
         capture_output=True,
         encoding="utf-8",
+        errors="replace",
     ).stdout
     env: dict[str, str] = {}
     for line in out.splitlines():
@@ -561,12 +562,6 @@ def _load_bt3_env_in_wsl() -> dict[str, str]:
 
 def _run_inside_inventory_container(verify_only: bool) -> int:
     """Execute this script inside booktrade-bt3-inventory-api-1 over bt3_internal."""
-    repo_wsl = subprocess.run(
-        [*WSL, "wslpath", "-a", ROOT.as_posix()],
-        check=True,
-        capture_output=True,
-        encoding="utf-8",
-    ).stdout.strip()
     env = _load_bt3_env_in_wsl()
     trade_dsn = f"postgresql://bt3_trade:{env['BT3_TRADE_DB_PASSWORD']}@postgres:5432/trade_db"
     inv_dsn = f"postgresql://bt3_inventory:{env['BT3_INVENTORY_DB_PASSWORD']}@postgres:5432/inventory_db"
@@ -589,8 +584,7 @@ def _run_inside_inventory_container(verify_only: bool) -> int:
         *([flags] if flags else []),
     ]
     script_text = Path(f"{ROOT}/scripts/bt3_migrate_trade_split.py").read_text(encoding="utf-8")
-    proc = subprocess.run(cmd, input=script_text, encoding="utf-8")
-    _ = repo_wsl
+    proc = subprocess.run(cmd, input=script_text, encoding="utf-8", errors="replace")
     return proc.returncode
 
 

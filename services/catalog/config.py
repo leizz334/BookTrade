@@ -22,7 +22,7 @@ class CatalogSettings(BaseSettings):
     CATALOG_TELEMETRY_SECRET: str
     INTERNAL_SERVICE_SECRET: str
     AUTH_INTERNAL_BASE_URL: str = "http://auth-api:8000"
-    TRADE_INTERNAL_BASE_URL: str = "http://trade-api:8000"
+    TRADE_INTERNAL_BASE_URL: str = "http://inventory-api:8000"
 
     BOOK_DETAIL_ORIGIN_LIMIT: int = Field(default=4, ge=1, le=4)
     BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS: float = Field(default=0.75, gt=0, le=10)

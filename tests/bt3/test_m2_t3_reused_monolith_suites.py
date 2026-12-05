@@ -1,12 +1,12 @@
 """Systematic reuse of original monolith backend business test scenarios against the
-live BT3 3-service gateway (Auth, Catalog, Trade) and isolated trade_db / Redis / RabbitMQ.
+live BT3 4-service gateway (Auth, Catalog, Inventory, Order) and isolated DBs / Redis / RabbitMQ.
 
 Maps directly to the original 194-test suite domains:
 - Auth/Registration/RateLimit/Authorization (test_authentication, test_registration, test_auth_rate_limit, test_authorization)
 - Catalog/Books/Reviews/Tags/Discovery/Cache (test_book_crud, test_book_browsing, test_book_metadata_and_tags, test_reviews, test_tags, test_book_discovery, test_book_cache_consistency)
 - Listings & Inventory (test_listings, test_listing_browsing, test_listing_inventory)
 - Orders, Payments, Cancellation, Expiry & Races (test_order_creation, test_order_queries, test_order_payment, test_order_cancellation, test_order_expiry)
-- Flash Sales Public, Allocation, Lua+Stream, Outbox Return & Recovery (test_flash_public, test_flash_inventory, test_flash_stream, test_flash_recovery)
+- Flash Sales Public, Allocation, Lua+Stream, Outbox Return & Recovery (gated in M3 until BT3-M4)
 """
 
 from __future__ import annotations
@@ -36,20 +36,21 @@ def _run(cmd: list[str], *, check: bool = True, input_text: str | None = None) -
     )
 
 
-def _three_services_live() -> bool:
+def _four_services_live() -> bool:
     try:
         return (
             httpx.get(f"{GATEWAY_URL}/api/v1/auth/me", timeout=1.5).headers.get("x-service-name") == "auth"
             and httpx.get(f"{GATEWAY_URL}/api/v1/books/", timeout=1.5).headers.get("x-service-name") == "catalog"
-            and httpx.get(f"{GATEWAY_URL}/api/v1/listings/", timeout=1.5).headers.get("x-service-name") == "trade"
+            and httpx.get(f"{GATEWAY_URL}/api/v1/listings/", timeout=1.5).headers.get("x-service-name") == "inventory"
+            and httpx.get(f"{GATEWAY_URL}/api/v1/orders/me", timeout=1.5).headers.get("x-service-name") == "order"
         )
     except Exception:
         return False
 
 
 pytestmark = pytest.mark.skipif(
-    not _three_services_live(),
-    reason="booktrade-bt3 3-service stack is not live on 127.0.0.1:18180",
+    not _four_services_live(),
+    reason="booktrade-bt3 4-service stack (auth, catalog, inventory, order) is not live on 127.0.0.1:18180",
 )
 
 
@@ -72,12 +73,12 @@ def _payment_sig(order_uid: str, txn_id: str, amount_cents: int) -> str:
     py = f"""
 import json, os
 from uuid import UUID
-from services.trade.orders_service import payment_signature
-from services.trade.schemas import SimulatedPaymentModel
+from services.order.schemas import SimulatedPaymentModel
+from services.order.service import payment_signature
 sig = payment_signature(SimulatedPaymentModel(order_uid=UUID("{order_uid}"), txn_id="{txn_id}", amount_cents={amount_cents}), os.environ["SIMULATED_PAYMENT_SECRET"])
 print(json.dumps({{"sig": sig}}))
 """
-    res = _run([*WSL, "docker", "exec", "-i", "booktrade-bt3-trade-api-1", "python", "-"], input_text=py)
+    res = _run([*WSL, "docker", "exec", "-i", "booktrade-bt3-order-api-1", "python", "-"], input_text=py)
     return json.loads(res.stdout.strip().splitlines()[-1])["sig"]
 
 
@@ -113,15 +114,25 @@ def _cleanup(*, users: list[str], books: list[str] = (), tags: list[str] = ()) -
     if books:
         jb = ", ".join(f"'{b}'" for b in books)
         _pg_exec(
-            "bt3_trade",
-            "trade_db",
-            "BT3_TRADE_DB_PASSWORD",
-            f"DELETE FROM flash_requests WHERE activity_uid IN (SELECT uid FROM flash_activities WHERE listing_uid IN (SELECT uid FROM listings WHERE book_uid IN ({jb})));"
+            "bt3_order",
+            "order_db",
+            "BT3_ORDER_DB_PASSWORD",
             f"DELETE FROM order_payments WHERE order_uid IN (SELECT order_uid FROM order_items WHERE book_uid IN ({jb}));"
+            f"DELETE FROM saga_operations WHERE order_uid IN (SELECT order_uid FROM order_items WHERE book_uid IN ({jb}));"
             f"DELETE FROM orders WHERE uid IN (SELECT order_uid FROM order_items WHERE book_uid IN ({jb}));"
+            f"DELETE FROM outbox_events;",
+            check=False,
+        )
+        _pg_exec(
+            "bt3_inventory",
+            "inventory_db",
+            "BT3_INVENTORY_DB_PASSWORD",
+            f"DELETE FROM inventory_reservations WHERE listing_uid IN (SELECT uid FROM listings WHERE book_uid IN ({jb}));"
+            f"DELETE FROM flash_requests WHERE activity_uid IN (SELECT uid FROM flash_activities WHERE listing_uid IN (SELECT uid FROM listings WHERE book_uid IN ({jb})));"
             f"DELETE FROM flash_activities WHERE listing_uid IN (SELECT uid FROM listings WHERE book_uid IN ({jb}));"
             f"DELETE FROM listings WHERE book_uid IN ({jb});"
-            f"DELETE FROM book_catalog_projection WHERE book_uid IN ({jb});",
+            f"DELETE FROM book_catalog_projection WHERE book_uid IN ({jb});"
+            f"DELETE FROM outbox_events;",
             check=False,
         )
         _pg_exec(
@@ -136,7 +147,8 @@ def _cleanup(*, users: list[str], books: list[str] = (), tags: list[str] = ()) -
         _pg_exec("bt3_catalog", "catalog_db", "BT3_CATALOG_DB_PASSWORD", f"DELETE FROM tags WHERE uid IN ({jt});", check=False)
     if users:
         ju = ", ".join(f"'{u}'" for u in users)
-        _pg_exec("bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"DELETE FROM seller_projection WHERE user_uid IN ({ju});", check=False)
+        _pg_exec("bt3_order", "order_db", "BT3_ORDER_DB_PASSWORD", f"DELETE FROM saga_operations WHERE buyer_uid IN ({ju});", check=False)
+        _pg_exec("bt3_inventory", "inventory_db", "BT3_INVENTORY_DB_PASSWORD", f"DELETE FROM seller_projection WHERE user_uid IN ({ju});", check=False)
         _pg_exec("bt3_auth", "auth_db", "BT3_AUTH_DB_PASSWORD", f"DELETE FROM users WHERE uid IN ({ju}); DELETE FROM outbox_events;", check=False)
 
 
@@ -293,6 +305,18 @@ def test_reused_listings_and_order_concurrency_races():
             book_uid = b.json()["uid"]
             books.append(book_uid)
 
+            # Wait briefly for async book.upserted.v1 -> inventory_db.book_catalog_projection
+            for _ in range(40):
+                cnt = _pg_exec(
+                    "bt3_inventory",
+                    "inventory_db",
+                    "BT3_INVENTORY_DB_PASSWORD",
+                    f"SELECT count(*) FROM book_catalog_projection WHERE book_uid='{book_uid}';",
+                ).stdout.strip()
+                if cnt == "1":
+                    break
+                time.sleep(0.15)
+
             # Condition validation & stock capacity limit (2_147_483_647)
             assert (
                 client.post(
@@ -318,7 +342,7 @@ def test_reused_listings_and_order_concurrency_races():
                 == 409
             )
 
-            # Race A: 8 concurrent requests with IDENTICAL Idempotency-Key -> 1x201 + 7x200, SAME order_uid, stock deducted ONCE (10 -> 7)!
+            # Race A: 8 concurrent requests with IDENTICAL Idempotency-Key -> 1x201 + 7x{200|202}, SAME order_uid, stock deducted ONCE (10 -> 7)!
             same_key = f"same-{tag}"
 
             async def race_same_key():
@@ -335,14 +359,22 @@ def test_reused_listings_and_order_concurrency_races():
                     )
 
             r_same = asyncio.run(race_same_key())
-            codes = sorted(r.status_code for r in r_same)
-            assert codes == [200] * 7 + [201], codes
-            order_uids = {r.json()["uid"] for r in r_same}
+            codes = [r.status_code for r in r_same]
+            assert codes.count(201) == 1, codes
+            assert all(c in {200, 201, 202} for c in codes), codes
+            order_uids = {r.json().get("uid") or r.json().get("order_uid") for r in r_same}
             assert len(order_uids) == 1
             order_a = next(iter(order_uids))
+            # Replay after completion must return 200 with exact same order_uid
+            r_replay = client.post(
+                "/api/v1/orders/",
+                headers={**buyer["headers"], "Idempotency-Key": same_key},
+                json={"listing_uid": listing_uid, "quantity": 3},
+            )
+            assert r_replay.status_code == 200 and r_replay.json()["uid"] == order_a
             assert client.get(f"/api/v1/listings/{listing_uid}").json()["stock"] == 7
 
-            # Race B: 6 concurrent cancels of order_a -> all return 200 CANCELLED, stock restored ONCE (7 -> 10)!
+            # Race B: 6 concurrent cancels of order_a -> all return 200 CANCELLED, async release restores stock ONCE (7 -> 10)!
             async def race_cancel():
                 async with httpx.AsyncClient(base_url=GATEWAY_URL, timeout=10.0) as ac:
                     return await asyncio.gather(
@@ -351,6 +383,10 @@ def test_reused_listings_and_order_concurrency_races():
 
             r_canc = asyncio.run(race_cancel())
             assert all(r.status_code == 200 and r.json()["status"] == "CANCELLED" for r in r_canc)
+            for _ in range(40):
+                if client.get(f"/api/v1/listings/{listing_uid}").json()["stock"] == 10:
+                    break
+                time.sleep(0.25)
             assert client.get(f"/api/v1/listings/{listing_uid}").json()["stock"] == 10
 
             # Race C: Concurrent cancel vs simulated payment -> STRICT mutual exclusion!
@@ -378,13 +414,18 @@ def test_reused_listings_and_order_concurrency_races():
             rc, rp = asyncio.run(race_cancel_vs_pay())
             assert sorted([rc.status_code, rp.status_code]) == [200, 409], (rc.status_code, rp.status_code)
             final_ord = client.get(f"/api/v1/orders/{order_cp}", headers=buyer["headers"]).json()
+            expected_stock = 8 if final_ord["status"] == "PAID" else 10
+            for _ in range(40):
+                if client.get(f"/api/v1/listings/{listing_uid}").json()["stock"] == expected_stock:
+                    break
+                time.sleep(0.25)
             final_stock = client.get(f"/api/v1/listings/{listing_uid}").json()["stock"]
             if final_ord["status"] == "PAID":
                 assert final_stock == 8
             else:
                 assert final_ord["status"] == "CANCELLED" and final_stock == 10
 
-            # Expired order payment rejected with 409 order_expired; trade-worker auto-expires & restores stock!
+            # Expired order payment rejected with 409 order_expired; order-worker auto-expires & async restores stock!
             stock_before_exp = client.get(f"/api/v1/listings/{listing_uid}").json()["stock"]
             o_exp = client.post(
                 "/api/v1/orders/",
@@ -394,9 +435,9 @@ def test_reused_listings_and_order_concurrency_races():
             assert o_exp.status_code == 201
             order_exp_uid = o_exp.json()["uid"]
             _pg_exec(
-                "bt3_trade",
-                "trade_db",
-                "BT3_TRADE_DB_PASSWORD",
+                "bt3_order",
+                "order_db",
+                "BT3_ORDER_DB_PASSWORD",
                 f"UPDATE orders SET created_at = clock_timestamp() - interval '20 minutes', "
                 f"expires_at = clock_timestamp() - interval '5 seconds' WHERE uid = '{order_exp_uid}';",
             )
@@ -409,11 +450,13 @@ def test_reused_listings_and_order_concurrency_races():
             )
             assert pay_exp.status_code == 409 and pay_exp.json()["error_code"] in {"order_expired", "order_state_conflict"}
 
-            # Wait up to 20s for trade-worker periodic expiry scanner to cancel & restore stock!
+            # Wait up to 20s for order-worker periodic expiry scanner & async inventory release to restore stock!
             deadline = time.monotonic() + 20.0
+            st = None
             while time.monotonic() < deadline:
                 st = client.get(f"/api/v1/orders/{order_exp_uid}", headers=buyer["headers"]).json()["status"]
-                if st == "CANCELLED":
+                cur_stock = client.get(f"/api/v1/listings/{listing_uid}").json()["stock"]
+                if st == "CANCELLED" and cur_stock == stock_before_exp:
                     break
                 time.sleep(0.5)
             assert st == "CANCELLED"
@@ -429,6 +472,9 @@ def test_reused_flash_sale_outbox_return_and_generation_recovery():
     """Verifies flash allocation, buyer limit, open-activity cancel -> local Outbox flash.stock.return -> Redis
     stock restored, generation fence & rebuild recovery, stale generation rejection, and conservation diff=0.
     """
+    cap = httpx.get(f"{GATEWAY_URL}/api/v1/flash-sales/capabilities", timeout=3.0)
+    if cap.status_code == 200 and cap.json().get("test_purchases") is False:
+        pytest.skip("Flash-sale write admission is intentionally fail-closed in BT3-M3 until BT3-M4")
     users: list[str] = []
     books: list[str] = []
     tag = uuid4().hex[:6]

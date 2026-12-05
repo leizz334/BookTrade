@@ -28,16 +28,18 @@ target_metadata = OrderBase.metadata
 VERSION_TABLE = "alembic_version_order"
 
 
-def _db_url() -> str:
+def _db_url(*, offline: bool = False) -> str:
     url = os.environ.get("DATABASE_URL") or config.get_main_option("sqlalchemy.url")
     if not url:
+        if offline:
+            return "postgresql+psycopg://offline@localhost/order_db"
         raise RuntimeError("DATABASE_URL must be configured for order migrations")
     return url
 
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=_db_url(),
+        url=_db_url(offline=True),
         target_metadata=target_metadata,
         literal_binds=True,
         version_table=VERSION_TABLE,

@@ -33,6 +33,7 @@ from bt_common.telemetry import emit
 
 from .config import get_settings
 from .models import OrderInboxMessage, OrderOutboxEvent, SagaOperation, SagaStatus
+from .reconciliation import redrive_stuck_settlements
 from .service import OrderService, handle_order_reply, recover_next_inflight_saga
 
 logger = logging.getLogger("booktrade.order.worker")
@@ -68,6 +69,7 @@ async def _maintenance_loop(
     s = get_settings()
     order_service = OrderService()
     last_expiry_scan = 0.0
+    last_settlement_scan = 0.0
     last_metrics_scan = 0.0
     while not stop.is_set():
         did_work = False
@@ -95,6 +97,13 @@ async def _maintenance_loop(
                     did_work = True
                 if expired:
                     emit("order.worker.orders_expired", service="order", count=expired)
+
+            if now - last_settlement_scan >= 30.0:
+                last_settlement_scan = now
+                redrive = await redrive_stuck_settlements(sessions, inventory_client, min_age_seconds=30)
+                if redrive["healed"] or redrive["redriven"] or redrive["blocked"]:
+                    emit("order.worker.settlement_redrive", service="order", **redrive)
+                    did_work = True
 
             if now - last_metrics_scan >= 10.0:
                 last_metrics_scan = now

@@ -94,10 +94,18 @@ def _cleanup_all(*, user_uids: list[str], book_uids: list[str], tag_uids: list[s
     if book_uids:
         joined = ", ".join(f"'{b}'" for b in book_uids)
         _pg_exec(
-            "bt3_trade",
-            "trade_db",
-            "BT3_TRADE_DB_PASSWORD",
-            f"DELETE FROM orders WHERE uid IN (SELECT order_uid FROM order_items WHERE book_uid IN ({joined}));"
+            "bt3_order",
+            "order_db",
+            "BT3_ORDER_DB_PASSWORD",
+            f"DELETE FROM saga_operations WHERE order_uid IN (SELECT order_uid FROM order_items WHERE book_uid IN ({joined}));"
+            f"DELETE FROM orders WHERE uid IN (SELECT order_uid FROM order_items WHERE book_uid IN ({joined}));",
+            check=False,
+        )
+        _pg_exec(
+            "bt3_inventory",
+            "inventory_db",
+            "BT3_INVENTORY_DB_PASSWORD",
+            f"DELETE FROM inventory_reservations WHERE book_uid IN ({joined});"
             f"DELETE FROM listings WHERE book_uid IN ({joined});"
             f"DELETE FROM book_catalog_projection WHERE book_uid IN ({joined});",
             check=False,
@@ -115,9 +123,9 @@ def _cleanup_all(*, user_uids: list[str], book_uids: list[str], tag_uids: list[s
     if user_uids:
         joined_u = ", ".join(f"'{u}'" for u in user_uids)
         _pg_exec(
-            "bt3_trade",
-            "trade_db",
-            "BT3_TRADE_DB_PASSWORD",
+            "bt3_inventory",
+            "inventory_db",
+            "BT3_INVENTORY_DB_PASSWORD",
             f"DELETE FROM seller_projection WHERE user_uid IN ({joined_u});",
             check=False,
         )
@@ -276,7 +284,7 @@ def test_catalog_domain_cache_ranking_uv_and_cross_service_order_flow():
                 headers=seller["headers"],
                 json={"book_uid": book_uid, "price_cents": 3200, "stock": 4},
             )
-            assert lst.status_code == 201 and lst.headers.get("x-service-name") == "trade", lst.text
+            assert lst.status_code == 201 and lst.headers.get("x-service-name") == "inventory", lst.text
             listing_uid = lst.json()["uid"]
             found = client.get("/api/v1/listings/", params={"q": title, "in_stock": True})
             assert found.status_code == 200 and [i["uid"] for i in found.json()["items"]] == [listing_uid]
@@ -437,13 +445,13 @@ def test_book_deletion_barrier_restrict_concurrency_and_crash_recovery():
                 )
                 list_rows = int(
                     _pg_exec(
-                        "bt3_trade", "trade_db", "BT3_TRADE_DB_PASSWORD", f"SELECT count(*) FROM listings WHERE book_uid = '{race_book}';"
+                        "bt3_inventory", "inventory_db", "BT3_INVENTORY_DB_PASSWORD", f"SELECT count(*) FROM listings WHERE book_uid = '{race_book}';"
                     ).stdout.strip()
                 )
                 barrier = _pg_exec(
-                    "bt3_trade",
-                    "trade_db",
-                    "BT3_TRADE_DB_PASSWORD",
+                    "bt3_inventory",
+                    "inventory_db",
+                    "BT3_INVENTORY_DB_PASSWORD",
                     f"SELECT deletion_barrier FROM book_catalog_projection WHERE book_uid = '{race_book}';",
                 ).stdout.strip()
 
@@ -486,9 +494,9 @@ def test_book_deletion_barrier_restrict_concurrency_and_crash_recovery():
                 time.sleep(0.4)
             assert converged_del, "catalog-worker failed to converge stuck DELETING book with no listings"
             b_flag = _pg_exec(
-                "bt3_trade",
-                "trade_db",
-                "BT3_TRADE_DB_PASSWORD",
+                "bt3_inventory",
+                "inventory_db",
+                "BT3_INVENTORY_DB_PASSWORD",
                 f"SELECT deletion_barrier FROM book_catalog_projection WHERE book_uid='{b_crash_del}';",
             ).stdout.strip()
             assert b_flag == "t"
@@ -513,9 +521,9 @@ def test_book_deletion_barrier_restrict_concurrency_and_crash_recovery():
             assert converged_rev, "catalog-worker failed to revert stuck DELETING book that has listings"
             assert client.get(f"/api/v1/books/{b_listed}").status_code == 200
 
-            # 5. Outage during delete: stop trade-api -> DELETE returns 503 & persists DELETING; restart -> converges!
+            # 5. Outage during delete: stop inventory-api -> DELETE returns 503 & persists DELETING; restart -> converges!
             b_outage = _make_book("outage")
-            _compose("stop", "trade-api")
+            _compose("stop", "inventory-api")
             try:
                 d_out = client.delete(f"/api/v1/books/{b_outage}", headers=owner["headers"])
                 assert d_out.status_code == 503 and d_out.json()["error_code"] == "catalog_barrier_unavailable"
@@ -523,7 +531,7 @@ def test_book_deletion_barrier_restrict_concurrency_and_crash_recovery():
                 p_del = client.patch(f"/api/v1/books/{b_outage}", headers=owner["headers"], json={"title": "Blocked"})
                 assert p_del.status_code == 409 and p_del.json()["error_code"] == "book_deleting"
             finally:
-                _compose("up", "-d", "--wait", "trade-api")
+                _compose("up", "-d", "--wait", "inventory-api")
 
             outage_converged = False
             for _ in range(25):
@@ -534,6 +542,6 @@ def test_book_deletion_barrier_restrict_concurrency_and_crash_recovery():
                     outage_converged = True
                     break
                 time.sleep(0.5)
-            assert outage_converged, "Stuck DELETING book after trade-api outage did not converge upon recovery"
+            assert outage_converged, "Stuck DELETING book after inventory-api outage did not converge upon recovery"
         finally:
             _cleanup_all(user_uids=users, book_uids=books)
