@@ -559,7 +559,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "602a7b39d6b3f79363f20f31943b3f3b1e7a93f8",
       "verification": "services/auth + auth_db (bt3_auth non-superuser, Alembic bt3_auth_0001 online/offline 61 lines) + Ed25519 asymmetric JWT (kid, role/is_verified/cred_ver, 900s access TTL, frontend-compatible user.role claim) + auth-worker (Celery --pool=threads --concurrency=2 + consumption probe 1.0 + Auth Outbox relay) + compat-api local public-key verify & stable /internal/v1/catalog/users/{uid}/contributions verified: 12/12 BT3 unit & live integration tests passed (signup/verify/login/concurrent refresh rotation, zero compat_db dual-write, /auth/me aggregation, seller_projection pull-on-miss, password reset/logout/role change/account ban immediate revocation across Auth & downstream, zero Auth RPC when auth-api stopped, redis-critical outage fail-closed 503 while public catalog stays 200, private key absent from compat-api and auth-worker). Live RSS ~429 MiB across 7 containers (auth-worker tuned from 203.1 MiB -> 169.6 MiB / 224 MiB), PG app idle conns=3 / max_connections=150. Ruff, validate_release, release_check passed."
     },
     {
@@ -569,9 +569,10 @@
       "depends_on": [
         "BT3-M1-T2"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/catalog + catalog_db (bt3_catalog non-superuser, Alembic bt3_catalog_0001 online/offline 104 lines) + isolated CATALOG_TELEMETRY_SECRET + BookDetailCache/ZSet ranking/UV HLL + catalog-worker (invalidation Outbox & DELETING crash recovery) + compat_db pre-positioned minimal read projections & deletion barrier row-lock protocol + bt_common stale-socket single-reconnect fix verified: 16/16 BT3 unit & live integration tests passed (zero compat_db.books dual-write, /auth/me switched to catalog-api via env only, redis-cache offline ready=200 & ranking degraded available=false, ACTIVE & INACTIVE listings block delete with 409 book_has_listings, 10 rounds concurrent DELETE + 2x POST listing zero orphan listings, stuck DELETING crash recovery both delete & revert branches, compat-api outage delete 503 -> auto-convergence). Live 9-container RSS 592.06 MiB / 1520 MiB (WSL 4.6 GiB available), PG idle app conns=7 / max_connections=150, 8 adaptive-rag containers untouched & healthy, BookTrade-Demo Disabled. Frontend typecheck/lint/38 Vitest, monolith non-DB 27 passed, Ruff, validate_release, 12 release tests & full-history release_check passed. See docs/reports/bt3/BT3-M1-closeout-report.md."
     },
     {
       "id": "BT3-M2-T1",

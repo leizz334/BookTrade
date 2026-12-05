@@ -186,7 +186,21 @@ def test_security_state_verifier_revocation_version_ban_and_redis_fail_closed():
         with pytest.raises(AccountNotVerified):
             await SecurityStateVerifier(lambda: FakeRedis([None, None, None, None]), lambda: "bt3:test:").verify_claims(unverified_claims)
 
-        # 7. Redis unavailable -> fail-closed 503
+        # 7. Stale pooled socket recovers on single reconnect; persistent Redis outage fails closed (503)
+        class FlakyOnceRedis:
+            def __init__(self):
+                self.calls = 0
+
+            async def mget(self, *keys):
+                self.calls += 1
+                if self.calls == 1:
+                    raise RedisConnectionError("stale pooled socket")
+                return [None, None, b"2", None]
+
+        flaky = FlakyOnceRedis()
+        recovered_actor = await SecurityStateVerifier(lambda: flaky, lambda: "bt3:test:").verify_claims(claims)
+        assert recovered_actor.uid == claims.sub and flaky.calls == 2
+
         with pytest.raises(AuthenticationUnavailable):
             await SecurityStateVerifier(lambda: FakeRedis([], fail=True), lambda: "bt3:test:").verify_claims(claims)
 

@@ -18,7 +18,7 @@ from fastapi.security import HTTPBearer
 import jwt
 from pydantic import BaseModel, StrictInt, ValidationError
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from redis.exceptions import ConnectionError as RedisConnectionError, RedisError
 
 from .errors import (
     AccessTokenRequired,
@@ -169,9 +169,17 @@ class SecurityStateVerifier:
         redis_client = self._redis_provider()
         try:
             async with asyncio.timeout(REDIS_AUTH_TIMEOUT_SECONDS):
-                session_val, jti_val, user_ver_raw, disabled_val = await redis_client.mget(
-                    session_key, jti_key, user_ver_key, disabled_key
-                )
+                for attempt in range(2):
+                    try:
+                        session_val, jti_val, user_ver_raw, disabled_val = await redis_client.mget(
+                            session_key, jti_key, user_ver_key, disabled_key
+                        )
+                        break
+                    except RedisConnectionError:
+                        # One clean reconnect attempt for a dead pooled socket after Redis restart;
+                        # stays strictly inside the 0.5s fail-closed budget.
+                        if attempt == 1:
+                            raise
         except (RedisError, TimeoutError, OSError):
             raise AuthenticationUnavailable() from None
 

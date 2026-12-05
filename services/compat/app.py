@@ -15,8 +15,10 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
+from pydantic import BaseModel, Field
 from redis.asyncio import Redis
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import lazyload
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -27,7 +29,7 @@ from bt_common.auth_verify import (
     SecurityStateVerifier,
     make_bearer_dependency,
 )
-from bt_common.errors import BookNotFound, ListingAlreadyActive, ListingNotFound, register_common_errors
+from bt_common.errors import BookHasListings, BookNotFound, ListingAlreadyActive, ListingNotFound, register_common_errors
 from bt_common.health import create_health_router
 from bt_common.http_client import InternalHTTPClient, TimeoutProfile
 from bt_common.internal_auth import require_internal_service
@@ -63,6 +65,7 @@ from src.reviews.routes import review_router
 from src.reviews.schemas import ReviewModel
 from src.tags.routes import tags_router
 
+from .orders_bridge import ProjectionOrderService
 from .projections import (
     BookCatalogProjection,
     SellerProjection,
@@ -71,6 +74,10 @@ from .projections import (
     upsert_book_projection,
     upsert_seller_projection,
 )
+
+
+class DeleteBarrierRequest(BaseModel):
+    catalog_version: int = Field(default=1, ge=1)
 
 version = "v1"
 version_prefix = f"/api/{version}"
@@ -389,6 +396,68 @@ def create_app() -> FastAPI:
     async def internal_ping(caller: str = require_internal_service(_internal_secret)):
         return {"status": "ok", "service": "compat", "caller": caller}
 
+    @internal_router.post("/catalog-barriers/books/{book_uid}/delete-check")
+    async def book_delete_barrier_check(
+        book_uid: UUID,
+        body: DeleteBarrierRequest,
+        _caller: str = require_internal_service(_internal_secret, allowed_services={"catalog", "compat"}),
+        session: AsyncSession = Depends(get_session),
+    ):
+        """V2 Contract Section 2 Phase 2: row-lock book_catalog_projection and establish deletion_barrier."""
+        from datetime import date as date_cls
+
+        table = BookCatalogProjection.__table__
+        # 1. Guarantee anchor row exists so FOR UPDATE serializes even unprojected books.
+        anchor = (
+            pg_insert(table)
+            .values(
+                book_uid=book_uid,
+                title="",
+                author="",
+                publisher="",
+                published_date=date_cls(1970, 1, 1),
+                published_date_precision="day",
+                language="",
+                source_version=0,
+                deletion_barrier=False,
+                updated_at=func.clock_timestamp(),
+            )
+            .on_conflict_do_nothing(index_elements=[table.c.book_uid])
+        )
+        await session.execute(anchor)
+
+        # 2. Acquire exclusive row lock (serializes with create_listing FOR KEY SHARE).
+        proj = (
+            await session.execute(
+                select(BookCatalogProjection)
+                .where(BookCatalogProjection.book_uid == book_uid)
+                .with_for_update()
+            )
+        ).scalar_one()
+
+        # 3. Check ANY referencing listing (ACTIVE or INACTIVE, matching ON DELETE RESTRICT).
+        has_listings = (
+            await session.execute(select(exists().where(Listing.book_uid == book_uid)))
+        ).scalar_one()
+        if has_listings:
+            await session.rollback()
+            raise BookHasListings()
+
+        # 4. Establish durable deletion_barrier atomically under the same row lock.
+        proj.deletion_barrier = True
+        if proj.deleted_at is None:
+            proj.deleted_at = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        proj.source_version = max(int(proj.source_version), int(body.catalog_version))
+        proj.updated_at = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+        new_ver = int(proj.source_version)
+        await session.commit()
+        return {
+            "status": "BarrierEstablished",
+            "book_uid": str(book_uid),
+            "source_version": new_ver,
+            "deletion_barrier": True,
+        }
+
     if not catalog_delegated:
         # Stable internal contract used by Auth /auth/me before Catalog splits out in M1-T3.
         @internal_router.get("/catalog/users/{user_uid}/contributions")
@@ -436,6 +505,12 @@ def create_app() -> FastAPI:
         )
     else:
         app.include_router(legacy_listing_router, prefix=f"{version_prefix}/listings", tags=["listings"])
+
+    if catalog_delegated:
+        # Swap OrderService instance inside orders routes module for projection-backed book_title snapshot.
+        from src.orders import routes as orders_routes_mod
+
+        orders_routes_mod.order_service = ProjectionOrderService()
 
     app.include_router(order_router, prefix=f"{version_prefix}/orders", tags=["orders"])
     app.include_router(flash_router, prefix=f"{version_prefix}/flash-sales", tags=["flash sales"])
