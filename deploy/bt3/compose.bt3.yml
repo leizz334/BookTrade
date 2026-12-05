@@ -1,0 +1,156 @@
+# Isolated BookTrade BT3 microservices stack (project: booktrade-bt3).
+# Port binding: 127.0.0.1:18180 only (avoids 8000, 8001, 5181, 15432, 16379, 18080, 18105).
+
+x-compat-base: &compat-base
+  image: booktrade-bt3-compat:local
+  pull_policy: never
+  init: true
+  stop_grace_period: 30s
+  environment: &compat-env
+    DATABASE_URL: postgresql+asyncpg://bt3_compat:${BT3_COMPAT_DB_PASSWORD:?Set BT3_COMPAT_DB_PASSWORD}@postgres:5432/compat_db
+    REDIS_URL: redis://redis-critical:6379/0
+    CACHE_REDIS_URL: redis://redis-cache:6379/0
+    REDIS_KEY_PREFIX: ${BT3_REDIS_KEY_PREFIX:-booktrade:bt3:}
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+    JWT_ALGORITHM: HS256
+    INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:?Set INTERNAL_SERVICE_SECRET}
+    SIMULATED_PAYMENT_SECRET: ${SIMULATED_PAYMENT_SECRET:-}
+    DB_POOL_SIZE: "4"
+    DB_MAX_OVERFLOW: "4"
+    DB_POOL_TIMEOUT_SECONDS: "2"
+    RES_OPTIONS: "attempts:1 timeout:1"
+    BOOK_DETAIL_ORIGIN_LIMIT: "4"
+    BOOK_DETAIL_ORIGIN_TIMEOUT_SECONDS: "0.75"
+    BOOK_UV_ENABLED: ${BOOK_UV_ENABLED:-false}
+    FLASH_SALE_TEST_MODE: ${FLASH_SALE_TEST_MODE:-false}
+    FLASH_SALE_DEMO_MODE: ${FLASH_SALE_DEMO_MODE:-false}
+    METRICS_ENABLED: "true"
+    MAIL_SERVER: ${MAIL_SERVER:-127.0.0.1}
+    MAIL_PORT: ${MAIL_PORT:-1025}
+    MAIL_USERNAME: ${MAIL_USERNAME:-unused}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-unused}
+    MAIL_FROM: ${MAIL_FROM:-noreply@example.org}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-BookTrade}
+    MAIL_STARTTLS: "false"
+    MAIL_SSL_TLS: "false"
+    USE_CREDENTIALS: "false"
+    DOMAIN: localhost
+    PUBLIC_BASE_URL: http://127.0.0.1:${BT3_GATEWAY_PORT:-18180}
+    API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","compat-api","auth-api","catalog-api"]'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    mem_limit: 320m
+    command: ["postgres", "-c", "max_connections=150"]
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${BT3_POSTGRES_ADMIN_USER:-bt3_admin}
+      POSTGRES_PASSWORD: ${BT3_POSTGRES_ADMIN_PASSWORD:?Set BT3_POSTGRES_ADMIN_PASSWORD}
+      BT3_COMPAT_DB_PASSWORD: ${BT3_COMPAT_DB_PASSWORD:?Set BT3_COMPAT_DB_PASSWORD}
+      BT3_AUTH_DB_PASSWORD: ${BT3_AUTH_DB_PASSWORD:?Set BT3_AUTH_DB_PASSWORD}
+      BT3_CATALOG_DB_PASSWORD: ${BT3_CATALOG_DB_PASSWORD:?Set BT3_CATALOG_DB_PASSWORD}
+      BT3_TRADE_DB_PASSWORD: ${BT3_TRADE_DB_PASSWORD:?Set BT3_TRADE_DB_PASSWORD}
+      BT3_INVENTORY_DB_PASSWORD: ${BT3_INVENTORY_DB_PASSWORD:?Set BT3_INVENTORY_DB_PASSWORD}
+      BT3_ORDER_DB_PASSWORD: ${BT3_ORDER_DB_PASSWORD:?Set BT3_ORDER_DB_PASSWORD}
+    volumes:
+      - bt3_pgdata:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init-databases.sh:ro
+    networks: [bt3_internal]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d postgres']
+      interval: 3s
+      timeout: 2s
+      retries: 25
+
+  redis-critical:
+    image: redis:7-alpine
+    mem_limit: 192m
+    command: [redis-server, --appendonly, "yes", --appendfsync, everysec, --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes:
+      - bt3_redis_critical:/data
+    networks: [bt3_internal]
+    healthcheck: &redis-health
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  redis-cache:
+    image: redis:7-alpine
+    mem_limit: 96m
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+    networks: [bt3_internal]
+    healthcheck: *redis-health
+
+  compat-migrate:
+    <<: *compat-base
+    mem_limit: 160m
+    build:
+      context: ../..
+      dockerfile: services/compat/Dockerfile
+    environment:
+      <<: *compat-env
+      DB_POOL_SIZE: "1"
+      DB_MAX_OVERFLOW: "0"
+    command: [python, -m, alembic, upgrade, head]
+    networks: [bt3_internal]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  compat-api:
+    <<: *compat-base
+    mem_limit: 160m
+    command:
+      - uvicorn
+      - services.compat.app:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers
+      - --forwarded-allow-ips=${BT3_PROXY_ADDRESS:-172.30.83.2}
+      - --no-access-log
+      - --limit-concurrency=100
+      - --timeout-graceful-shutdown=15
+    networks: [bt3_internal, bt3_edge]
+    depends_on:
+      compat-migrate: {condition: service_completed_successfully}
+      redis-critical: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/internal/health/ready', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  gateway:
+    image: nginx:1.28-alpine
+    mem_limit: 64m
+    stop_signal: SIGQUIT
+    stop_grace_period: 20s
+    ports:
+      - "127.0.0.1:${BT3_GATEWAY_PORT:-18180}:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/proxy_common.conf:/etc/nginx/proxy_common.conf:ro
+    networks:
+      bt3_edge:
+        ipv4_address: ${BT3_PROXY_ADDRESS:-172.30.83.2}
+    depends_on:
+      compat-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  bt3_pgdata:
+  bt3_redis_critical:
+
+networks:
+  bt3_internal:
+    driver: bridge
+  bt3_edge:
+    ipam:
+      config:
+        - subnet: ${BT3_PROXY_SUBNET:-172.30.83.0/24}
+          ip_range: ${BT3_PROXY_DYNAMIC_RANGE:-172.30.83.128/25}

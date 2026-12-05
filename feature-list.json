@@ -10,7 +10,8 @@
     "BT2-M5",
     "DEMO-CATALOG",
     "RELEASE-FREEZE",
-    "BT3-M0"
+    "BT3-M0",
+    "BT3-M1"
   ],
   "milestones": [
     {
@@ -544,9 +545,10 @@
       "milestone": "BT3-M1",
       "title": "Monorepo 骨架、Nginx 网关与基础 HTTPX 客户端",
       "depends_on": [],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "libs/bt_common + services/{auth,catalog,compat} + deploy/bt3 (PostgreSQL 6-DB/6-role isolation, redis-critical/cache, Nginx 1.28 dynamic DNS resolve gateway on 127.0.0.1:18180) + scripts/bt3_stack.py verified: 8/8 BT3 unit & live gateway integration tests passed (Ed25519/kid/alg-confusion, Redis security state/fail-closed, HMAC internal auth & HTTPX pool/timeout/retry, 6/6 PG cross-DB permission denied, /metrics & /internal blocked 404, spoofed X-Internal-* stripped, full compat API smoke, dynamic DNS container recreate recovery). Live RSS ~160 MiB across 5 containers; PG max_connections=150 (1 app idle conn). Ruff, validate_release, and release_check passed."
     },
     {
       "id": "BT3-M1-T2",
@@ -555,7 +557,7 @@
       "depends_on": [
         "BT3-M1-T1"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },

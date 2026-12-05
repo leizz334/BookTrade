@@ -2,10 +2,17 @@
 !Dockerfile
 !requirements.txt
 !alembic.ini
+!libs/
+!libs/**
+!services/
+!services/**
 !src/
 !src/**
 !migrations/
 !migrations/**
 **/__pycache__/
 **/*.pyc
+**/*.pem
+**/*.key
+**/.env*
 src/tests/

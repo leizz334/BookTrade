@@ -3,6 +3,7 @@ asgiref==3.8.1
 asyncpg==0.29.0
 bcrypt==4.0.1
 celery==5.4.0
+cryptography==44.0.3
 fastapi[standard]==0.111.0
 fastapi-mail==1.4.1
 flower==2.0.1
