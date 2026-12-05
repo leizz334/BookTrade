@@ -28,10 +28,16 @@ function goto(value: number) { void router.push({ name: 'orders', query: value >
       <ul class="orders-list">
         <li v-for="order in data?.items" :key="order.uid" class="order-row">
           <span class="order-icon" aria-hidden="true"><ShoppingBag :size="22" /></span>
-          <div><strong>{{ order.item.book_title }}</strong><span v-if="order.flash_activity_uid" class="book-language ml-2">抢购订单</span><p class="muted">共 {{ order.item.quantity }} 件 · {{ new Date(order.created_at).toLocaleString('zh-CN') }}</p></div>
+          <div>
+            <strong>{{ order.item?.book_title ?? '库存确认中…' }}</strong>
+            <span v-if="order.flash_activity_uid" class="book-language ml-2">抢购订单</span>
+            <p class="muted">
+              {{ order.item ? `共 ${order.item.quantity} 件 · ` : '' }}{{ new Date(order.created_at).toLocaleString('zh-CN') }}
+            </p>
+          </div>
           <span class="status-pill" :data-state="order.status">{{ orderStatus[order.status] }}</span>
-          <strong>{{ formatCents(totalCents(order.item.unit_price_cents, order.item.quantity)) }}</strong>
-          <RouterLink :to="{ name: 'order', params: { uid: order.uid } }" class="text-action" :aria-label="'查看《' + order.item.book_title + '》订单'">查看详情 <ArrowUpRight :size="16" /></RouterLink>
+          <strong>{{ order.item ? formatCents(totalCents(order.item.unit_price_cents, order.item.quantity)) : '—' }}</strong>
+          <RouterLink :to="{ name: 'order', params: { uid: order.uid } }" class="text-action" :aria-label="'查看《' + (order.item?.book_title ?? '处理中') + '》订单'">查看详情 <ArrowUpRight :size="16" /></RouterLink>
         </li>
       </ul>
       <template #empty><RouterLink class="button" to="/market">去二手书市</RouterLink></template>

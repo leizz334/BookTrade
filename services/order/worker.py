@@ -3,7 +3,8 @@
 Coalesces:
 1. RabbitMQOutboxRelay publishing order_db commands (commit_reservation / release_reservation).
 2. RabbitMQ TransactionalInboxConsumer on bt3.order.replies (reservation_committed / released).
-3. Periodic Saga recovery & expired order scanner (wired in BT3-M3-T2 / T3).
+3. Periodic Saga recovery loop probing Inventory for due IN_FLIGHT sagas + BLOCKED alert gauge.
+4. Periodic expired order scanner (wired in BT3-M3-T3).
 """
 
 from __future__ import annotations
@@ -11,11 +12,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+import time
 
 from prometheus_client import CollectorRegistry, Gauge, start_http_server
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from bt_common.http_client import InternalHTTPClient, TimeoutProfile
 from bt_common.messaging import (
     EVENTS_EXCHANGE,
     ORDER_REPLIES_DLQ,
@@ -28,8 +32,8 @@ from bt_common.messaging import (
 from bt_common.telemetry import emit
 
 from .config import get_settings
-from .models import OrderInboxMessage, OrderOutboxEvent
-from .service import handle_order_reply
+from .models import OrderInboxMessage, OrderOutboxEvent, SagaOperation, SagaStatus
+from .service import handle_order_reply, recover_next_inflight_saga
 
 logger = logging.getLogger("booktrade.order.worker")
 ORDER_REPLIES_CONSUMER = "order.replies"
@@ -53,18 +57,45 @@ async def _wait_or_stop(stop: asyncio.Event, seconds: float) -> None:
         pass
 
 
-async def _relay_loop(
+async def _maintenance_loop(
+    sessions: async_sessionmaker[AsyncSession],
+    inventory_client: InternalHTTPClient,
     rmq_relay: RabbitMQOutboxRelay | None,
+    inflight_gauge: Gauge,
+    blocked_gauge: Gauge,
     stop: asyncio.Event,
 ) -> None:
     s = get_settings()
+    last_metrics_scan = 0.0
     while not stop.is_set():
         did_work = False
         try:
             if rmq_relay is not None and await rmq_relay.drain(max_batch=50) > 0:
                 did_work = True
+
+            recovered = 0
+            while recovered < 20 and not stop.is_set():
+                if not await recover_next_inflight_saga(sessions, inventory_client):
+                    break
+                recovered += 1
+                did_work = True
+
+            now = time.monotonic()
+            if now - last_metrics_scan >= 10.0:
+                last_metrics_scan = now
+                async with sessions() as session:
+                    rows = (
+                        await session.execute(
+                            select(SagaOperation.status, func.count())
+                            .where(SagaOperation.status.in_([SagaStatus.IN_FLIGHT, SagaStatus.BLOCKED]))
+                            .group_by(SagaOperation.status)
+                        )
+                    ).all()
+                counts = {str(st): int(cnt) for st, cnt in rows}
+                inflight_gauge.set(counts.get(SagaStatus.IN_FLIGHT, 0))
+                blocked_gauge.set(counts.get(SagaStatus.BLOCKED, 0))
         except (SQLAlchemyError, OSError) as err:
-            logger.warning("Order relay pass failed: %s", type(err).__name__)
+            logger.warning("Order maintenance pass failed: %s", type(err).__name__)
         if not did_work:
             await _wait_or_stop(stop, s.WORKER_POLL_INTERVAL_SECONDS)
 
@@ -80,10 +111,23 @@ async def run_worker() -> None:
         pool_timeout=s.DB_POOL_TIMEOUT_SECONDS,
     )
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    inventory_client = InternalHTTPClient(
+        caller_service="order",
+        target_service="inventory",
+        base_url=s.INVENTORY_INTERNAL_BASE_URL,
+        internal_secret=lambda: s.INTERNAL_SERVICE_SECRET,
+        timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.5),
+        max_connections=8,
+        max_keepalive_connections=4,
+    )
 
     registry = CollectorRegistry()
     alive = Gauge("bt3_order_worker_alive", "1 when Order asyncio worker loop is running", registry=registry)
+    inflight_gauge = Gauge("bt3_order_inflight_sagas", "Count of IN_FLIGHT order sagas", registry=registry)
+    blocked_gauge = Gauge("bt3_order_blocked_sagas", "Count of BLOCKED order sagas requiring operator audit", registry=registry)
     alive.set(1)
+    inflight_gauge.set(0)
+    blocked_gauge.set(0)
     if s.METRICS_PORT:
         start_http_server(s.METRICS_PORT, registry=registry)
 
@@ -94,7 +138,11 @@ async def run_worker() -> None:
         else None
     )
 
-    tasks: list[asyncio.Task] = [asyncio.create_task(_relay_loop(rmq_relay, stop))]
+    tasks: list[asyncio.Task] = [
+        asyncio.create_task(
+            _maintenance_loop(sessions, inventory_client, rmq_relay, inflight_gauge, blocked_gauge, stop)
+        )
+    ]
     if s.RABBITMQ_URL:
         reply_consumer = TransactionalInboxConsumer(
             amqp_url=s.RABBITMQ_URL,
@@ -119,6 +167,7 @@ async def run_worker() -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await inventory_client.aclose()
         if rmq_publisher is not None:
             await rmq_publisher.close()
         await engine.dispose()

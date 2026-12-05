@@ -23,8 +23,17 @@ async function purchase() {
   const listing = props.listing.uid
   const units = Number(quantity.value)
   const key = orderKey(buyer, listing, units)
-  const result = await perform(() => orders.create({ listing_uid: listing, quantity: units }, key), '订单已创建')
+  const result = await perform(() => orders.create({ listing_uid: listing, quantity: units }, key), '订单已提交')
   if (!result.ok) return
+  if (result.result.status === 'PROCESSING') {
+    // Keep the local idempotency key until OrderDetailView observes confirmation or terminal failure.
+    await router.push({
+      name: 'order',
+      params: { uid: result.result.uid },
+      query: { pending_listing: listing, pending_units: String(units) },
+    })
+    return
+  }
   await router.push({ name: 'order', params: { uid: result.result.uid } })
   if (router.currentRoute.value.params.uid === result.result.uid) releaseOrderKey(buyer, listing, units)
 }

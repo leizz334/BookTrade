@@ -1287,8 +1287,10 @@ export interface components {
              * Expires At
              * Format: date-time
              */
-            expires_at: string;
-            item: components["schemas"]["OrderItemModel"];
+            expires_at?: string | null;
+            item?: components["schemas"]["OrderItemModel"] | null;
+            /** Failure Code */
+            failure_code?: string | null;
         };
         /** OrderPage */
         OrderPage: {
@@ -1305,7 +1307,7 @@ export interface components {
          * OrderStatus
          * @enum {string}
          */
-        OrderStatus: "PENDING_PAYMENT" | "PAID" | "CANCELLED";
+        OrderStatus: "PROCESSING" | "PENDING_PAYMENT" | "PAID" | "CANCELLED" | "FAILED";
         /** PasswordResetConfirmModel */
         PasswordResetConfirmModel: {
             /** New Password */
@@ -2852,6 +2854,15 @@ export interface operations {
             };
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderModel"];
+                };
+            };
+            /** @description Order reservation pending asynchronous confirmation */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
