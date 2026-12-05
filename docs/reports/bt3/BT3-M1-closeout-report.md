@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **BT3-M1-T1** | **PASS** (`28aa5b4`) | `libs/bt_common/`、`services/{auth,catalog,compat}`、`deploy/bt3/`（六库六非超级用户 PostgreSQL 初始化、Nginx 1.28 动态 `resolve` 网关 `:18180`）、`scripts/bt3_stack.py` | 8/8 单测与实容器集成通过；6/6 PG 跨库连接拒绝；`/metrics` 与 `/internal/*` 外网 404；伪造 `X-Internal-*` 经容器日志证实剥离；内网 HMAC HTTPX 客户端通过；`compat-api` 强重建后动态 DNS 自动恢复 |
 | **BT3-M1-T2** | **PASS** (`602a7b3`) | `services/auth/`、`auth_db` (`bt3_auth`, Alembic `bt3_auth_0001`)、Ed25519 (`EdDSA`) 非对称签发与 `kid` 密钥环、Redis 安全状态校验 (`MGET`)、`auth-worker`、稳定 `/internal/v1/catalog/users/{uid}/contributions` 契约 | 12/12 实测通过；注册/验证/登录/并发刷新轮换、零 `compat_db.users` 双写、`/auth/me` 跨服务聚合；密码重置/注销/角色变更/账号封禁实时跨服务撤销；停 `auth-api` 下游仍 200（零 Auth RPC）；停 `redis-critical` 严格 fail-closed 503；私钥隔离与 `auth-worker` 探针 `1.0` |
-| **BT3-M1-T3** | **PASS** (本次提交) | `services/catalog/`、`catalog_db` (`bt3_catalog`, Alembic `bt3_catalog_0001`)、独立 `CATALOG_TELEMETRY_SECRET`、详情缓存租约/热榜 ZSet/日 UV HLL、`catalog-worker`、`compat_db` 最小读投影与三阶段书目删除屏障 | 16/16 实测全绿；全量书目/书评/标签/收藏/热榜/UV 迁移至 `catalog_db`（零 `compat_db.books` 双写）；`/auth/me` 仅改环境变量无缝切换至 `catalog-api`；`redis-cache` 下线不影响就绪且热榜优雅降级 `available=false`；10 轮高并发“删书 + 双卖家同时上架”零孤儿商品；`ACTIVE`/`INACTIVE` 商品均拦截删书返 `409`；滞留 `DELETING` 崩溃恢复与 `compat-api` 断连收敛全通 |
+| **BT3-M1-T3** | **PASS** (`557f578`) | `services/catalog/`、`catalog_db` (`bt3_catalog`, Alembic `bt3_catalog_0001`)、独立 `CATALOG_TELEMETRY_SECRET`、详情缓存租约/热榜 ZSet/日 UV HLL、`catalog-worker`、`compat_db` 最小读投影与三阶段书目删除屏障 | 16/16 实测全绿；全量书目/书评/标签/收藏/热榜/UV 迁移至 `catalog_db`（零 `compat_db.books` 双写）；`/auth/me` 仅改环境变量无缝切换至 `catalog-api`；`redis-cache` 下线不影响就绪且热榜优雅降级 `available=false`；10 轮高并发“删书 + 双卖家同时上架”零孤儿商品；`ACTIVE`/`INACTIVE` 商品均拦截删书返 `409`；滞留 `DELETING` 崩溃恢复与 `compat-api` 断连收敛全通 |
 
 ---
 
