@@ -661,9 +661,10 @@
       "milestone": "BT3-M4",
       "title": "活动库存、免 RPC 抢购准入与状态码分离",
       "depends_on": [],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/inventory/flash/* (warm/admit/repair/ack_processing/finish/sync_terminal/return_stock Lua scripts, pooled Redis client, fail-closed isolated_mode() defaulting to false, zero-Auth-RPC admission releasing PG connection before Redis eval, PREPARING(503) vs QUEUED(202) vs PROCESSING(202) status separation, StreamConsumer atomic PG FlashRequest(PROCESSING)+InventoryReservation(RESERVED)+flash.stock_reserved.v1 RABBITMQ Outbox commit before XACK, inventory-worker stream & LOCAL_CELERY flash.stock.return loop) + libs/bt_common/messaging.py flash queues/routing keys verified: tests/bt3/test_m4_t1_flash_admission.py 2/2 passed (85.91s: default 404 gate & isolated_mode guard, PG_TEST disabled, auth-api STOPPED during 12-way same-key race/self/stale/limit/sold_out/lookup proving 0 Auth HTTP RPC, StreamConsumer crash before PG commit full rollback, crash after PG commit before XACK idempotent reclaim, duplicate stream delivery idempotent, PREPARING 503 + repair.lua -> QUEUED -> PROCESSING 202 replay, local price_changed refund, local conservation diffs=0). Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M4-T2",
@@ -672,7 +673,7 @@
       "depends_on": [
         "BT3-M4-T1"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },

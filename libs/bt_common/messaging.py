@@ -42,6 +42,9 @@ ROUTING_COMMIT_RESERVATION = "inventory.commit_reservation.v1"
 ROUTING_RELEASE_RESERVATION = "inventory.release_reservation.v1"
 ROUTING_RESERVATION_COMMITTED = "inventory.reservation_committed.v1"
 ROUTING_RESERVATION_RELEASED = "inventory.reservation_released.v1"
+ROUTING_FLASH_STOCK_RESERVED = "flash.stock_reserved.v1"
+ROUTING_FLASH_ORDER_CREATED = "flash.order_created.v1"
+ROUTING_FLASH_ORDER_REJECTED = "flash.order_rejected.v1"
 
 TRADE_PROJECTIONS_QUEUE = "bt3.trade.projections"
 TRADE_PROJECTIONS_DLQ = "bt3.trade.projections.dlq"
@@ -71,6 +74,17 @@ ORDER_REPLIES_DLQ = "bt3.order.replies.dlq"
 ORDER_REPLIES_ROUTING_KEYS = (
     ROUTING_RESERVATION_COMMITTED,
     ROUTING_RESERVATION_RELEASED,
+)
+
+ORDER_FLASH_ORDERS_QUEUE = "bt3.order.flash_orders"
+ORDER_FLASH_ORDERS_DLQ = "bt3.order.flash_orders.dlq"
+ORDER_FLASH_ORDERS_ROUTING_KEYS = (ROUTING_FLASH_STOCK_RESERVED,)
+
+INVENTORY_FLASH_REPLIES_QUEUE = "bt3.inventory.flash_replies"
+INVENTORY_FLASH_REPLIES_DLQ = "bt3.inventory.flash_replies.dlq"
+INVENTORY_FLASH_REPLIES_ROUTING_KEYS = (
+    ROUTING_FLASH_ORDER_CREATED,
+    ROUTING_FLASH_ORDER_REJECTED,
 )
 
 DEFAULT_CLAIM_LEASE = timedelta(seconds=30)
@@ -253,6 +267,20 @@ async def declare_bt3_topology(channel: AbstractChannel) -> dict[str, AbstractEx
         exchange_name=EVENTS_EXCHANGE,
         routing_keys=ORDER_REPLIES_ROUTING_KEYS,
         dlq_name=ORDER_REPLIES_DLQ,
+    )
+    await declare_service_queue(
+        channel,
+        queue_name=ORDER_FLASH_ORDERS_QUEUE,
+        exchange_name=EVENTS_EXCHANGE,
+        routing_keys=ORDER_FLASH_ORDERS_ROUTING_KEYS,
+        dlq_name=ORDER_FLASH_ORDERS_DLQ,
+    )
+    await declare_service_queue(
+        channel,
+        queue_name=INVENTORY_FLASH_REPLIES_QUEUE,
+        exchange_name=EVENTS_EXCHANGE,
+        routing_keys=INVENTORY_FLASH_REPLIES_ROUTING_KEYS,
+        dlq_name=INVENTORY_FLASH_REPLIES_DLQ,
     )
     return {
         EVENTS_EXCHANGE: events,

@@ -1,20 +1,26 @@
 """Lightweight single-process asyncio worker for Inventory Service (144 MiB / <=3 PG conns).
 
-Coalesces four jobs into one asyncio event loop:
+Coalesces jobs into one asyncio event loop:
 1. RabbitMQ TransactionalInboxConsumer on bt3.inventory.projections (book/user read projections).
 2. RabbitMQ TransactionalInboxConsumer on bt3.inventory.commands (commit & release reservation).
-3. RabbitMQOutboxRelay publishing inventory_db RABBITMQ replies (reservation_committed / released).
-4. Periodic stale RESERVED reservation gauge scanner (alerting only; NEVER auto-releases!).
+3. RabbitMQOutboxRelay publishing inventory_db RABBITMQ events/replies.
+4. Flash StreamConsumer (draining ACTIVE Redis Streams into PG reservations + Outbox) &
+   LOCAL_CELERY Outbox loop (flash.stock.return Redis compensation).
+5. Periodic stale RESERVED reservation gauge scanner (alerting only; NEVER auto-releases!).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 import time
+from uuid import UUID
 
 from prometheus_client import CollectorRegistry, Gauge, start_http_server
+from redis.exceptions import RedisError
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -34,7 +40,12 @@ from bt_common.messaging import (
 from bt_common.telemetry import emit
 
 from .config import get_settings
-from .models import InventoryInboxMessage, InventoryOutboxEvent
+from .flash.consumer import StreamConsumer
+from .flash.notifications import return_cancelled_stock
+from .flash.runtime import FlashUnavailable, SaleKeys, redis_client
+from .flash.service import ActivityPaused
+from .models import FlashActivityStatus, InventoryFlashActivity, InventoryInboxMessage, InventoryOutboxEvent
+from .outbox import RETURN_FLASH_STOCK, process_one_local
 from .projections import handle_projection_envelope
 from .reservations_service import handle_inventory_command, list_stale_reservations
 
@@ -92,6 +103,70 @@ async def _relay_and_audit_loop(
             await _wait_or_stop(stop, s.WORKER_POLL_INTERVAL_SECONDS)
 
 
+async def _flash_stream_and_local_outbox_loop(
+    sessions: async_sessionmaker[AsyncSession],
+    stop: asyncio.Event,
+) -> None:
+    """Drain LOCAL_CELERY flash.stock.return Outbox & ACTIVE Redis flash Streams inside inventory-worker."""
+    s = get_settings()
+    consumer_name = f"inv-worker-{os.getpid()}"
+    local_handlers = {RETURN_FLASH_STOCK: return_cancelled_stock}
+    consumers: dict[tuple[UUID, int], StreamConsumer] = {}
+    r_cli = redis_client(max_connections=16)
+    try:
+        while not stop.is_set():
+            did_work = False
+            try:
+                for _ in range(30):
+                    if not await process_one_local(sessions, local_handlers):
+                        break
+                    did_work = True
+
+                async with sessions() as session:
+                    active_rows = (
+                        await session.execute(
+                            select(InventoryFlashActivity.uid, InventoryFlashActivity.generation).where(
+                                InventoryFlashActivity.admission_mode == "REDIS",
+                                InventoryFlashActivity.status == FlashActivityStatus.ACTIVE,
+                            )
+                        )
+                    ).all()
+                active_keys = {(uid, int(gen)) for uid, gen in active_rows}
+                for stale_key in list(consumers):
+                    if stale_key not in active_keys:
+                        consumers.pop(stale_key, None)
+
+                for act_uid, gen in active_rows:
+                    key = (act_uid, int(gen))
+                    consumer = consumers.get(key)
+                    if consumer is None:
+                        consumer = StreamConsumer(
+                            r_cli,
+                            sessions,
+                            SaleKeys(act_uid, int(gen)),
+                            consumer_name,
+                            min_idle_ms=s.FLASH_STREAM_MIN_IDLE_MS,
+                        )
+                        consumers[key] = consumer
+                    try:
+                        processed = await consumer.poll(count=32)
+                        if processed > 0:
+                            did_work = True
+                    except (ActivityPaused, FlashUnavailable, RedisError) as err:
+                        logger.warning(
+                            "Flash stream poll deferred for %s gen=%s: %s",
+                            act_uid,
+                            gen,
+                            type(err).__name__,
+                        )
+            except (SQLAlchemyError, OSError, RedisError) as err:
+                logger.warning("Inventory flash loop pass failed: %s", type(err).__name__)
+            if not did_work:
+                await _wait_or_stop(stop, min(0.25, s.WORKER_POLL_INTERVAL_SECONDS))
+    finally:
+        await r_cli.aclose()
+
+
 async def run_worker() -> None:
     s = get_settings()
     stop = _shutdown_event()
@@ -123,7 +198,10 @@ async def run_worker() -> None:
         else None
     )
 
-    tasks: list[asyncio.Task] = [asyncio.create_task(_relay_and_audit_loop(sessions, rmq_relay, stale_gauge, stop))]
+    tasks: list[asyncio.Task] = [
+        asyncio.create_task(_relay_and_audit_loop(sessions, rmq_relay, stale_gauge, stop)),
+        asyncio.create_task(_flash_stream_and_local_outbox_loop(sessions, stop)),
+    ]
     if s.RABBITMQ_URL:
         proj_consumer = TransactionalInboxConsumer(
             amqp_url=s.RABBITMQ_URL,

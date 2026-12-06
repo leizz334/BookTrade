@@ -49,6 +49,7 @@ class FlashActivityStatus(StrEnum):
 
 
 class FlashRequestStatus(StrEnum):
+    PREPARING = "PREPARING"
     QUEUED = "QUEUED"
     PROCESSING = "PROCESSING"
     SUCCEEDED = "SUCCEEDED"

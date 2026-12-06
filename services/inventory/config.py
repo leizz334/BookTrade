@@ -20,10 +20,12 @@ class InventorySettings(BaseSettings):
 
     AUTH_INTERNAL_BASE_URL: str = "http://auth-api:8000"
     CATALOG_INTERNAL_BASE_URL: str = "http://catalog-api:8000"
+    ORDER_INTERNAL_BASE_URL: str = "http://order-api:8000"
 
-    # M3-M4 Flash Sale compatibility gate: kept strictly False in M3 until M4 cross-service closed loop.
+    # Fail-closed flash admission gate: defaults to False; opt-in only for isolated BT3 test/demo environments.
     FLASH_SALE_TEST_MODE: bool = False
     FLASH_SALE_DEMO_MODE: bool = False
+    FLASH_STREAM_MIN_IDLE_MS: int = 10_000
 
     STALE_RESERVATION_THRESHOLD_SECONDS: int = 1200
     WORKER_POLL_INTERVAL_SECONDS: float = 0.5

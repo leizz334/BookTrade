@@ -16,6 +16,7 @@ from bt_common.telemetry import register_common_middleware
 from .auth import get_critical_redis
 from .config import get_settings
 from .db import dispose_engine, get_engine
+from .flash.runtime import close_flash_redis
 from .internal_routes import internal_inventory_router
 from .routes import flash_router, listing_router
 
@@ -28,6 +29,7 @@ def create_app(
     *,
     auth_client: InternalHTTPClient | None = None,
     catalog_client: InternalHTTPClient | None = None,
+    order_client: InternalHTTPClient | None = None,
 ) -> FastAPI:
     global _metrics_registered
     settings = get_settings()
@@ -36,6 +38,7 @@ def create_app(
     async def lifespan(app: FastAPI):
         owned_auth = auth_client is None
         owned_catalog = catalog_client is None
+        owned_order = order_client is None
         a_client = auth_client or InternalHTTPClient(
             caller_service="inventory",
             target_service="auth",
@@ -54,8 +57,18 @@ def create_app(
             max_connections=16,
             max_keepalive_connections=8,
         )
+        o_client = order_client or InternalHTTPClient(
+            caller_service="inventory",
+            target_service="order",
+            base_url=settings.ORDER_INTERNAL_BASE_URL,
+            internal_secret=lambda: get_settings().INTERNAL_SERVICE_SECRET,
+            timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.5),
+            max_connections=16,
+            max_keepalive_connections=8,
+        )
         app.state.auth_client = a_client
         app.state.catalog_client = c_client
+        app.state.order_client = o_client
         try:
             yield
         finally:
@@ -63,6 +76,9 @@ def create_app(
                 await a_client.aclose()
             if owned_catalog:
                 await c_client.aclose()
+            if owned_order:
+                await o_client.aclose()
+            await close_flash_redis()
             await get_critical_redis().aclose()
             await dispose_engine()
 

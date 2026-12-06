@@ -1,25 +1,36 @@
-"""External HTTP routes for Inventory Service (/api/v1/listings/* and M3 public /api/v1/flash-sales/*)."""
+"""External HTTP routes for Inventory Service (/api/v1/listings/* and /api/v1/flash-sales/*)."""
 
 from __future__ import annotations
 
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bt_common.auth_verify import AuthenticatedActor
+from bt_common.telemetry import emit
 
 from .auth import require_user_or_admin
-from .db import get_session
-from .flash_read_service import FlashReadService
+from .db import get_session, get_session_factory
+from .flash.admission import activate, submit
+from .flash.maintenance import audit, maintain
+from .flash.results import lookup
+from .flash.runtime import FlashUnavailable, get_flash_redis, isolated_mode
+from .flash.service import ActivityConflict, ActivityNotFound, FlashSaleService, operation_uid
 from .listings_service import ListingService
+from .models import FlashRequestStatus
 from .schemas import (
     MAX_INTEGER,
     MAX_LISTING_PAGE,
+    FlashActivityCreate,
     FlashActivityPage,
     FlashActivityPublicView,
+    FlashActivityView,
     FlashCapabilities,
+    FlashPurchase,
+    FlashResult,
     ListingCreateModel,
     ListingModel,
     ListingPage,
@@ -36,9 +47,10 @@ listing_router = APIRouter()
 flash_router = APIRouter()
 
 listing_service = ListingService()
-flash_read_service = FlashReadService()
+flash_service = FlashSaleService()
 
 FILTER_PATTERN = r"^[^\x00]*[^\x00\s\x1c-\x1f][^\x00]*$"
+IDEMPOTENCY_PATTERN = r"^[\x21-\x7e]+$"
 
 
 def public_listing_query(
@@ -140,16 +152,30 @@ async def adjust_listing_stock(
     return await listing_service.adjust_stock(listing_uid, data.delta, session, actor=actor)
 
 
-# ---- Flash Sales M3 Compatibility Contract (/api/v1/flash-sales) ----
-# Public reads stay live from inventory_db; write/admission endpoints stay fail-closed (404)
-# until BT3-M4 delivers cross-service Redis Lua + Stream -> RabbitMQ -> Order creation.
+# ---- Flash Sales (/api/v1/flash-sales) ----
+# Public reads stay live from inventory_db; write/admission endpoints are fail-closed (404)
+# unless explicitly enabled via isolated BT3 FLASH_SALE_TEST_MODE / FLASH_SALE_DEMO_MODE.
 
 
-def _flash_write_gated() -> HTTPException:
-    return HTTPException(
-        status_code=404,
-        detail="Flash admission is disabled until BT3-M4 cross-service flash loop is enabled",
-    )
+def _require_flash_enabled() -> None:
+    if not isolated_mode():
+        raise HTTPException(
+            status_code=404,
+            detail="Flash admission is disabled",
+        )
+
+
+@flash_router.post("/", response_model=FlashActivityView, status_code=201)
+async def create_activity(
+    data: FlashActivityCreate,
+    session: AsyncSession = Depends(get_session),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    _require_flash_enabled()
+    try:
+        return await flash_service.create(data, session, actor=actor)
+    except ActivityConflict:
+        raise HTTPException(409, "Activity window ended or unsupported admission mode") from None
 
 
 @flash_router.get("/", response_model=FlashActivityPage)
@@ -160,24 +186,30 @@ async def list_activities(
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     response.headers["Cache-Control"] = "no-store"
-    rows = await flash_read_service.page(session, page, page_size)
+    rows = await flash_service.page(session, page, page_size)
     return {"items": rows[:page_size], "has_next": len(rows) > page_size}
 
 
 @flash_router.get("/capabilities", response_model=FlashCapabilities)
 async def capabilities(response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return FlashCapabilities(test_purchases=False)
+    return FlashCapabilities(test_purchases=isolated_mode())
 
 
-@flash_router.post("/")
-async def create_activity_gated(_actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
-
-
-@flash_router.get("/requests/{request_id}")
-async def get_purchase_result_gated(request_id: str, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+@flash_router.get("/requests/{request_id}", response_model=FlashResult)
+async def get_purchase_result(
+    request_id: str,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    _require_flash_enabled()
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        activity_uid, uid = (UUID(part) for part in request_id.split("."))
+    except ValueError:
+        raise HTTPException(422, "Malformed flash request ID") from None
+    return await lookup(session, get_flash_redis(), activity_uid, uid, actor)
 
 
 @flash_router.get("/{activity_uid}", response_model=FlashActivityPublicView)
@@ -187,37 +219,120 @@ async def get_activity(
     session: AsyncSession = Depends(get_session),
 ):
     response.headers["Cache-Control"] = "no-store"
-    view = await flash_read_service.get(activity_uid, session)
-    if view is None:
-        raise HTTPException(404, "Activity not found")
-    return view
+    try:
+        return await flash_service.public_get(activity_uid, session)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
 
 
-@flash_router.post("/{activity_uid}/activate")
-async def activate_activity_gated(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+@flash_router.post("/{activity_uid}/activate", response_model=FlashActivityView)
+async def activate_activity(
+    activity_uid: UUID,
+    session: AsyncSession = Depends(get_session),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    _require_flash_enabled()
+    try:
+        return await activate(session, get_flash_redis(), activity_uid, actor)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
+    except ActivityConflict:
+        raise HTTPException(409, "Activity cannot be activated") from None
+    except (RedisError, FlashUnavailable):
+        raise HTTPException(503, "Flash admission unavailable") from None
 
 
-@flash_router.post("/{activity_uid}/purchase")
-async def purchase_activity_gated(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+@flash_router.post(
+    "/{activity_uid}/purchase",
+    response_model=FlashResult,
+    status_code=202,
+    responses={200: {"model": FlashResult}, 409: {"model": FlashResult}, 503: {"model": FlashResult}},
+)
+async def purchase_activity(
+    activity_uid: UUID,
+    data: FlashPurchase,
+    response: Response,
+    key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=128, pattern=IDEMPOTENCY_PATTERN),
+    generation: int = Header(..., alias="X-Flash-Generation", ge=1),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    _require_flash_enabled()
+    uid = operation_uid(activity_uid, actor.uid, key)
+    try:
+        result = await submit(get_session_factory(), get_flash_redis(), activity_uid, actor, key, data, generation)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
+    except ActivityConflict:
+        raise HTTPException(409, "Activity does not accept Redis purchases") from None
+    except (RedisError, FlashUnavailable):
+        result = FlashResult(request_id=f"{activity_uid}.{uid}", status=FlashRequestStatus.UNKNOWN)
+    response.status_code = {
+        FlashRequestStatus.QUEUED: 202,
+        FlashRequestStatus.PROCESSING: 202,
+        FlashRequestStatus.SUCCEEDED: 200,
+        FlashRequestStatus.FAILED: 409,
+        FlashRequestStatus.PREPARING: 503,
+        FlashRequestStatus.UNKNOWN: 503,
+    }[result.status]
+    emit("flash.admission", service="inventory", flash_request_id=uid, order_id=result.order_uid, outcome=result.status)
+    return result
 
 
 @flash_router.post("/{activity_uid}/purchase/pg")
-async def purchase_pg_gated(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+async def purchase_pg_disabled(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
+    raise HTTPException(
+        status_code=404,
+        detail="Single-DB PG_TEST control lane is disabled after Inventory/Order split; use REDIS cross-service lane",
+    )
 
 
-@flash_router.post("/{activity_uid}/recover")
-async def recover_activity_gated(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+async def _manage_phase(
+    activity_uid: UUID,
+    session: AsyncSession,
+    actor: AuthenticatedActor,
+    *,
+    close: bool,
+    generation: int | None = None,
+):
+    _require_flash_enabled()
+    try:
+        return await maintain(session, get_flash_redis(), activity_uid, actor, close=close, generation=generation)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None
+    except ActivityConflict:
+        raise HTTPException(409, "Activity phase or inventory conflict") from None
+    except (RedisError, FlashUnavailable):
+        raise HTTPException(503, "Recovery or close incomplete; retry the same action") from None
 
 
-@flash_router.post("/{activity_uid}/close")
-async def close_activity_gated(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+@flash_router.post("/{activity_uid}/recover", response_model=FlashActivityView)
+async def recover_activity(
+    activity_uid: UUID,
+    generation: int = Header(..., alias="X-Flash-Generation", ge=1),
+    session: AsyncSession = Depends(get_session),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    return await _manage_phase(activity_uid, session, actor, close=False, generation=generation)
 
 
-@flash_router.get("/{activity_uid}/reconciliation")
-async def reconcile_activity_gated(activity_uid: UUID, _actor: AuthenticatedActor = Depends(require_user_or_admin)):
-    raise _flash_write_gated()
+@flash_router.post("/{activity_uid}/close", response_model=FlashActivityView)
+async def close_activity(
+    activity_uid: UUID,
+    session: AsyncSession = Depends(get_session),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    return await _manage_phase(activity_uid, session, actor, close=True)
+
+
+@flash_router.get("/{activity_uid}/reconciliation", response_model=dict[str, int])
+async def reconcile_activity(
+    activity_uid: UUID,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+    actor: AuthenticatedActor = Depends(require_user_or_admin),
+):
+    _require_flash_enabled()
+    try:
+        return await audit(session, activity_uid, actor, order_client=request.app.state.order_client)
+    except ActivityNotFound:
+        raise HTTPException(404, "Activity not found") from None

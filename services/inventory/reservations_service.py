@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,9 +42,16 @@ from .models import (
     ListingStatus,
     ReservationStatus,
 )
+from .outbox import RETURN_FLASH_STOCK, enqueue_local
 from .schemas import ReservationSnapshotModel, ReserveStockRequest
 
 NIL_UUID = UUID("00000000-0000-0000-0000-000000000000")
+RESERVATION_UUID_NAMESPACE = UUID("8b7f5a3e-6b90-4a93-95c8-64b0f62d50f1")
+
+
+def reservation_id_for_order(order_uid: UUID) -> UUID:
+    """Deterministic reservation_id bound to order_uid (identical across Inventory, Order & migrations)."""
+    return uuid5(RESERVATION_UUID_NAMESPACE, f"reserve:{order_uid}")
 
 REJECTION_HTTP_STATUS: dict[str, int] = {
     "LISTING_NOT_FOUND": 404,
@@ -539,6 +546,17 @@ async def release_reservation(
                 raise PermanentMessageError(f"Listing {row.listing_uid} flash_stock mismatch on release")
         else:
             activity.available += row.quantity
+            if activity.status == FlashActivityStatus.ACTIVE and activity.admission_mode == "REDIS":
+                enqueue_local(
+                    session,
+                    RETURN_FLASH_STOCK,
+                    {
+                        "activity_uid": str(activity.uid),
+                        "generation": int(activity.generation),
+                        "order_uid": str(row.order_uid),
+                        "quantity": int(row.quantity),
+                    },
+                )
 
     row.status = ReservationStatus.RELEASED
     row.updated_at = now
