@@ -85,6 +85,46 @@ async def get_sagas_summary(
     }
 
 
+@internal_order_router.get("/flash-activities/{activity_uid}/counts")
+async def get_flash_activity_order_counts(
+    activity_uid: UUID,
+    _caller: str = require_internal_service(
+        lambda: get_settings().INTERNAL_SERVICE_SECRET,
+        allowed_services=ALLOWED_CALLERS,
+    ),
+    session: AsyncSession = Depends(get_session),
+):
+    """Read-only per-activity flash order counts for Inventory cross-service reconciliation."""
+    rows = (
+        await session.execute(
+            select(Order.status, func.count())
+            .where(Order.flash_activity_uid == activity_uid)
+            .group_by(Order.status)
+        )
+    ).all()
+    by_status = {str(st): int(cnt) for st, cnt in rows}
+    agg = (
+        await session.execute(
+            select(
+                func.count(Order.uid),
+                func.count(func.distinct(Order.buyer_uid)),
+                func.coalesce(func.sum(OrderItem.quantity), 0),
+            )
+            .join(OrderItem, OrderItem.order_uid == Order.uid)
+            .where(Order.flash_activity_uid == activity_uid)
+        )
+    ).one()
+    return {
+        "activity_uid": str(activity_uid),
+        "pending_payment": by_status.get("PENDING_PAYMENT", 0),
+        "paid": by_status.get("PAID", 0),
+        "cancelled": by_status.get("CANCELLED", 0),
+        "total_orders": int(agg[0]),
+        "unique_buyers": int(agg[1]),
+        "total_units": int(agg[2]),
+    }
+
+
 @internal_order_router.get("/reconciliation")
 async def internal_reconcile(
     request: Request,

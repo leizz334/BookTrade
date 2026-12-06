@@ -1133,7 +1133,7 @@ export interface components {
          * FlashRequestStatus
          * @enum {string}
          */
-        FlashRequestStatus: "QUEUED" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
+        FlashRequestStatus: "PREPARING" | "QUEUED" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "UNKNOWN";
         /** FlashResult */
         FlashResult: {
             /** Request Id */

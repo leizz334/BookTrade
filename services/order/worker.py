@@ -22,6 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from bt_common.http_client import InternalHTTPClient, TimeoutProfile
 from bt_common.messaging import (
     EVENTS_EXCHANGE,
+    ORDER_FLASH_ORDERS_DLQ,
+    ORDER_FLASH_ORDERS_QUEUE,
+    ORDER_FLASH_ORDERS_ROUTING_KEYS,
     ORDER_REPLIES_DLQ,
     ORDER_REPLIES_QUEUE,
     ORDER_REPLIES_ROUTING_KEYS,
@@ -34,10 +37,11 @@ from bt_common.telemetry import emit
 from .config import get_settings
 from .models import OrderInboxMessage, OrderOutboxEvent, SagaOperation, SagaStatus
 from .reconciliation import redrive_stuck_settlements
-from .service import OrderService, handle_order_reply, recover_next_inflight_saga
+from .service import OrderService, handle_flash_stock_reserved, handle_order_reply, recover_next_inflight_saga
 
 logger = logging.getLogger("booktrade.order.worker")
 ORDER_REPLIES_CONSUMER = "order.replies"
+ORDER_FLASH_CONSUMER = "order.flash_orders"
 
 
 def _shutdown_event() -> asyncio.Event:
@@ -74,7 +78,7 @@ async def _maintenance_loop(
     while not stop.is_set():
         did_work = False
         try:
-            if rmq_relay is not None and await rmq_relay.drain(max_batch=50) > 0:
+            if rmq_relay is not None and await rmq_relay.drain(max_batch=100) > 0:
                 did_work = True
 
             recovered = 0
@@ -121,7 +125,7 @@ async def _maintenance_loop(
         except (SQLAlchemyError, OSError) as err:
             logger.warning("Order maintenance pass failed: %s", type(err).__name__)
         if not did_work:
-            await _wait_or_stop(stop, s.WORKER_POLL_INTERVAL_SECONDS)
+            await _wait_or_stop(stop, min(0.2, s.WORKER_POLL_INTERVAL_SECONDS))
 
 
 async def run_worker() -> None:
@@ -180,7 +184,21 @@ async def run_worker() -> None:
             handler=handle_order_reply,
             service_name="order",
         )
+        flash_consumer = TransactionalInboxConsumer(
+            amqp_url=s.RABBITMQ_URL,
+            queue_name=ORDER_FLASH_ORDERS_QUEUE,
+            exchange_name=EVENTS_EXCHANGE,
+            routing_keys=ORDER_FLASH_ORDERS_ROUTING_KEYS,
+            dlq_name=ORDER_FLASH_ORDERS_DLQ,
+            consumer_name=ORDER_FLASH_CONSUMER,
+            sessions=sessions,
+            inbox_model=OrderInboxMessage,
+            handler=handle_flash_stock_reserved,
+            service_name="order",
+            prefetch_count=32,
+        )
         tasks.append(asyncio.create_task(reply_consumer.run_forever(stop)))
+        tasks.append(asyncio.create_task(flash_consumer.run_forever(stop)))
 
     try:
         emit("order.worker.started", service="order", rabbitmq=bool(s.RABBITMQ_URL))

@@ -21,7 +21,7 @@ from hmac import digest
 from typing import Any
 from uuid import UUID, uuid4, uuid5
 
-from sqlalchemy import DateTime, func, literal_column, select
+from sqlalchemy import DateTime, func, literal_column, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -42,6 +42,9 @@ from bt_common.errors import (
 from bt_common.http_client import InternalClientError, InternalHTTPClient, TimeoutProfile
 from bt_common.messaging import (
     ROUTING_COMMIT_RESERVATION,
+    ROUTING_FLASH_ORDER_CREATED,
+    ROUTING_FLASH_ORDER_REJECTED,
+    ROUTING_FLASH_STOCK_RESERVED,
     ROUTING_RELEASE_RESERVATION,
     ROUTING_RESERVATION_COMMITTED,
     ROUTING_RESERVATION_RELEASED,
@@ -644,6 +647,179 @@ async def handle_order_reply(session: AsyncSession, envelope: MessageEnvelope) -
         return
 
     raise PermanentMessageError(f"Unsupported order reply type: {envelope.type}")
+
+
+async def handle_flash_stock_reserved(session: AsyncSession, envelope: MessageEnvelope) -> None:
+    """Transactional Inbox handler for bt3.order.flash_orders (flash.stock_reserved.v1).
+
+    In a SINGLE order_db transaction alongside inbox_messages:
+    - Enforces strict 1-per-buyer uniqueness on (flash_activity_uid, buyer_uid).
+    - Creates official Order(PENDING_PAYMENT, expires_at=now+15m) + OrderItem + SagaOperation(FLASH_ORDER)
+      + flash.order_created.v1 Outbox reply, OR emits flash.order_rejected.v1 on deterministic conflict.
+    - Commits BEFORE RabbitMQ basic.ack.
+    """
+    if envelope.type != ROUTING_FLASH_STOCK_RESERVED:
+        raise PermanentMessageError(f"Unsupported flash order event type: {envelope.type}")
+    payload = envelope.payload
+    try:
+        request_uid = UUID(str(payload["request_uid"]))
+        order_uid = UUID(str(payload["order_uid"]))
+        reservation_id = UUID(str(payload["reservation_id"]))
+        activity_uid = UUID(str(payload["activity_uid"]))
+        generation = int(payload["generation"])
+        buyer_uid = UUID(str(payload["buyer_uid"]))
+        listing_uid = UUID(str(payload["listing_uid"]))
+        book_uid = UUID(str(payload["book_uid"]))
+        seller_uid = UUID(str(payload["seller_uid"]))
+        book_title = str(payload["book_title"])
+        unit_price_cents = int(payload["unit_price_cents"])
+        quantity = int(payload.get("quantity", 1))
+        request_hash = str(payload["request_hash"])
+        if quantity != 1 or unit_price_cents <= 0 or len(request_hash) != 64:
+            raise ValueError("Invalid quantity, price, or request_hash")
+    except (KeyError, ValueError, TypeError) as err:
+        raise PermanentMessageError(f"Invalid flash.stock_reserved payload: {err}") from err
+
+    # Serialize concurrent deliveries for the same (activity_uid, buyer_uid) without table-wide locking.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+        {"lock_key": f"order-flash-buyer:{activity_uid}:{buyer_uid}"},
+    )
+
+    def _emit_created() -> None:
+        enqueue_rabbitmq_event(
+            session,
+            OrderOutboxEvent,
+            routing_key=ROUTING_FLASH_ORDER_CREATED,
+            event_type=ROUTING_FLASH_ORDER_CREATED,
+            producer="order",
+            aggregate_id=order_uid,
+            kind="REPLY",
+            correlation_id=envelope.correlation_id,
+            causation_id=envelope.message_id,
+            payload={
+                "request_uid": str(request_uid),
+                "order_uid": str(order_uid),
+                "reservation_id": str(reservation_id),
+                "activity_uid": str(activity_uid),
+                "generation": generation,
+                "buyer_uid": str(buyer_uid),
+            },
+        )
+
+    def _emit_rejected(reason: str) -> None:
+        enqueue_rabbitmq_event(
+            session,
+            OrderOutboxEvent,
+            routing_key=ROUTING_FLASH_ORDER_REJECTED,
+            event_type=ROUTING_FLASH_ORDER_REJECTED,
+            producer="order",
+            aggregate_id=order_uid,
+            kind="REPLY",
+            correlation_id=envelope.correlation_id,
+            causation_id=envelope.message_id,
+            payload={
+                "request_uid": str(request_uid),
+                "order_uid": str(order_uid),
+                "reservation_id": str(reservation_id),
+                "activity_uid": str(activity_uid),
+                "generation": generation,
+                "buyer_uid": str(buyer_uid),
+                "reason": reason,
+            },
+        )
+
+    existing_same = await session.get(Order, order_uid)
+    if existing_same is not None:
+        if existing_same.flash_activity_uid != activity_uid or existing_same.buyer_uid != buyer_uid:
+            raise PermanentMessageError(f"Flash order_uid {order_uid} ownership mismatch")
+        _emit_created()
+        return
+
+    prior_buyer_order = (
+        await session.execute(
+            select(Order.uid).where(
+                Order.flash_activity_uid == activity_uid,
+                Order.buyer_uid == buyer_uid,
+            )
+        )
+    ).scalar_one_or_none()
+    if prior_buyer_order is not None:
+        _emit_rejected("buyer_limit")
+        emit(
+            "order.flash_rejected",
+            service="order",
+            order_id=order_uid,
+            flash_request_id=request_uid,
+            activity_id=activity_uid,
+            reason="buyer_limit",
+        )
+        return
+
+    if seller_uid == buyer_uid:
+        _emit_rejected("self_purchase")
+        emit(
+            "order.flash_rejected",
+            service="order",
+            order_id=order_uid,
+            flash_request_id=request_uid,
+            activity_id=activity_uid,
+            reason="self_purchase",
+        )
+        return
+
+    now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+    order = Order(
+        uid=order_uid,
+        buyer_uid=buyer_uid,
+        idempotency_key=None,
+        flash_activity_uid=activity_uid,
+        request_hash=request_hash,
+        status=OrderStatus.PENDING_PAYMENT,
+        created_at=now,
+        update_at=now,
+        expires_at=now + ORDER_TTL,
+    )
+    item = OrderItem(
+        order_uid=order_uid,
+        listing_uid=listing_uid,
+        book_uid=book_uid,
+        seller_uid=seller_uid,
+        book_title=book_title,
+        unit_price_cents=unit_price_cents,
+        quantity=quantity,
+        total_cents=unit_price_cents * quantity,
+    )
+    saga = SagaOperation(
+        saga_id=uuid4(),
+        order_uid=order_uid,
+        reservation_id=reservation_id,
+        kind=SagaKind.FLASH_ORDER,
+        buyer_uid=buyer_uid,
+        idempotency_key=None,
+        listing_uid=listing_uid,
+        quantity=quantity,
+        request_hash=request_hash,
+        status=SagaStatus.ACTIVE_ORDER,
+        step=SagaStep.RESERVED,
+        settlement_state=SettlementState.NONE,
+        attempts=0,
+        next_retry_at=None,
+        last_error=None,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add_all([order, item, saga])
+    _emit_created()
+    await session.flush()
+    emit(
+        "order.flash_created",
+        service="order",
+        order_id=order_uid,
+        flash_request_id=request_uid,
+        activity_id=activity_uid,
+        reservation_id=reservation_id,
+    )
 
 
 class OrderService:

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from hmac import compare_digest
 from typing import Annotated
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.security import APIKeyHeader
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bt_common.auth_verify import AuthenticatedActor
@@ -113,7 +115,32 @@ async def cancel_order(
 
 
 # ---- Flash Order Simulated Payment Route (routed directly by Nginx ^~ /api/v1/flash-sales/orders/) ----
-# Remains gated closed in M3 (FLASH_SALE_TEST_MODE=false) until BT3-M4 completes cross-service flash loop.
+
+
+def _flash_isolated_mode() -> bool:
+    """Fail-closed flash demo/test payment gate matching Inventory's isolated_mode()."""
+    s = get_settings()
+    pg = make_url(s.DATABASE_URL)
+    redis = urlsplit(s.REDIS_URL)
+    bt3_compose = (pg.host, pg.port, redis.hostname, redis.port) == ("postgres", 5432, "redis-critical", 6379)
+    if s.FLASH_SALE_DEMO_MODE:
+        return (
+            not s.FLASH_SALE_TEST_MODE
+            and bt3_compose
+            and (pg.database, pg.username) == ("order_db", "bt3_order")
+            and redis.path == "/0"
+            and s.REDIS_KEY_PREFIX == "booktrade:bt3:demo:"
+            and not pg.query
+            and not redis.query
+            and not redis.fragment
+        )
+    if not s.FLASH_SALE_TEST_MODE:
+        return False
+    if (pg.database, pg.username) != ("order_db", "bt3_order"):
+        return False
+    if not s.REDIS_KEY_PREFIX.startswith("booktrade:bt3:"):
+        return False
+    return bt3_compose and redis.path == "/0"
 
 
 @flash_order_router.post("/orders/{order_uid}/simulate-payment", response_model=PaymentReceipt)
@@ -122,8 +149,7 @@ async def simulate_flash_payment(
     session: AsyncSession = Depends(get_session),
     actor: AuthenticatedActor = Depends(require_user_or_admin),
 ):
-    s = get_settings()
-    if not (s.FLASH_SALE_TEST_MODE or s.FLASH_SALE_DEMO_MODE):
+    if not _flash_isolated_mode():
         raise HTTPException(404, "Flash admission is disabled")
     _require_writes_enabled()
     order = await order_service.get_order(order_uid, session, actor=actor)

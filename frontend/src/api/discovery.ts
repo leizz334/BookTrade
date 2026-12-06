@@ -30,7 +30,8 @@ export const sales = {
       validateStatus: (code) => [200, 202, 409, 503].includes(code),
     })
     if (!reply.data?.request_id || !reply.data.status) throw new Error('没有收到可核实的抢购结果，请保留并重试原请求。')
-    return { ...reply.data, ...(reply.status === 202 ? { status: 'QUEUED' as const, order_uid: null } : {}) }
+    const pendingStatus = reply.data.status === 'PROCESSING' ? 'PROCESSING' as const : 'QUEUED' as const
+    return { ...reply.data, ...(reply.status === 202 ? { status: pendingStatus, order_uid: null } : {}) }
   },
   result: async (request: string, signal?: AbortSignal) =>
     (await api.get<FlashResult>('/flash-sales/requests/' + encodeURIComponent(request), { signal })).data,

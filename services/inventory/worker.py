@@ -30,6 +30,9 @@ from bt_common.messaging import (
     INVENTORY_COMMANDS_DLQ,
     INVENTORY_COMMANDS_QUEUE,
     INVENTORY_COMMANDS_ROUTING_KEYS,
+    INVENTORY_FLASH_REPLIES_DLQ,
+    INVENTORY_FLASH_REPLIES_QUEUE,
+    INVENTORY_FLASH_REPLIES_ROUTING_KEYS,
     INVENTORY_PROJECTIONS_DLQ,
     INVENTORY_PROJECTIONS_QUEUE,
     INVENTORY_PROJECTIONS_ROUTING_KEYS,
@@ -42,6 +45,7 @@ from bt_common.telemetry import emit
 from .config import get_settings
 from .flash.consumer import StreamConsumer
 from .flash.notifications import return_cancelled_stock
+from .flash.replies import handle_flash_order_reply, make_redis_ledger_sync_hook
 from .flash.runtime import FlashUnavailable, SaleKeys, redis_client
 from .flash.service import ActivityPaused
 from .models import FlashActivityStatus, InventoryFlashActivity, InventoryInboxMessage, InventoryOutboxEvent
@@ -52,6 +56,7 @@ from .reservations_service import handle_inventory_command, list_stale_reservati
 logger = logging.getLogger("booktrade.inventory.worker")
 INVENTORY_PROJECTION_CONSUMER = "inventory.projections"
 INVENTORY_COMMANDS_CONSUMER = "inventory.commands"
+INVENTORY_FLASH_REPLIES_CONSUMER = "inventory.flash_replies"
 
 
 def _shutdown_event() -> asyncio.Event:
@@ -83,7 +88,7 @@ async def _relay_and_audit_loop(
     while not stop.is_set():
         did_work = False
         try:
-            if rmq_relay is not None and await rmq_relay.drain(max_batch=50) > 0:
+            if rmq_relay is not None and await rmq_relay.drain(max_batch=100) > 0:
                 did_work = True
             now = time.monotonic()
             if now - last_stale_scan >= 30.0:
@@ -100,7 +105,7 @@ async def _relay_and_audit_loop(
         except (SQLAlchemyError, OSError) as err:
             logger.warning("Inventory relay/audit pass failed: %s", type(err).__name__)
         if not did_work:
-            await _wait_or_stop(stop, s.WORKER_POLL_INTERVAL_SECONDS)
+            await _wait_or_stop(stop, min(0.2, s.WORKER_POLL_INTERVAL_SECONDS))
 
 
 async def _flash_stream_and_local_outbox_loop(
@@ -198,6 +203,7 @@ async def run_worker() -> None:
         else None
     )
 
+    flash_sync_redis = redis_client(max_connections=8)
     tasks: list[asyncio.Task] = [
         asyncio.create_task(_relay_and_audit_loop(sessions, rmq_relay, stale_gauge, stop)),
         asyncio.create_task(_flash_stream_and_local_outbox_loop(sessions, stop)),
@@ -227,8 +233,23 @@ async def run_worker() -> None:
             handler=handle_inventory_command,
             service_name="inventory",
         )
+        flash_reply_consumer = TransactionalInboxConsumer(
+            amqp_url=s.RABBITMQ_URL,
+            queue_name=INVENTORY_FLASH_REPLIES_QUEUE,
+            exchange_name=EVENTS_EXCHANGE,
+            routing_keys=INVENTORY_FLASH_REPLIES_ROUTING_KEYS,
+            dlq_name=INVENTORY_FLASH_REPLIES_DLQ,
+            consumer_name=INVENTORY_FLASH_REPLIES_CONSUMER,
+            sessions=sessions,
+            inbox_model=InventoryInboxMessage,
+            handler=handle_flash_order_reply,
+            service_name="inventory",
+            prefetch_count=32,
+            on_after_commit_before_ack=make_redis_ledger_sync_hook(flash_sync_redis),
+        )
         tasks.append(asyncio.create_task(proj_consumer.run_forever(stop)))
         tasks.append(asyncio.create_task(cmd_consumer.run_forever(stop)))
+        tasks.append(asyncio.create_task(flash_reply_consumer.run_forever(stop)))
 
     try:
         emit("inventory.worker.started", service="inventory", rabbitmq=bool(s.RABBITMQ_URL))
@@ -239,6 +260,7 @@ async def run_worker() -> None:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await flash_sync_redis.aclose()
         if rmq_publisher is not None:
             await rmq_publisher.close()
         await engine.dispose()

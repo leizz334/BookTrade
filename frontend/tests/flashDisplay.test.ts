@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity } from '../src/api/discovery'
 import { saleState, saleTiming, savings } from '../src/lib/flashDisplay'
-import { confirmed } from '../src/lib/flash'
+import { confirmed, isTerminal } from '../src/lib/flash'
 const now = Date.parse('2026-11-30T12:00:00Z')
 const activity = {
   status: 'ACTIVE', admission_mode: 'REDIS', available: 2, quota: 2,
@@ -33,9 +33,16 @@ describe('flash display uses server time and authoritative lifecycle', () => {
     expect(savings(activity)).toBe('优惠 50%')
     expect(savings({ ...activity, price_cents: 1000 })).toBe('活动专享价')
   })
-  it('never treats queue acceptance or an unlinked success as a real order', () => {
+  it('never treats queue acceptance, preparing, processing, or an unlinked success as a real order', () => {
+    expect(confirmed({ request_id: 'a', status: 'PREPARING', order_uid: 'a' })).toBe(false)
     expect(confirmed({ request_id: 'a', status: 'QUEUED', order_uid: 'a' })).toBe(false)
+    expect(confirmed({ request_id: 'a', status: 'PROCESSING', order_uid: 'a' })).toBe(false)
     expect(confirmed({ request_id: 'a', status: 'SUCCEEDED', order_uid: null })).toBe(false)
     expect(confirmed({ request_id: 'a', status: 'SUCCEEDED', order_uid: 'a' })).toBe(true)
+    expect(isTerminal({ request_id: 'a', status: 'PREPARING' })).toBe(false)
+    expect(isTerminal({ request_id: 'a', status: 'QUEUED' })).toBe(false)
+    expect(isTerminal({ request_id: 'a', status: 'PROCESSING' })).toBe(false)
+    expect(isTerminal({ request_id: 'a', status: 'FAILED', failure_code: 'buyer_limit' })).toBe(true)
+    expect(isTerminal({ request_id: 'a', status: 'SUCCEEDED', order_uid: 'a' })).toBe(true)
   })
 })

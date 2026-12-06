@@ -663,7 +663,7 @@
       "depends_on": [],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "e22e361ec711d91e520e9f0c553cd6b74b4082c2",
       "verification": "services/inventory/flash/* (warm/admit/repair/ack_processing/finish/sync_terminal/return_stock Lua scripts, pooled Redis client, fail-closed isolated_mode() defaulting to false, zero-Auth-RPC admission releasing PG connection before Redis eval, PREPARING(503) vs QUEUED(202) vs PROCESSING(202) status separation, StreamConsumer atomic PG FlashRequest(PROCESSING)+InventoryReservation(RESERVED)+flash.stock_reserved.v1 RABBITMQ Outbox commit before XACK, inventory-worker stream & LOCAL_CELERY flash.stock.return loop) + libs/bt_common/messaging.py flash queues/routing keys verified: tests/bt3/test_m4_t1_flash_admission.py 2/2 passed (85.91s: default 404 gate & isolated_mode guard, PG_TEST disabled, auth-api STOPPED during 12-way same-key race/self/stale/limit/sold_out/lookup proving 0 Auth HTTP RPC, StreamConsumer crash before PG commit full rollback, crash after PG commit before XACK idempotent reclaim, duplicate stream delivery idempotent, PREPARING 503 + repair.lua -> QUEUED -> PROCESSING 202 replay, local price_changed refund, local conservation diffs=0). Ruff, validate_release, release_check passed."
     },
     {
@@ -673,9 +673,10 @@
       "depends_on": [
         "BT3-M4-T1"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/order/service.py handle_flash_stock_reserved (single-TX Inbox + per-(activity,buyer) advisory lock + strict Order(PENDING_PAYMENT)/OrderItem/SagaOperation(FLASH_ORDER) + flash.order_created.v1 / flash.order_rejected.v1 Outbox before ACK) + order-worker bt3.order.flash_orders consumer + order-api isolated _flash_isolated_mode() simulate-payment + internal /flash-activities/{uid}/counts + services/inventory/flash/replies.py handle_flash_order_reply & post-commit Redis ledger sync + inventory-worker bt3.inventory.flash_replies consumer + frontend schema/discovery/FlashResultPanel/flashDisplay.test.ts compat verified: tests/bt3/test_m4_t2_flash_order_loop.py 2/2 passed (59.63s: default 404 simulate-payment, live 4-service async order creation & linking, Payment Pivot + idempotent replay + Inventory COMMITTED, open-activity cancel & auto-expiry returning available + Redis stock via LOCAL_CELERY Outbox, Order buyer_limit rejection compensation releasing reservation & restoring Redis stock, 6/6 cross-service reconciliation diffs=0, Order & Inventory Inbox consumer crashes before commit & after commit before ACK). Frontend typecheck/lint/build & 8 files / 39 Vitest passed; Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M4-T3",
@@ -684,7 +685,7 @@
       "depends_on": [
         "BT3-M4-T2"
       ],
-      "status": "NOT_STARTED",
+      "status": "IN_PROGRESS",
       "passes": false,
       "last_commit": null
     },
