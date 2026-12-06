@@ -59,14 +59,6 @@ ROUTING_FLASH_STOCK_RESERVED = "flash.stock_reserved.v1"
 ROUTING_FLASH_ORDER_CREATED = "flash.order_created.v1"
 ROUTING_FLASH_ORDER_REJECTED = "flash.order_rejected.v1"
 
-TRADE_PROJECTIONS_QUEUE = "bt3.trade.projections"
-TRADE_PROJECTIONS_DLQ = "bt3.trade.projections.dlq"
-TRADE_PROJECTIONS_ROUTING_KEYS = (
-    ROUTING_BOOK_UPSERTED,
-    ROUTING_BOOK_DELETED,
-    ROUTING_USER_UPSERTED,
-)
-
 INVENTORY_PROJECTIONS_QUEUE = "bt3.inventory.projections"
 INVENTORY_PROJECTIONS_DLQ = "bt3.inventory.projections.dlq"
 INVENTORY_PROJECTIONS_ROUTING_KEYS = (

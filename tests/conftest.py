@@ -5,15 +5,8 @@ from uuid import uuid4
 import httpx
 import pytest
 from sqlalchemy import delete, event, text
-from sqlalchemy.orm import Session
 from sqlalchemy.engine import make_url
-
-from src import app
-from src.books.cache import book_detail_cache, cache_redis
-from src.config import Config
-from src.db.main import async_engine
-from src.db.models import OutboxEvent
-from src.db import redis as redis_store
+from sqlalchemy.orm import Session
 
 PASSWORD = "synthetic-auth-check"
 
@@ -36,6 +29,12 @@ def identity():
 
 @pytest.fixture
 def run_api(identity, monkeypatch):
+    from src import app
+    from src.books.cache import book_detail_cache, cache_redis
+    from src.config import Config
+    from src.db import redis as redis_store
+    from src.db.main import async_engine
+    from src.db.models import OutboxEvent
     url = make_url(Config.DATABASE_URL)
     redis = urlsplit(Config.REDIS_URL)
     if (url.host, url.port, url.database, url.username) != (
@@ -105,5 +104,7 @@ def run_api(identity, monkeypatch):
 
 @pytest.fixture
 def flash_mode(monkeypatch):
+    from src.config import Config
+
     monkeypatch.setattr(Config, "FLASH_SALE_TEST_MODE", True)
     monkeypatch.setattr(Config, "REDIS_KEY_PREFIX", f"booktrade:test:flash:pytest:{uuid4().hex}:")

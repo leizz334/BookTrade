@@ -1,229 +1,287 @@
-# BookTrade · 二手书交易与限时抢购
-
-BookTrade 是一个 **FastAPI + Vue 3** 的二手书交易项目，覆盖书目发现、卖家商品、库存、订单和异步消息。后端采用模块化单体，重点解决并发交易中的**库存守恒、操作幂等、消息可靠交付与故障恢复**，而不是堆叠 CRUD 接口。
+# BookTrade · 分布式二手书交易与限时抢购系统
 
 [![CI](https://github.com/leizz334/fastapi-beyond-CRUD/actions/workflows/ci.yml/badge.svg)](https://github.com/leizz334/fastapi-beyond-CRUD/actions/workflows/ci.yml)
 
-**[快速启动](#快速启动) · [本地演示手册](docs/operations/demo.md) · [验收证据](docs/demo-catalog/d5-acceptance.json) · [性能实测](docs/performance/BT2-M5.md) · [部署运维](docs/operations/deployment.md)**
+BookTrade 是一个基于 **FastAPI + Vue 3** 构建的二手书交易与限时抢购系统。项目在同一仓库内完整保留了模块化单体基线（`main` 分支）与拆分为 **Auth、Catalog、Inventory、Order** 四个独立领域服务的微服务架构（`microservices` 分支），重点聚焦跨库一致性、库存守恒、幂等容错、消息可靠投递与故障爆炸半径隔离。
 
-> 支付为模拟支付；抢购写入和浏览器模拟支付仅在明确隔离的测试环境或独立 opt-in 的 `booktrade_demo` 环境开放。**两个抢购开关默认均为 `false`，不开放生产抢购。**
+**[快速启动](#快速启动) · [项目技术流程文档](docs/architecture/PROJECT_FLOW_ZH.md) · [部署与运维手册](docs/operations/deployment.md) · [性能对照报告](docs/performance/BT3-M6-PERFORMANCE.md) · [架构与契约规范](docs/reports/bt3/BT3-M0-T2-ownership-and-contract-freeze.md) · [最终验收报告](docs/reports/bt3/BT3-M6-FINAL-ACCEPTANCE.md)**
 
-## 核心功能
+> **安全边界说明**：项目支付流程为带 HMAC 签名的模拟支付；限时抢购写入与模拟支付接口默认关闭（`FLASH_SALE_TEST_MODE=false`、`FLASH_SALE_DEMO_MODE=false`），仅允许在隔离测试环境或显式启用的独立演示栈中按需开启。
 
-- **书目与社区**：书名、作者、ISBN、分类检索，书目详情、书评、标签、收藏及热门榜；未知页数和不完整出版日期如实保留。
-- **二手书交易**：卖家上架、品相与价格、库存调整；JWT 登录、角色与所有者授权；买家下单、幂等重放、模拟支付、取消和过期回收。
-- **限时抢购**：独立活动配额、服务端时间倒计时、一人一单、异步受理与结果查询；刷新后恢复原操作，不把 HTTP `202` 当成落单成功。
-- **可靠消息与缓存**：事务 Outbox、Celery 重试和消费回执；Cache-Aside、随机 TTL、负缓存、Lua 回填租约、有界回源；ZSet 热榜与可选 HLL 日 UV。
-- **部署与观测**：独立 Alembic 迁移、Nginx/API 副本、缓存与关键 Redis 隔离；Prometheus、Grafana、关联日志和实际 Worker 消费探针。
+---
 
-## 页面预览
+## 核心业务功能
 
-以下均为本项目连接真实本地 API 的 Chromium 截图，不是设计稿。数据是明确标记的本地演示数据；抢购时间和库存会随操作变化，截图不代表当前活动仍开放。
+- **账户与分布式鉴权（Auth）**：邮箱注册、邮件令牌验证、密码找回、登录与 Refresh Token 轮换；基于 **Ed25519（`EdDSA`）非对称 JWT + `redis-critical` 安全状态位** 实现下游服务本地验签与会话/版本号即时吊销。
+- **书目检索与社区互动（Catalog）**：支持书名、作者、ISBN、语言及标签检索；书目详情多级防击穿缓存、ZSet 日榜/周榜热门排行、可选 HyperLogLog 日独立访客统计、用户收藏夹及书评管理。
+- **二手商品市场与库存账本（Inventory）**：卖家上架、品相分级、调价、上下架与库存调整；通过本地只读投影（`book_catalog_projection`、`seller_projection`）单库完成市场分页检索，配合三阶段行锁屏障阻止存在关联商品的书目被误删。
+- **普通交易与 Saga 结算（Order + Inventory）**：`Idempotency-Key` 幂等建单、Persist-First Saga 同步预留与超时 `202 Accepted` 自动恢复、单事务 **Payment Pivot** 支付确认、买家主动取消及后台超时自动关单返库。
+- **高并发限时抢购（Inventory + Order）**：独立活动库存划拨、**零内部 Auth RPC** 的 Redis Lua 原子准入与一人一单校验、Redis Stream 削峰预留、RabbitMQ 跨服务异步落单、前端状态轮询与活动关闭/代次重建库存对账。
 
-<details open>
-<summary>首页</summary>
-
-![BookTrade 首页：书目发现与在售商品](docs/demo-catalog/screenshots/01-home.jpg)
-
-</details>
-<details>
-<summary>图书商城与商品详情</summary>
-
-![图书检索与分类列表](docs/demo-catalog/screenshots/02-catalog.jpg)
-![二手商品详情：价格、品相、卖家与真实库存](docs/demo-catalog/screenshots/06-listing.jpg)
-
-</details>
-<details>
-<summary>限时抢购</summary>
-
-![限时抢购列表：倒计时、活动价与库存](docs/demo-catalog/screenshots/flash-01-desktop-list.jpg)
-
-</details>
-<details>
-<summary>订单与模拟支付结果</summary>
-
-![真实演示订单的已支付状态](docs/demo-catalog/screenshots/flash-07-pay.jpg)
-
-</details>
+---
 
 ## 技术栈
 
-| 层次 | 技术 |
-|---|---|
-| API 与校验 | Python 3.11、FastAPI、Pydantic、JWT |
-| 数据与迁移 | PostgreSQL 16、SQLModel / SQLAlchemy、asyncpg、Alembic |
-| 缓存与异步 | Redis 7、Lua、Redis Streams、Celery / Kombu、事务 Outbox |
-| Web | Vue 3、TypeScript、Vite、Pinia、Vue Router、PrimeVue、Tailwind CSS |
-| 部署与观测 | Docker Compose、Nginx、Prometheus、Grafana |
-| 质量验证 | Pytest、Vitest、Playwright、Ruff、ESLint、Locust、GitHub Actions |
+| 层次 | 技术选型 |
+| --- | --- |
+| **服务与契约** | Python 3.11、FastAPI、Pydantic v2、HTTPX（连接池 / 超时预算 / 三态熔断 / 并发隔舱） |
+| **持久化与迁移** | PostgreSQL 16（四服务独立库/独立非超管角色）、SQLModel / SQLAlchemy 2.0 Async、`asyncpg`、Alembic |
+| **缓存与关键状态** | Redis 7 双实例隔离：`redis-cache`（`allkeys-lru` 缓存、ZSet 热榜、HLL UV）与 `redis-critical`（`noeviction` + AOF 鉴权状态、Lua 抢购账本、Redis Stream） |
+| **异步消息与任务** | RabbitMQ 3.13（Publisher Confirms + `mandatory` 路由检测 + 死信队列）、双通道事务 Outbox / 幂等 Inbox、Celery（Auth 邮件投递） |
+| **前端应用** | Vue 3、TypeScript、Vite、Pinia、Vue Router、PrimeVue、Tailwind CSS |
+| **网关与可观测性** | Nginx 1.28（动态 DNS 解析与限流）、OpenTelemetry、Jaeger、Prometheus、Grafana、Docker Compose |
+| **测试与压测** | Pytest、Vitest、Playwright（真实 Chromium）、Locust、Ruff、ESLint、GitHub Actions |
 
-Python 直接依赖固定版本；前端通过 `package-lock.json` 和 `npm ci` 安装。当前依赖是已验收组合，不声称已完成所有第三方依赖漏洞的审计。
+---
 
-## 系统架构
+## 四服务系统架构
 
 ```mermaid
-flowchart LR
-  Vue["Vue 浏览器"] --> Nginx["Nginx"]
-  Nginx --> API1["FastAPI 副本 1"]
-  Nginx --> API2["FastAPI 副本 2"]
-  API1 --> PG[("PostgreSQL：订单 / 库存 / Outbox")]
-  API2 --> PG
-  API1 --> Cache[("缓存 Redis")]
-  API2 --> Cache
-  API1 --> Critical[("关键 Redis：认证 / Broker / Stream")]
-  API2 --> Critical
-  PG --> Dispatcher["Outbox Dispatcher"]
-  Dispatcher --> Critical
-  Beat["Celery Beat"] --> Critical
-  Critical --> Worker["Celery Worker"]
-  Worker --> PG
-  Worker --> Cache
-  Critical --> Stream["Stream Consumer：仅隔离测试 / 演示"]
-  Stream --> PG
-  Prom["Prometheus"] -. "抓取指标" .-> API1
-  Prom -.-> API2
-  Prom -.-> Worker
-  Prom -.-> Observer["共享依赖 Observer"]
-  Grafana["Grafana"] --> Prom
+flowchart TB
+  Browser["Vue 3 Web 客户端"] --> Gateway["Nginx 1.28 API Gateway<br/>动态 DNS / 限流 / 剥离 X-Internal-*"]
+
+  Gateway -->|"/api/v1/auth/*"| AuthAPI["auth-api"]
+  Gateway -->|"/api/v1/books|reviews|tags|favorites|analytics/*"| CatalogAPI["catalog-api"]
+  Gateway -->|"/api/v1/listings/* & /api/v1/flash-sales/*"| InventoryAPI["inventory-api"]
+  Gateway -->|"/api/v1/orders/* & /api/v1/flash-sales/orders/*"| OrderAPI["order-api"]
+
+  AuthAPI --> AuthDB[("auth_db<br/>users / outbox")]
+  CatalogAPI --> CatalogDB[("catalog_db<br/>books / reviews / tags / favorites / outbox")]
+  InventoryAPI --> InventoryDB[("inventory_db<br/>listings / reservations / flash_* / projections / outbox / inbox")]
+  OrderAPI --> OrderDB[("order_db<br/>orders / order_items / payments / saga_operations / outbox / inbox")]
+
+  CatalogAPI <-->|"Cache-Aside / ZSet / HLL"| RedisCache[("redis-cache<br/>allkeys-lru")]
+  AuthAPI & CatalogAPI & InventoryAPI & OrderAPI <-->|"安全版本 / 限流 / Lua + Stream"| RedisCrit[("redis-critical<br/>noeviction + AOF")]
+
+  OrderAPI -->|"HMAC 同步预留 / 查询 RPC"| InventoryAPI
+  CatalogAPI -->|"三阶段删除屏障 RPC"| InventoryAPI
+  AuthAPI -->|"个人贡献聚合 RPC"| CatalogAPI
+
+  AuthWorker["auth-worker<br/>Celery + Outbox Relay"] <--> AuthDB
+  CatalogWorker["catalog-worker<br/>Outbox + 删除屏障恢复"] <--> CatalogDB
+  InventoryWorker["inventory-worker<br/>Stream + Inbox + Outbox"] <--> InventoryDB
+  OrderWorker["order-worker<br/>Saga 恢复 + 超时扫描 + Inbox/Outbox"] <--> OrderDB
+
+  InventoryWorker <-->|"XREADGROUP / XAUTOCLAIM"| RedisCrit
+  AuthWorker & CatalogWorker & InventoryWorker & OrderWorker <-->|"bt3.events / bt3.commands / bt3.dlx"| MQ[["RabbitMQ 3.13"]]
+
+  AuthAPI & CatalogAPI & InventoryAPI & OrderAPI & InventoryWorker & OrderWorker -.->|"OTLP W3C Trace"| OTel["OTel Collector -> Jaeger"]
+  Prom["Prometheus -> Grafana"] -.->|"Scrape /metrics"| AuthAPI & CatalogAPI & InventoryAPI & OrderAPI & InventoryWorker & OrderWorker
 ```
 
-上图是支持双 API 和监控的部署拓扑；本地默认演示仅启动单 API，关闭 Stream 与监控，减少资源占用。
+---
 
-### 交易流程与一致性
+## 核心工程特性
 
-**普通下单**：JWT 认证买家提交商品、数量和 `Idempotency-Key` → PostgreSQL 唯一约束识别重放 → 条件更新预留库存 → 同一事务提交订单、明细和库存。支付、取消及过期任务竞争订单状态，库存只结算一次；同键不同参数不能被当成同一操作。
+1. **严格的四库物理隔离与版本化读投影**：四个微服务各自拥有独立的 PostgreSQL 数据库、Alembic 迁移链与最小权限账号，无任何跨库 SQL 或外键。`inventory_db` 通过消费 `book.upserted.v1`、`book.deleted.v1`、`user.upserted.v1` 维护单调递增版本（`source_version`）读投影，使商品市场在 `catalog-api` 宕机时仍保持 `100%` 可读。
+2. **无跨网长事务的 Persist-First Saga 与 Payment Pivot**：
+   - 普通下单先在 `order_db` 持久化 `saga_operations(IN_FLIGHT, RESERVING)` 并立即提交释放锁，随后调用 `inventory-api` 幂等预留 RPC；遇上游超时不盲目发补偿，而是返回 `202 Accepted` 由 `order-worker` 先探活（`GET`）再收敛，超时放弃时写入取消墓碑（Cancel Tombstone）拦截迟到请求。
+   - 支付采用单库事务 **Payment Pivot**：在同一 `order_db` 事务中锁定订单、校验金额与有效期、幂等写入 `order_payments`、置为 `PAID` 并写入 `inventory.commit_reservation.v1` Outbox，即使 RabbitMQ 短暂中断也不阻塞支付成功。
+3. **双通道事务 Outbox 与先落库后 ACK 的幂等 Inbox**：业务变更与 Outbox 事件同事务提交；`RabbitMQOutboxRelay` 基于 `FOR UPDATE SKIP LOCKED`、Publisher Confirms 与 `mandatory=True` 投递；`TransactionalInboxConsumer` 将 `(consumer, message_id)` 去重记录与业务处理置于同一本地事务，仅在 PG 提交成功后发送 `basic.ack`，载荷哈希冲突或毒丸消息自动转入持久化 `*.dlq` 并支持受控重放。
+4. **零 Auth RPC 的抢购准入与跨服务库存守恒**：抢购热路径通过本地 Ed25519 公钥验签与单次 `redis-critical` `MGET` 完成鉴权（`0` 次内部 Auth HTTP 调用），释放数据库连接后执行 Lua 脚本完成资格、一人一单与配额预扣并写入 Redis Stream；`inventory-worker` 与 `order-worker` 通过事务 Outbox/Inbox 异步落单，满足六项跨库库存守恒等式（`diff = 0`）。
+5. **内建通信治理与全链路追踪**：内部 HTTPX 客户端集成 `X-Internal-*` HMAC-SHA256 双向签名、分阶段超时预算、安全重试、三态熔断器（`4xx` 业务拒绝免疫）与并发隔舱；W3C `traceparent` 与 OpenTelemetry `FOLLOWS_FROM` Span Link 贯穿 HTTP、Outbox、RabbitMQ 与 Redis Stream。
 
-**异步抢购**：普通库存划拨活动配额 → Lua 校验资格、活动代次及库存并写入 Stream → HTTP `202` 仅表示受理 → Consumer 在 PG 事务中落单并更新活动库存 → 更新 Redis 结果并 ACK。浏览器以 PG 终态为准；`UNKNOWN` 必须沿用原键、代次和参数核实，不能换键盲目重买。
+---
 
-**可靠消息**：业务写入与 Outbox 事件一起提交 → Dispatcher 用短事务领取 → Celery 处理并写回执 → 未完成事件按租约和重试策略恢复。这是可重试的至少一次处理，不承诺所有外部副作用恰好一次。
+## 真实界面与可观测性预览
 
-**缓存治理**：详情缓存使用随机 TTL 和负缓存，Lua 租约控制回填；事务提交后删除缓存和租约，Outbox 兜底失效。缓存 Redis 不可用时，应用侧并发预算和 PG 超时约束回源；关键 Redis 不可用时认证保持拒绝。详见 [缓存设计](docs/operations/book-discovery.md)、[抢购恢复契约](docs/operations/flash-sales.md) 和 [故障运维](docs/operations/observability.md)。
+以下截图均采自连接真实四服务后端、PostgreSQL、Redis、RabbitMQ、Grafana 与 Jaeger 的本地 Chromium 浏览器验收环境：
+
+<details open>
+<summary>书城首页、热门排行与商品详情</summary>
+
+![BookTrade 微服务版桌面端首页](docs/reports/bt3/demo-browser/screenshots/bt3-demo-02-home-desktop.jpg)
+![ZSet 热门图书排行榜](docs/reports/bt3/demo-browser/screenshots/bt3-demo-03-popular-rankings.jpg)
+![卖家上架商品与读投影详情](docs/reports/bt3/demo-browser/screenshots/bt3-demo-06-seller-listing.jpg)
+
+</details>
+
+<details>
+<summary>普通交易 Saga 202 恢复与支付结果</summary>
+
+![库存服务超时下的 Saga 202 PROCESSING 轮询视图](docs/reports/bt3/demo-browser/screenshots/bt3-demo-08-saga-202-processing.jpg)
+![普通订单模拟支付完成状态](docs/reports/bt3/demo-browser/screenshots/bt3-demo-07-ordinary-order-paid.jpg)
+
+</details>
+
+<details>
+<summary>限时抢购异步轮询与跨服务落单支付</summary>
+
+![限时抢购 HTTP 202 排队轮询状态](docs/reports/bt3/demo-browser/screenshots/bt3-demo-10-flash-202-polling.jpg)
+![限时抢购跨服务落单并完成支付](docs/reports/bt3/demo-browser/screenshots/bt3-demo-12-flash-paid.jpg)
+
+</details>
+
+<details open>
+<summary>Grafana 监控大盘与 Jaeger 跨服务分布式追踪</summary>
+
+![Grafana 四服务十面板运维监控大盘](docs/reports/bt3/demo-browser/screenshots/bt3-demo-13-grafana-dashboard.jpg)
+![Jaeger 抢购跨服务 6-Span 完整调用链](docs/reports/bt3/demo-browser/screenshots/bt3-demo-14-jaeger-traces.jpg)
+
+</details>
+
+---
+
+## 性能实测与架构权衡摘要
+
+以下数据来自同一台 Windows + WSL2（`Ubuntu-24.04`）宿主机上 **原单体基线（`47f063f`）** 与 **BT3 四服务架构** 的受控对照实验（每组预热后独立重复 `3` 次取中位数，完整分位数、波动区间、资源占用与原始 CSV 见 [正式性能报告](docs/performance/BT3-M6-PERFORMANCE.md)）：
+
+| 实验维度 | 单体基线 (`47f063f`) | BT3 四服务微服务 | 核心结论与客观权衡 |
+| --- | --- | --- | --- |
+| **E1 默认部署混合读吞吐** | `76.25 RPS` (`p50 = 120ms`, `1× web`) | **`110.10 RPS`** (`p50 = 86ms`, `4× APIs` OTel ON) | 默认部署包含 4 个独立进程，不能直接等价为单进程效率提升 |
+| **E1 等算力预算（`4× 进程`, `640 MiB`, OTel OFF）** | **`226.58 RPS`** (`p50 = 22ms`) | `151.90 RPS` (`p50 = 59ms`) | **单体快 `+49.2%`**：同构副本可均摊任意路由流量，微服务受静态领域划分制约 |
+| **E2 详情热缓存 / 缓存宕机有界回源** | 热缓存 `258.05 RPS` / 宕机 `82.25 RPS` | 热缓存 **`262.12 RPS`** / 宕机 **`83.26 RPS`** | 两套架构在 `redis-cache` 停机时均保持 `0%` `5xx` 错误率与有界 PG 连接 |
+| **E3 持续普通下单 + 查询 + 支付** | **`25.47` 已支付单/s** (`p50 = 150ms`) | `7.13` 已支付单/s (`p50 = 360ms`) | **本地单库事务吞吐为跨服务 Saga 的 `3.57×`**；Saga 换取四库解耦与 `202` 超时自愈 |
+| **E4 持续抢购（`300` 买家 / `300` 配额）** | `32.41` `202/s` · **`28.20` PG 落单/s** | **`42.95` `202/s`** (`+32.5%`) · `17.55` PG 落单/s | BT3 准入更快且 `0` Auth RPC；跨服务 MQ 落单链路较单库直写延迟更高 |
+| **E5 读热点定向扩容（`catalog-api 1 -> 2`）** | `web 1->2`: `127.74 -> 242.17 RPS` | **`catalog-api=2` 仅扩单服务**: `117.92 -> 213.24 RPS` (**`+80.8%`**) | 仅增加 `1` 个轻量 `catalog-api`（`~86 MiB`）即可消除读瓶颈；全量 `2×` 在单机反而争用 CPU |
+| **E6 故障隔离（`catalog-api` 停机 / `rabbitmq` 停机）** | `web` 停机全站 `0%` 可用 | `catalog-api` 停机时市场/订单/建单 **`100%` 可用**；`rabbitmq` 停机时支付 Pivot **`100%` 成功** | 微服务显著缩小故障爆炸半径，异步积压在 Broker 恢复后自动排空且 `0` 丢单 |
+
+此外，在真实 PostgreSQL / Redis / RabbitMQ 环境下完成了 **10,000 次有效抢购请求争抢 100 件配额** 验收（精确 `100` 张有效订单、`0` 超卖、`0` 重复买家落单、六项守恒差值全 `0`），四服务核心业务代码原生 `CTracer`（`greenlet + thread`）行覆盖率实测为 **`81%`**（去除已清理退役桩代码后 `5,576 / 6,883 = 81.01%`）。
+
+---
+
+## 项目目录结构
+
+```text
+.
+├── libs/bt_common/             # 四服务共享基础设施库（Ed25519 验签、HMAC 内部认证、HTTPX 治理、Outbox/Inbox、OTel）
+├── services/                   # 四个独立微服务（各自含 app/routes/schemas/service/models/worker/Dockerfile/migrations）
+│   ├── auth/                   #   账户、Ed25519 签发、安全状态同步与 Celery 邮件 Worker（auth_db）
+│   ├── catalog/                #   书目、多级缓存、ZSet 热榜、UV 统计、书评、标签、收藏与删除屏障（catalog_db）
+│   ├── inventory/              #   二手商品、版本化读投影、库存预留账本、Lua+Stream 抢购准入与对账 CLI（inventory_db）
+│   └── order/                  #   Persist-First Saga、Payment Pivot、取消/超时裁决、跨服务落单与对账 CLI（order_db）
+├── deploy/
+│   ├── bt3/                    # 四服务 Compose 编排、独立演示栈、Nginx 动态网关、PostgreSQL 多库初始化、RabbitMQ 与可观测性配置
+│   ├── monitoring/             # 原单体 Prometheus / Grafana 配置
+│   └── nginx/                  # 原单体 Nginx 配置
+├── frontend/                   # Vue 3 + TypeScript 前端应用、OpenAPI 类型契约、Vitest 单测与 Playwright E2E
+├── src/                        # 保留的原模块化单体后端源码（兼容原单体演示与对照基线）
+├── migrations/                 # 原单体 Alembic 迁移链
+├── scripts/                    # 微服务栈管理（bt3_stack.py）、独立演示栈与只读快照迁移（bt3_demo.py / bt3_migrate_demo.py）、发布门禁脚本
+├── tests/                      # 后端自动化测试集
+│   ├── bt3/                    #   四服务单元、契约、真实中间件集成、万级并发抢购与 8 场景故障演练测试
+│   ├── release/                #   无数据库发布配置、文档链接与敏感信息扫描测试
+│   └── test_*.py               #   单体基线业务与压测契约测试
+├── benchmarks/                 # Locust 压测脚本、E1–E6 正式对照矩阵驱动（bt3_matrix.py）与负载契约
+└── docs/
+    ├── architecture/           # 项目完整中文技术流程文档（PROJECT_FLOW_ZH.md）
+    ├── operations/             # 部署运维、演示环境、缓存、抢购与可观测性手册
+    ├── performance/            # BT3 正式性能对照报告（BT3-M6-PERFORMANCE.md）与原始 CSV/JSON 证据
+    └── reports/bt3/            # 服务所有权冻结契约（BT3-M0-T2）与最终验收报告（BT3-M6-FINAL-ACCEPTANCE.md）
+```
+
+---
 
 ## 快速启动
 
-### 方式一：通用 Compose + Vue
+### 环境要求
 
-适用于新环境。需要 Docker Engine / Compose、Python 3.11（本机复用 Conda `booktrade`）、Node.js 22；Windows 使用 WSL2 内 Docker Engine，无需 Docker Desktop。
+- **操作系统**：Linux，或 Windows 10/11 + WSL2（推荐 `Ubuntu-24.04` 并在 WSL 内运行 Docker Engine，无需安装 Docker Desktop）
+- **运行时**：Docker Engine 26+ & Docker Compose v2、Python 3.11（Conda 环境 `booktrade`）、Node.js 22+
 
-1. 在仓库根目录，从 `.env.compose.example` **新建**未跟踪的 `.env.compose.local`，设置独立的 URL 安全 `POSTGRES_PASSWORD` 和随机 `JWT_SECRET`；不覆盖任何已有 `.env`。两个抢购开关保持 `false`。
-2. 在 WSL / Linux 的仓库目录启动后端：
+### 方式一：启动四服务微服务栈（通用新环境）
 
-```bash
-docker compose -p booktrade-local --env-file .env.compose.local up --build --wait
-curl --fail http://127.0.0.1:18080/health/ready
+`scripts/bt3_stack.py` 会自动在 WSL 私有目录生成 `0600` 权限环境变量（`/home/panda/.booktrade-bt3.env`）与 Ed25519 密钥对（`/home/panda/.booktrade-bt3-keys/`），绝不写入代码仓库或覆盖已有密钥：
+
+```powershell
+# 1. 初始化私有密钥并校验 Compose 配置
+conda run -n booktrade python scripts/bt3_stack.py config
+
+# 2. 按序构建镜像并启动 13 个核心容器（Nginx 网关监听 127.0.0.1:18180）
+conda run -n booktrade python scripts/bt3_stack.py build
+conda run -n booktrade python scripts/bt3_stack.py up
+
+# 3. 检查网关与四个独立微服务的就绪状态
+curl.exe --fail http://127.0.0.1:18180/health/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/auth/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/catalog/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/inventory/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/order/ready
+
+# 4. （可选）按需启动 OpenTelemetry + Jaeger + Prometheus + Grafana 可观测性组件
+conda run -n booktrade python scripts/bt3_stack.py --profile observability up
 ```
 
-迁移由一次性的 `migrate` 服务执行。Swagger：`http://127.0.0.1:18080/api/v1/docs`；OpenAPI：`/api/v1/openapi.json`。PostgreSQL 与 Redis 不公开宿主机端口。可选 `--scale web=2`；监控需先设置 `GRAFANA_ADMIN_PASSWORD`，再加 `--profile monitoring`，详见 [部署手册](docs/operations/deployment.md)。
-
-3. 在另一个终端启动 Vue。Windows PowerShell：
+启动前端开发服务器连接微服务网关：
 
 ```powershell
 npm.cmd --prefix frontend ci
-$env:BACKEND_URL = 'http://127.0.0.1:18080'
-npm.cmd --prefix frontend run dev -- --port 5181
+$env:BACKEND_URL = 'http://127.0.0.1:18180'
+npm.cmd --prefix frontend run dev -- --port 5182
 ```
 
-Linux 将 `npm.cmd` 改为 `npm`，用 `export BACKEND_URL=http://127.0.0.1:18080`。浏览器访问 `http://127.0.0.1:5181/`。此方式使用新项目的数据卷，**不自动包含保留的 300 本书演示库**。SMTP 默认不投递真实邮件，需由操作员单独配置。
+访问地址：
+- **Web 界面**：`http://127.0.0.1:5182/`
+- **各服务 OpenAPI**：`/api/v1/auth/docs`、`/api/v1/books/docs`、`/api/v1/listings/docs`、`/api/v1/orders/docs`（经 `http://127.0.0.1:18180`）
+- **Jaeger UI**（启用 `observability` 时）：`http://127.0.0.1:16686`
+- **Prometheus / Grafana**（启用 `observability` 时）：`http://127.0.0.1:19090` / `http://127.0.0.1:13000`
 
-停止 Vue：在启动它的终端按 `Ctrl+C`。停止此 Compose 项目并保留数据：
-
-```bash
-docker compose -p booktrade-local --env-file .env.compose.local --profile monitoring stop
-```
-
-### 方式二：恢复本机保留的完整演示
-
-仅适用于已经部署过演示的固定 Worktree，依赖本机保留的私有配置和数据卷；不是任意新机器可直接运行的安装器。前端静态文件由 Nginx 提供，不另开 Vite。
+停止服务并保留数据卷：
 
 ```powershell
-# 若本轮交付已禁用自动启动任务，先重新启用，再启动。
-Enable-ScheduledTask -TaskName 'BookTrade-Demo'
-.\scripts\demo.ps1 Start
-.\scripts\demo.ps1 Status
-# 可选：仅在隔离的 booktrade_demo 环境启用真实抢购演示。
-.\scripts\demo.ps1 FlashOn
-.\scripts\demo.ps1 FlashCheck
-.\scripts\demo.ps1 FlashOff
-# 完整退出且禁止下次登录自动重启：
-Disable-ScheduledTask -TaskName 'BookTrade-Demo'
-.\scripts\demo.ps1 Stop
+conda run -n booktrade python scripts/bt3_stack.py --profile observability stop
 ```
 
-地址同为 `http://127.0.0.1:5181/`。已保留 300 本书、600 个商品、50 个模拟账号及 10 个活动；密码不进入仓库。**不要为查看演示重新采集或初始化数据库。** 如确需手动导入已有快照，仅在该专用环境按 [演示手册](docs/operations/demo.md) 执行 `bash scripts/demo.sh seed`；此命令仅补缺失行，不覆盖既有业务数据。查看计数使用 `bash scripts/demo.sh check`。操作前核对目标数据库，不使用开发库或生产库。
+### 方式二：启动独立微服务演示环境（含 300 本书迁移数据）
 
-### 本机 Python 配置
-
-需要直接运行 API / 测试工具时：`conda run -n booktrade python -m pip install -r requirements-dev.txt`。从 `.env.example` 新建私有配置并填写实际端点及随机密钥；本项目测试使用独立 `.env.test`，其地址与角色由测试门禁严格校验。不要把测试配置复制到生产，或将真实账号密码写入示例文件。
-
-## 测试与性能
-
-### 已验收的基线
-
-以下结果来自 **2026-11-30 的实际本地验收**，不是本次文档发布重新跑出的结果：
-
-| 范围 | 结果 | 可复核证据 |
-|---|---|---|
-| 后端全量，隔离真实 PostgreSQL / Redis | 182 passed，0 failed，0 skipped | [JUnit XML](docs/demo-catalog/d5-backend-regression.xml) |
-| 前端 Vitest | 38 passed；类型 / lint / build 通过 | [最终验收记录](docs/demo-catalog/d5-acceptance.json) |
-| 原有 Playwright E2E | 6 passed | [浏览器摘要](docs/demo-catalog/flash-playwright-summary.json) |
-| 真实演示栈 Chromium | 9 项检查通过，含桌面 / 移动与支付 / 取消 | [验收详情](docs/demo-catalog/flash-browser-acceptance.json) |
-| 库存与消息对账 | PG / Redis 库存差、重复买家订单、Stream pending / lag 均为 0 | [对账记录](docs/demo-catalog/flash-reconciliation.json) |
-
-独立正确性测试包含 **10,000 个请求、100 件配额**，不是“10,000 并发”。M5 历史行覆盖率为 81.00%；300 本书演示扩展后没有重新测覆盖率，不将旧值当作最新版覆盖率。
-
-### Locust 对照实验
-
-同一台 Windows / WSL2、真实 PG / Redis；三次独立实验取中位数。抢购组每轮 1,000 个买家、24 个在途客户端、100 件配额；两条路径均落 100 单、900 次售罄，对账为 0。
-
-| 场景 | 同步 / 直读 | 异步 / 缓存 | 解释 |
-|---|---:|---:|---|
-| 详情读取 RPS | PG 直读 51.93 | 热缓存 202.69 | 同版本对照，热缓存 0 SELECT / 请求 |
-| 抢购入口 QPS | PG 同步 50.87 | Lua + Stream 67.46 | 入口受理更快，不等于订单成交更快 |
-| 实际落单 TPS | PG 同步 35.40 | Lua + Stream 31.42 | 本机异步组反而更低 |
-| 提交可见端到端 p95 | PG 同步 921.56 ms | Lua + Stream 1,546.50 ms | 本机异步组延迟更高 |
-
-读实验使用 2,000 本书、12 或 24 个用户、短时运行；这些是局部实验，不代表生产容量、SLA 或版本间全面提升。完整配置、失败 / 拒绝口径和 [原始 CSV / SQL / 拓扑证据](docs/performance/m5-raw/) 见 [性能报告](docs/performance/BT2-M5.md)。本次发布不重复压测。
-
-### 验证命令与 CI
+在已包含单体 `booktrade_demo` 数据的本机环境中，可通过只读快照将 300 本图书、600 条商品、50 个账号与历史订单无损迁移至独立微服务演示栈（端口 `127.0.0.1:5182`，原单体演示库保持只读零改动）：
 
 ```powershell
-# 发布相关检查：不启动数据库，不重复全量业务回归。
+# 构建前端静态产物并启动独立微服务演示栈
+npm.cmd --prefix frontend run build
+conda run -n booktrade python scripts/bt3_demo.py up
+conda run -n booktrade python scripts/bt3_demo.py migrate     # 只读快照幂等迁移 + 五维对账
+conda run -n booktrade python scripts/bt3_demo.py status
+
+# 仅在隔离演示栈按需开启 / 关闭限时抢购演示开关
+conda run -n booktrade python scripts/bt3_demo.py flash-on
+conda run -n booktrade python scripts/bt3_demo.py flash-off
+
+# 执行跨服务读投影与库存/Saga 对账，以及安全停止演示栈
+conda run -n booktrade python scripts/bt3_demo.py reconcile
+conda run -n booktrade python scripts/bt3_demo.py stop
+```
+
+原单体版本启动方式完整保留（`compose.yml` 与 `scripts/demo.ps1`），详见 [部署与运维手册](docs/operations/deployment.md) 与 [本地演示手册](docs/operations/demo.md)。
+
+---
+
+## 测试命令与详细文档
+
+```powershell
+# 1. 代码规范、发布契约与全历史敏感信息扫描（无需启动数据库）
+conda run -n booktrade ruff check libs services benchmarks scripts tests/bt3
 conda run -n booktrade python scripts/validate_release.py
 conda run -n booktrade python -m unittest discover -s tests/release -v
 conda run -n booktrade python scripts/release_check.py --history
+
+# 2. 四服务离线 Alembic SQL 迁移链与无外部依赖契约单测
+conda run -n booktrade pytest tests/bt3/test_bt_common.py tests/bt3/test_m2_t1_messaging.py tests/bt3/test_m5_t1_governance_and_resources.py tests/bt3/test_m5_t2_observability.py tests/test_load_contracts.py -k "not live"
+
+# 3. 真实 PostgreSQL + Redis + RabbitMQ 全量微服务回归（需先执行 bt3_stack.py up）
+conda run -n booktrade pytest tests/bt3 -v
+
+# 4. 前端类型检查、Lint、Vitest 单测与生产构建
 npm.cmd --prefix frontend run typecheck
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend test
 npm.cmd --prefix frontend run build
 ```
 
-[GitHub Actions CI](.github/workflows/ci.yml) 自动检查发布配置、README 本地链接与截图、已存验收证据、历史敏感信息、后端编译和隔离开关；前端执行类型、lint、单测和构建。完整后端 182 项与浏览器结果按上表复用；需要重跑真实集成时，手动触发 [Backend integration](.github/workflows/backend-integration.yml)，或按 [演示运维手册](docs/operations/demo.md) 使用独立回归容器。托管 CI 的最终实际状态见 [发布交付记录](docs/release/PUBLICATION.md)。
+### 文档导航
 
-## 项目结构
+- **[项目技术流程文档（`PROJECT_FLOW_ZH.md`）](docs/architecture/PROJECT_FLOW_ZH.md)**：基于最终源码逐条解析启动依赖、Nginx 路由、八大核心业务全链路状态流转与技术栈职责边界。
+- **[部署与运维手册（`deployment.md`）](docs/operations/deployment.md)**：微服务与单体双栈部署、扩缩容、对账重放、监控启用与故障恢复操作指南。
+- **[正式性能对照报告（`BT3-M6-PERFORMANCE.md`）](docs/performance/BT3-M6-PERFORMANCE.md)**：单体 `47f063f` 与 BT3 微服务 E1–E6 完整实验设计、中位数/区间指标与架构权衡分析（附 [历史单体压测报告](docs/performance/BT2-M5.md)）。
+- **[服务所有权与交易契约（`BT3-M0-T2`）](docs/reports/bt3/BT3-M0-T2-ownership-and-contract-freeze.md)**：四服务数据库边界、消息信封规范、Saga 状态机与资源预算冻结契约。
+- **[最终验收报告（`BT3-M6-FINAL-ACCEPTANCE.md`）](docs/reports/bt3/BT3-M6-FINAL-ACCEPTANCE.md)**：194 项原单体测试覆盖映射、覆盖率明细、目录清理清单与全量验收记录（历史保留基线证据见 [单体最终验收 JSON](docs/demo-catalog/d5-acceptance.json)）。
 
-```text
-src/                    # 模块化后端
-  auth/ books/ reviews/ tags/    # 认证、书目与社区
-  listings/ orders/             # 商品库存与交易
-  flash_sales/ outbox/          # 抢购与可靠消息
-  observability/ db/            # 指标、持久化模型与连接
-migrations/             # Alembic 数据库迁移
-frontend/               # Vue 页面、OpenAPI 类型、Vitest / Playwright
-tests/                 # 后端测试（release/ 为无数据库发布检查）
-benchmarks/             # Locust 与 SQL / 消息 / 拓扑实验驱动
-scripts/                # 演示生命周期、幂等种子、验收与发布检查
-deploy/                 # Nginx / Prometheus / Grafana 配置
-docs/operations/        # 部署、演示、缓存、抢购与故障运维
-docs/demo-catalog/      # 最新演示验收 JSON / XML 与真实截图
-docs/performance/       # 性能方法、结论与原始证据
-docs/release/           # 发布核验与关闭记录
-compose*.yml            # 通用部署与隔离演示 / 测试 overlay
-```
+---
 
-路由负责 HTTP，schemas 负责输入输出校验，service 承载业务流程，`src/db/models.py` 负责持久化映射。不为发布重新组织业务目录；阶段历史保留在 `progress.txt`、`feature-list.json` 和 [M5 历史验收报告](docs/BT2-ACCEPTANCE.md)。
+## 已知限制与项目来源
 
-## 已知边界与来源
-
-- 不接真实支付，不开放生产抢购；Nginx、PostgreSQL 与关键 Redis 仍有单点，API 双副本不等于整栈高可用。
-- SMTP 已接收但回执尚未提交时中断仍可能重复邮件；关键 Redis 灾难性丢失时，没有 PG 终态的受理可能为 `UNKNOWN`。有界 Worker 恢复不替代告警与人工排障。
-- 本项目基于 [FastAPI Beyond CRUD 课程](https://jod35.github.io/fastapi-beyond-crud-docs/site/)及[原始仓库](https://github.com/jod35/fastapi-beyond-CRUD)扩展，保留有效 Git 作者历史；交易一致性、Outbox、缓存治理、抢购、部署观测和 Vue 联调为本项目扩展内容。仓库未新增覆盖全部历史素材的统一许可证。
+- **已知限制**：
+  - 支付为本地 HMAC 签名模拟支付，不对接真实第三方支付渠道；限时抢购写入口在默认部署下强制关闭。
+  - 当前 Docker Compose 拓扑面向单宿主机验证，Nginx 网关、单实例 PostgreSQL 容器、RabbitMQ 与 `redis-critical` 仍为基础设施单点（SPOF），不等同于跨节点多活高可用集群。
+  - Outbox / Inbox 与 Celery 提供**至少一次（At-Least-Once）投递 + 消费端幂等去重**，外部非事务副作用（如 SMTP 已投递但本地回执提交前进程崩溃）仍可能产生少量重复邮件。
+- **项目来源**：本项目最初基于 [FastAPI Beyond CRUD 教程](https://jod35.github.io/fastapi-beyond-crud-docs/site/) 与 [jod35/fastapi-beyond-CRUD](https://github.com/jod35/fastapi-beyond-CRUD) 扩展演进，保留原始提交作者历史；二手书市场、并发交易与限时抢购、双通道 Outbox/Inbox、四服务拆分、Saga 状态机、全栈可观测性及 Vue 3 前端均为本项目独立设计与实现。

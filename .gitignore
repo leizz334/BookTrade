@@ -194,4 +194,10 @@ backups/
 *.sqlite3-shm
 /results/
 /tmp/
+/scratch/
 *.pid
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.e2e-fixture.json
+credentials.json

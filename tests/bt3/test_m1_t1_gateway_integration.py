@@ -53,12 +53,12 @@ def _pg_exec(role: str, db: str, pw_var: str, sql: str, *, check: bool = True) -
 
 def test_postgres_enforces_cross_database_isolation():
     pairs = [
-        ("bt3_auth", "compat_db", "BT3_AUTH_DB_PASSWORD"),
         ("bt3_auth", "catalog_db", "BT3_AUTH_DB_PASSWORD"),
+        ("bt3_auth", "inventory_db", "BT3_AUTH_DB_PASSWORD"),
         ("bt3_catalog", "auth_db", "BT3_CATALOG_DB_PASSWORD"),
-        ("bt3_catalog", "compat_db", "BT3_CATALOG_DB_PASSWORD"),
-        ("bt3_compat", "auth_db", "BT3_COMPAT_DB_PASSWORD"),
-        ("bt3_compat", "catalog_db", "BT3_COMPAT_DB_PASSWORD"),
+        ("bt3_catalog", "order_db", "BT3_CATALOG_DB_PASSWORD"),
+        ("bt3_inventory", "order_db", "BT3_INVENTORY_DB_PASSWORD"),
+        ("bt3_order", "inventory_db", "BT3_ORDER_DB_PASSWORD"),
     ]
     for role, db, pw_var in pairs:
         res = _pg_exec(role, db, pw_var, "SELECT 1;", check=False)
@@ -87,7 +87,7 @@ def test_gateway_blocks_internal_and_metrics_and_strips_spoofed_headers():
         assert resp.status_code == 200
         assert resp.headers.get("x-request-id") == req_id
         service = resp.headers.get("x-service-name")
-        assert service in {"compat", "catalog"}
+        assert service == "catalog"
         container = f"booktrade-bt3-{service}-api-1"
         res_logs = _run([*WSL, "docker", "logs", "--tail", "80", container])
         logs = (res_logs.stdout or "") + "\n" + (res_logs.stderr or "")

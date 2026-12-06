@@ -1,41 +1,153 @@
-# WSL Docker Compose deployment
+# BookTrade 部署与运维手册
 
-For the retained 300-book local demo, use the [demo runbook](demo.md): it reuses the fixed worktree/volumes with the separate `booktrade_demo` role/database, lightweight static frontend, optional monitoring overlay and independent opt-in demo gate. The generic deployment commands below do not initialize that catalog.
+本手册覆盖 **BT3 四服务微服务架构**（推荐主栈）与保留的 **模块化单体架构** 的本地/WSL2 Docker Compose 部署、独立演示栈恢复、按需监控、水平扩缩容、数据对账与优雅停机流程。
 
-Keep the existing Windows `.env` and volumes untouched. Run Compose from the repo in WSL (use your authorized Docker account). Copy `.env.compose.example` to a new untracked `.env.compose.local` and generate distinct URL-safe secret values for `POSTGRES_PASSWORD` and `JWT_SECRET`. Set SMTP settings explicitly if you intend to deliver real email; defaults only address the app container's local loopback. `PUBLIC_BASE_URL` should point at the public app host when enabled.
+---
 
-```sh
+## 1. 环境准备与安全原则
+
+- **运行环境**：Linux 或 Windows + WSL2（`Ubuntu-24.04`）内置 Docker Engine + Docker Compose v2；宿主机工具脚本使用 Python 3.11（Conda 环境 `booktrade`）与 Node.js 22。
+- **密钥与配置隔离**：
+  - 仓库内的 `.env.example`、`.env.compose.example` 与 `deploy/bt3/.env.bt3.example` 仅作字段模板，**严禁填入真实密码或私钥**。
+  - 微服务栈私有运行密钥保存在 WSL `/home/panda/.booktrade-bt3.env`（`0600`）与 `/home/panda/.booktrade-bt3-keys/`（Ed25519 PEM 密钥对，私钥仅挂载至 `auth-api` 容器，其余服务仅挂载只读公钥）。
+  - 抢购开关 `FLASH_SALE_TEST_MODE` 与 `FLASH_SALE_DEMO_MODE` 默认必须保持 `false`。
+- **数据安全**：停机一律使用 `stop` 命令保留命名卷，**禁止执行 `docker compose down -v`、`docker system prune` 或 Redis `FLUSHDB`/`FLUSHALL`**。
+
+---
+
+## 2. BT3 四服务标准栈部署（`booktrade-bt3`）
+
+标准微服务栈由 [`deploy/bt3/compose.bt3.yml`](../../deploy/bt3/compose.bt3.yml) 编排，仅通过 Nginx 网关向宿主机回环网卡暴露 `127.0.0.1:18180`；PostgreSQL、双 Redis 与 RabbitMQ 均位于内部隔离网络 `bt3_internal`，不公开宿主机端口。
+
+### 2.1 初始化、构建与启动
+
+```powershell
+# 1. 自动生成（若不存在）WSL 私有环境变量与 Ed25519 公私钥，并校验 Compose 语法
+conda run -n booktrade python scripts/bt3_stack.py config
+
+# 2. 顺序构建四个微服务镜像（避免并发构建耗尽 WSL2 内存）
+conda run -n booktrade python scripts/bt3_stack.py build
+
+# 3. 启动全部基础设施、一次性 Alembic 迁移及 4×API + 4×Worker（共 13 个常驻容器）
+conda run -n booktrade python scripts/bt3_stack.py up
+
+# 4. 查看容器状态、CPU/RSS 资源水位与 PostgreSQL 连接池分布
+conda run -n booktrade python scripts/bt3_stack.py status
+conda run -n booktrade python scripts/bt3_stack.py stats
+conda run -n booktrade python scripts/bt3_stack.py pg-connections
+```
+
+启动依赖顺序由 Compose 健康检查严格编排：
+1. `postgres`（`init-databases.sh` 初始化 `auth_db`、`catalog_db`、`inventory_db`、`order_db` 四个独立库与最小权限角色，`max_connections=150`）、`redis-critical`（`noeviction` + AOF）、`redis-cache`（`allkeys-lru`）与 `rabbitmq`（`nc -z 127.0.0.1 5672` 轻量探针）先行就绪。
+2. `auth-migrate`、`catalog-migrate`、`inventory-migrate`、`order-migrate` 四个一次性容器分别执行各自服务的 Alembic `upgrade head`。
+3. 迁移成功（`service_completed_successfully`）后启动 `auth-api`、`catalog-api`、`inventory-api`、`order-api`、`gateway` 及四个后台 Worker。
+
+### 2.2 健康探针与热点服务独立扩容
+
+网关自身探针与下游单服务探针严格解耦，避免单服务故障导致整站被误判下线：
+
+```powershell
+curl.exe --fail http://127.0.0.1:18180/health/live
+curl.exe --fail http://127.0.0.1:18180/health/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/auth/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/catalog/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/inventory/ready
+curl.exe --fail http://127.0.0.1:18180/health/services/order/ready
+```
+
+针对读热点或交易热点进行单服务定向扩容（Nginx `1.28` `resolve` 动态发现新副本 IP，无需重启网关）：
+
+```bash
+# 在 WSL 仓库目录内仅将 catalog-api 扩容至 2 副本（实测读热点吞吐 +80.8%）
+docker compose -p booktrade-bt3 --env-file /home/panda/.booktrade-bt3.env \
+  -f deploy/bt3/compose.bt3.yml up -d --wait --scale catalog-api=2 catalog-api
+```
+
+> **连接池预算**：默认 `1×` 拓扑下应用连接池上限之和为 `44`（4 个 API 各 `4+4=8`，4 个 Worker 各 `2+1=3`），远低于 PostgreSQL `max_connections=150`。扩容 API 副本前需确认总池上限不超过 `120`。
+
+### 2.3 按需启用可观测性栈（OpenTelemetry / Jaeger / Prometheus / Grafana）
+
+可观测性组件归入 `observability` Profile，日常默认关闭以节省约 `210 MiB` 内存；应用侧 OTLP 导出采用 Fail-Open 策略，未启动 Collector 时不会阻塞任何业务请求：
+
+```powershell
+# 启动 otel-collector、jaeger、prometheus 与 grafana
+conda run -n booktrade python scripts/bt3_stack.py --profile observability up
+
+# 访问入口（仅绑定宿主机 127.0.0.1）：
+# - Jaeger UI:      http://127.0.0.1:16686
+# - Prometheus UI:  http://127.0.0.1:19090
+# - Grafana 大盘:   http://127.0.0.1:13000  (Dashboard UID: booktrade-bt3-ops)
+```
+
+---
+
+## 3. 独立微服务演示环境与只读快照迁移（`booktrade-bt3-demo`）
+
+[`deploy/bt3/compose.bt3-demo.yml`](../../deploy/bt3/compose.bt3-demo.yml) 在基础栈之上叠加 Nginx 静态前端托管（`127.0.0.1:5182`）、独立命名卷、独立子网（`172.30.84.0/24`）与独立 Redis 前缀（`booktrade:bt3:demo:`），与原单体演示栈完全隔离：
+
+```powershell
+# 1. 构建前端产物并启动独立微服务演示环境
+npm.cmd --prefix frontend run build
+conda run -n booktrade python scripts/bt3_demo.py up
+
+# 2. 从原单体 booktrade_demo 执行 REPEATABLE READ READ ONLY 快照迁移与五维对账（幂等零覆盖）
+conda run -n booktrade python scripts/bt3_demo.py migrate
+
+# 3. 状态检查与日常恢复
+conda run -n booktrade python scripts/bt3_demo.py status
+conda run -n booktrade python scripts/bt3_demo.py restore
+
+# 4. 显式开启 / 关闭隔离演示栈的限时抢购模式（验收完毕务必执行 flash-off）
+conda run -n booktrade python scripts/bt3_demo.py flash-on
+conda run -n booktrade python scripts/bt3_demo.py flash-off
+
+# 5. 按需启停演示栈监控组件与安全停机
+conda run -n booktrade python scripts/bt3_demo.py observability-up
+conda run -n booktrade python scripts/bt3_demo.py observability-stop
+conda run -n booktrade python scripts/bt3_demo.py stop
+```
+
+---
+
+## 4. 跨服务对账、投影重建与死信重放运维
+
+### 4.1 读投影对账与在线安全重建
+
+当怀疑 `inventory_db` 的书目/卖家读投影滞后或失步时，运行 `projections_cli`：
+
+```bash
+# 仅对账（零写入，一致返回 exit 0 与 {"ok": true}，不一致返回 exit 1）
+docker exec booktrade-bt3-inventory-worker-1 python -m services.inventory.projections_cli reconcile
+
+# 游标分页在线重建（保留单调版本号防回退与 deletion_barrier 墓碑防复活）
+docker exec booktrade-bt3-inventory-worker-1 python -m services.inventory.projections_cli rebuild
+```
+
+### 4.2 订单 Saga 与库存守恒对账及补偿重驱
+
+```bash
+# 跨服务只读对账（通过内部 HMAC 接口核对 Order <-> Inventory 预留账本、金额与活动配额守恒）
+docker exec booktrade-bt3-order-worker-1 python -m services.order.reconcile_cli reconcile
+
+# 对超时卡在 PENDING_COMMIT / PENDING_RELEASE 的结算任务执行受控重驱
+docker exec booktrade-bt3-order-worker-1 python -m services.order.reconcile_cli repair
+```
+
+### 4.3 Outbox `FAILED` 事件与 RabbitMQ `*.dlq` 授权重放
+
+`libs/bt_common/messaging.py` 提供保留原始 `message_id` 并重置 `x-bt3-retry=0`、附带审计头（`x-bt3-replayed-by`、`x-bt3-replay-reason`）的授权重放工具函数 `replay_failed_outbox_event(...)` 与 `replay_dlq_messages(...)`；修复下游缺陷后再执行重放，严禁直接清空 DLQ。
+
+---
+
+## 5. 原模块化单体部署入口（保留对照与历史演示）
+
+仓库根目录的 `compose.yml`、`compose.demo.yml` 与 `scripts/demo.ps1` 原样保留，供单体对照实验与历史 `booktrade_demo`（端口 `127.0.0.1:5181` / `18080`）使用：
+
+```bash
+# 通用单体 Compose 启动（WSL 内执行，先从 .env.compose.example 创建私有 .env.compose.local）
 docker compose -p booktrade-local --env-file .env.compose.local up --build --wait
-docker compose -p booktrade-local --env-file .env.compose.local ps -a
 curl --fail http://127.0.0.1:18080/health/ready
+docker compose -p booktrade-local --env-file .env.compose.local --profile monitoring stop
 ```
 
-The project-local PG/Redis services do not bind host ports. Compose DNS replaces manual PG/Redis forwarding for this topology. Run the HTTP check in WSL if Windows localhost forwarding is unavailable. Existing Windows `.env.test` continues to use its original proxy and isolated endpoints; do not repoint it at these containers.
-
-PostgreSQL health gates a one-shot Alembic migration; only a successful migration and healthy critical Redis start the API, Worker and Dispatcher. Beat runs separately as a single named container; do not start an additional Beat with Worker `-B`. `--profile flash-test` starts an isolated Stream watcher only when `FLASH_SALE_TEST_MODE=true`, both PG name and role are `booktrade_test`, critical Redis uses DB 15, and the prefix begins `booktrade:test:`. Default deployment leaves flash writes disabled.
-
-The cache Redis is disposable (`allkeys-lru`, no persistence); the critical instance carries revocations, throttling, flash state and the Celery broker/results (`noeviction`, AOF every second, dedicated volume). Cache failure is a bounded degradation, so it does not gate API readiness. Critical Redis loss makes readiness fail and auth fails closed. AOF is not a zero-loss promise. Monitor/increase reserved memory before enabling real workloads.
-
-Use `docker compose ... stop` to preserve all volumes; do not use `down -v`. Worker uses Celery warm shutdown; Dispatcher and Stream watcher stop taking new work on SIGTERM and finish their current unit. Pending messages still recover via the existing leases/receipt deadlines. Each background deployment here uses one PG connection per loop/task; see `docs/performance/BT2-M3-SQL.md` for the aggregate budget.
-
-The tested Celery/Kombu versions can reconnect without draining after a broker restart. The Compose Worker now has a true-consumption probe and bounded subprocess recovery (see `docs/operations/observability.md`). If automated recovery is exhausted, investigate broker and backlog, then explicitly restart just `worker` with the same Compose project arguments. Verify consumption, not only a connection log.
-
-## Nginx and replica scaling
-
-Use `up --build --wait --scale web=2` for two API processes. Only Nginx publishes the loopback HTTP port. It resolves the shared `web` service through Docker DNS, retries eligible gateway/transport failures on a second peer, caps request bodies at 128 KiB, and limits each observed peer to 80 requests/s with burst 40. It replaces forwarded headers; Uvicorn only accepts them from `PROXY_ADDRESS` on the edge network. If the subnet conflicts, change `PROXY_SUBNET`, `PROXY_DYNAMIC_RANGE`, and `PROXY_ADDRESS` together; the trusted address must lie outside the dynamic range. For HTTPS, use an environment-specific Nginx config with TLS certificates mounted read-only (never commit them), configure `API_TRUSTED_HOSTS` as a JSON hostname list and set `PUBLIC_BASE_URL`. The tested local binding is HTTP on loopback only. Do not publish a flash-test stack.
-
-Only retry writes using the same operation key and body. A stopped API replica is different from an unreachable Nginx, PostgreSQL, or critical Redis; this topology does not provide HA for those single services. Two API replicas have an aggregate eight concurrent cache origins by default, plus the full PG budget in `docs/performance/BT2-M3-SQL.md`. Blocked detail reads carry a transaction-local PostgreSQL statement deadline as well as the application deadline, to avoid slow client-side cancellation while holding an origin slot.
-
-For a disposable flash-test Compose project only, use these live probes (replace the `...` with the project and env-file arguments):
-
-```sh
-docker compose ... exec -T web python - < scripts/compose_outbox_smoke.py
-docker compose ... exec -T web python - < scripts/compose_nginx_smoke.py
-# Optional ingress and health samples:
-docker compose ... exec -T -e SMOKE_MODE=ingress web python - < scripts/compose_nginx_smoke.py
-docker compose ... exec -T -e SMOKE_MODE=health web python - < scripts/compose_nginx_smoke.py
-# Only while the isolated cache service is intentionally stopped:
-docker compose ... exec -T -e SMOKE_MODE=cache-offline web python - < scripts/compose_nginx_smoke.py
-```
-
-In the isolated WSL acceptance, the two replicas both appeared in Nginx access logs. The 72-request local ingress sample returned 43 HTTP 200 and 29 HTTP 429; a 128 KiB + 1 byte body got 413. The two-replica transaction run sampled a peak of 18 PG connections including the sampler (application budget 25). With cache Redis stopped and book reads blocked by a test-only table lock, all 24 concurrent misses returned the expected 503; after unlocking, a missing book returned 404 and readiness recovered while cache was still stopped. The overload sample observed seven PG connections including diagnostic connections. Bounded DNS retries prevent lookups for an absent cache service from monopolizing resolver threads. After stopping just one API replica, 20/20 loopback requests remained HTTP 200. Warm health probes were 2.573 ms median on two replicas and 1.659 ms on the survivor (24 sequential requests per sample, not a throughput comparison).
+固定本机单体演示恢复命令见 [本地演示手册](demo.md)。所有 Worker 与 API 容器均配置 `init: true`、`stop_grace_period: 30s` 与 `SIGTERM` 优雅排空（完成当前在途事务与 ACK 后退出，禁止使用 `docker kill` 强杀正常停机容器）。

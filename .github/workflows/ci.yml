@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, release/publication-freeze]
+    branches: [main, microservices, release/publication-freeze]
   pull_request:
-    branches: [main]
+    branches: [main, microservices]
   workflow_dispatch:
 
 permissions:
@@ -38,19 +38,35 @@ jobs:
           python scripts/validate_release.py
           python -m unittest discover -s tests/release -v
           python scripts/release_check.py --history
-          python -m compileall -q src scripts migrations benchmarks tests
+          python -m compileall -q libs services src scripts migrations benchmarks tests
       - name: Validate Compose without starting services or exposing generated values
         run: |
           python - <<'PY'
           import os
           import secrets
           import subprocess
-          env = os.environ | {key: secrets.token_hex(24) for key in ('POSTGRES_PASSWORD', 'JWT_SECRET', 'GRAFANA_ADMIN_PASSWORD', 'REGRESSION_POSTGRES_PASSWORD')}
-          for files in (['compose.yml'], ['compose.yml', 'compose.demo.yml'], ['compose.yml', 'compose.demo.yml', 'compose.demo-monitoring.yml'], ['compose.demo-test.yml']):
+          env = os.environ | {
+              key: secrets.token_hex(24)
+              for key in (
+                  'POSTGRES_PASSWORD', 'JWT_SECRET', 'GRAFANA_ADMIN_PASSWORD', 'REGRESSION_POSTGRES_PASSWORD',
+                  'BT3_POSTGRES_ADMIN_PASSWORD', 'BT3_AUTH_DB_PASSWORD', 'BT3_CATALOG_DB_PASSWORD',
+                  'BT3_INVENTORY_DB_PASSWORD', 'BT3_ORDER_DB_PASSWORD', 'BT3_RABBITMQ_PASSWORD',
+                  'BT3_GRAFANA_ADMIN_PASSWORD', 'EMAIL_TOKEN_SECRET', 'CATALOG_TELEMETRY_SECRET',
+                  'INTERNAL_SERVICE_SECRET', 'SIMULATED_PAYMENT_SECRET',
+              )
+          }
+          for files, prof in (
+              (['compose.yml'], 'monitoring'),
+              (['compose.yml', 'compose.demo.yml'], 'monitoring'),
+              (['compose.yml', 'compose.demo.yml', 'compose.demo-monitoring.yml'], 'monitoring'),
+              (['compose.demo-test.yml'], 'monitoring'),
+              (['deploy/bt3/compose.bt3.yml'], 'observability'),
+              (['deploy/bt3/compose.bt3-demo.yml'], 'observability'),
+          ):
               args = ['docker', 'compose', '--env-file', '/dev/null']
               for filename in files:
                   args += ['-f', filename]
-              subprocess.run(args + ['--profile', 'monitoring', 'config', '--quiet'], env=env, check=True)
+              subprocess.run(args + ['--profile', prof, 'config', '--quiet'], env=env, check=True)
           PY
       - name: Generate private, ephemeral smoke environment
         run: |
@@ -69,10 +85,13 @@ jobs:
               output.write(''.join(f'{key}={value or ""}\n' for key, value in values.items()))
           path.chmod(0o600)
           PY
-      - name: Check migrations and fail-closed flash gates without services
+      - name: Check migrations, BT3 offline SQL chains and fail-closed flash gates without services
         run: |
           python -m dotenv -f "$RUNNER_TEMP/booktrade-ci.env" run -- python -m alembic upgrade head --sql > "$RUNNER_TEMP/booktrade-migrations.sql"
-          python -m dotenv -f "$RUNNER_TEMP/booktrade-ci.env" run -- python -m pytest -q tests/test_flash_demo_gate.py tests/test_deployment_health.py::test_compose_flash_gate_requires_explicit_mode_and_fixed_test_identity
+          for cfg in services/auth/alembic.ini services/catalog/alembic.ini services/inventory/alembic.ini services/order/alembic.ini; do
+            PYTHONPATH=.:libs DATABASE_URL="postgresql+asyncpg://ci:ci@127.0.0.1:5432/ci" python -m alembic -c "$cfg" upgrade head --sql > /dev/null
+          done
+          python -m dotenv -f "$RUNNER_TEMP/booktrade-ci.env" run -- python -m pytest -q tests/test_flash_demo_gate.py tests/test_deployment_health.py::test_compose_flash_gate_requires_explicit_mode_and_fixed_test_identity tests/test_load_contracts.py tests/bt3/test_bt_common.py tests/bt3/test_m5_t1_governance_and_resources.py tests/bt3/test_m5_t2_observability.py -k "not live"
 
   frontend:
     name: Frontend

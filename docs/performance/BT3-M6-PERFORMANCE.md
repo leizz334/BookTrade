@@ -13,7 +13,7 @@ All six formal experiment groups (**E1–E6**) and the **M5 paired optimization 
    - Under **equal 1.0-vCPU total API cap (`4 × 0.25 CPU` vs `1 × 1.0 CPU`)**, partitioning one core into four `0.25`-vCPU Python event loops causes severe CFS throttling (`29.18 RPS`, `p50 = 470 ms`, `0.74%` `503`) compared to a single `1.0`-vCPU monolith worker (`76.25 RPS`, `p50 = 120 ms`, `0.0%` errors).
    - For **sustained ordinary order create + read + pay (E3a)**, Monolith single-database ACID transactions achieve **`25.47` paid orders/s** (`p50 = 150 ms`) vs BT3 Persist-First Saga + Outbox/Inbox settlement at **`7.13` paid orders/s** (`p50 = 360 ms`, `0.81 s` post-window settlement drain) — a **`3.57×` local-transaction advantage**.
 2. **Microservices win decisively on fault blast-radius isolation, broker-outage payment resilience, targeted hotspot scale-out, and zero-Auth-RPC flash ingress**:
-   - **Fault Isolation (E6)**: Stopping Monolith `web` drops availability across Books, Market, and Orders to **`0.0%`**. Stopping BT3 `catalog-api` drops `/api/v1/books` to `0.0%` while `/api/v1/market` (served from `inventory_db` local read projections), `/api/v1/orders/me`, and `POST /api/v1/orders` maintain **`100.0%` availability**. Stopping `rabbitmq` mid-checkout preserves **`100.0%` `200 OK` Payment Pivot** commits via `order_db` transactional Outbox, draining asynchronously once the broker recovers.
+   - **Fault Isolation (E6)**: Stopping Monolith `web` drops availability across Books, Market, and Orders to **`0.0%`**. Stopping BT3 `catalog-api` drops `/api/v1/books` to `0.0%` while `/api/v1/listings` (served from `inventory_db` local read projections), `/api/v1/orders/me`, and `POST /api/v1/orders` maintain **`100.0%` availability**. Stopping `rabbitmq` mid-checkout preserves **`100.0%` `200 OK` Payment Pivot** commits via `order_db` transactional Outbox, draining asynchronously once the broker recovers.
    - **Targeted Hotspot Scaling (E5)**: Scaling **only `catalog-api` (`1 -> 2` replicas)** lifts read-hotspot throughput by **`+80.8%`** (`117.92 -> 213.24 RPS`, `p50` `120 -> 60 ms`) while adding just one `~87 MiB` container; scaling `inventory-api` + `order-api` (`1 -> 2`) lifts Saga order TPS by **`+40.7%`** (`12.10 -> 17.02 orders/s`). Conversely, blindly scaling all 4 services `2×` on a single host degrades read RPS to `102.96 RPS` due to CPU scheduling contention.
    - **Sustained Flash Ingress & Zero Auth RPC (E4)**: Under `300` concurrent buyers / `300` quota, BT3 achieves **`88.54 HTTP RPS`** and **`42.95` `202 Accepted/s`** (`+32.5%` admission rate over Monolith `1× web` at `32.41` `202/s`), with **`0` internal Auth RPC calls** (local Ed25519 + Redis state verification) and `0` stock/order reconciliation drift, while downstream cross-service `inventory -> RabbitMQ -> order -> RabbitMQ -> inventory` persistence settles at **`17.55` PG orders/s** vs Monolith's direct Stream-to-PG **`28.20` PG orders/s**.
 
@@ -50,7 +50,7 @@ Before running E1–E6, M5's three core resource claims were re-audited via pair
 
 ### E1 — Overall Architecture Overhead (Default vs Equal Resource Budget)
 
-Workload: `16` concurrent users executing mixed authenticated reads (`40%` `/api/v1/books` search, `30%` `/api/v1/books/{uid}` hot detail, `20%` `/api/v1/market`, `10%` `/api/v1/orders/me`).
+Workload: `16` concurrent users executing mixed authenticated reads (`40%` `/api/v1/books` search, `30%` `/api/v1/books/{uid}` hot detail, `20%` `/api/v1/listings`, `10%` `/api/v1/orders/me`).
 
 | Configuration | API Compute / Memory Budget | HTTP RPS (Median `[Min, Max]`) | P50 (ms) | P95 (ms) | P99 (ms) | Error % | Total CPU % | Total RSS (MiB) | PG App Conns |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -133,7 +133,7 @@ Separated into **E4a Sold-Out Contention (`1,000` distinct buyers competing for 
 
 ### E6 — Fault Isolation Blast Radius & Recovery Time
 
-| Fault Scenario | Books Search `/api/v1/books` | Market `/api/v1/market` | Order History `/api/v1/orders/me` | Order Create / Pay | Post-Restart Recovery / Drain Time |
+| Fault Scenario | Books Search `/api/v1/books` | Market `/api/v1/listings` | Order History `/api/v1/orders/me` | Order Create / Pay | Post-Restart Recovery / Drain Time |
 | --- | --- | --- | --- | --- | --- |
 | **Monolith `web` Container Stopped** | `0.0%` (`502/503`) | `0.0%` (`502/503`) | `0.0%` (`502/503`) | `0.0%` (`502/503`) | **`3.83 s`** `[3.46, 3.91]` |
 | **BT3 `catalog-api` Container Stopped** | `0.0%` (`502/503`) | **`100.0%` (`200 OK`)** | **`100.0%` (`200 OK`)** | **`100.0%` (`201 Created`)** | **`3.27 s`** `[3.15, 4.21]` |

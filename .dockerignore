@@ -11,8 +11,11 @@
 !migrations/
 !migrations/**
 **/__pycache__/
-**/*.pyc
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/.coverage*
 **/*.pem
 **/*.key
 **/.env*
-src/tests/
