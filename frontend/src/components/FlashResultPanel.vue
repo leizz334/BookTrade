@@ -17,7 +17,7 @@ const failures: Record<string, string> = {
     <p v-if="confirmed(result)" role="status"><strong>抢购成功，订单已生成</strong></p>
     <p v-else-if="result?.status === 'FAILED'" role="status">抢购未成功：{{ failures[result.failure_code || ''] || '服务端已终止本次操作' }}。</p>
     <p v-else-if="result?.status === 'PREPARING'" role="status">正在确认入队，请保留原操作并稍后刷新核实。</p>
-    <p v-else-if="result?.status === 'QUEUED' || result?.status === 'PROCESSING'" role="status">已受理，正在跨服务确认落单，尚未生成最终订单。</p>
+    <p v-else-if="result?.status === 'QUEUED' || result?.status === 'PROCESSING'" role="status">已受理，正在跨服务处理中，尚未确认落单。</p>
     <p v-else role="status">结果待核实。请保留原操作，不要另发新的抢购请求。</p>
     <p v-if="issue" class="error-line" role="alert">{{ issue }}</p>
     <RouterLink v-if="confirmed(result) && result?.order_uid" class="text-action" :to="{ name: 'order', params: { uid: result.order_uid } }">查看抢购订单</RouterLink>

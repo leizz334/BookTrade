@@ -1,0 +1,35 @@
+# Overlay for the isolated BT3 4-service demo stack (project: booktrade-bt3-demo).
+# Serves built Vue storefront + 4-service API gateway on 127.0.0.1:${BT3_GATEWAY_PORT:-5182}
+# while keeping original monolith BookTrade-Demo (5181 / booktrade-m5-verify_*) 100% untouched.
+
+services:
+  postgres:
+    restart: unless-stopped
+  redis-critical:
+    restart: unless-stopped
+  redis-cache:
+    restart: unless-stopped
+  rabbitmq:
+    restart: unless-stopped
+  auth-api:
+    restart: unless-stopped
+  auth-worker:
+    restart: unless-stopped
+  catalog-api:
+    restart: unless-stopped
+  catalog-worker:
+    restart: unless-stopped
+  inventory-api:
+    restart: unless-stopped
+  inventory-worker:
+    restart: unless-stopped
+  order-api:
+    restart: unless-stopped
+  order-worker:
+    restart: unless-stopped
+  gateway:
+    restart: unless-stopped
+    volumes:
+      - ./nginx/demo.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/proxy_common.conf:/etc/nginx/proxy_common.conf:ro
+      - ../../frontend/dist:/usr/share/nginx/html:ro
