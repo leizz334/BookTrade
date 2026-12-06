@@ -239,7 +239,7 @@ stateDiagram-v2
 ```
 
 **为什么这样设计（核心正确性保证）**：
-1. **保持 `orders` 表强业务不变量**：`order_db.orders` 严格保留 `status IN ('PENDING_PAYMENT', 'PAID', 'CANCELLED')` 与 `expires_at NOT NULL` 检查约束（由 `test_m3_t1` 实测校验）。未确认预留结果的在途请求仅存在于 `saga_operations` 表中，避免半成品记录污染正式订单统计。
+1. **保持 `orders` 表强业务不变量**：`order_db.orders` 严格保留 `status IN ('PENDING_PAYMENT', 'PAID', 'CANCELLED')` 与 `expires_at NOT NULL` 检查约束（由 `tests/bt3/test_inventory_reservations.py` 实测校验）。未确认预留结果的在途请求仅存在于 `saga_operations` 表中，避免半成品记录污染正式订单统计。
 2. **零跨网数据库锁（Persist-First）**：`create_order()`（`services/order/service.py:902-1039`）在短事务 TX1 中通过 `(buyer_uid, idempotency_key)` 唯一冲突检测写入 `saga_operations`，计算确定性 `reservation_id = uuid5(NAMESPACE, f"reserve:{order_uid}")`，随即 **`await session.commit()` 释放数据库连接**，再发起同步 HTTPX `POST /internal/v1/reservations`。
 3. **超时绝不盲目补偿 + 取消墓碑（Cancel Tombstone）**：
    - 若预留 RPC 超时，请求可能仍在 `inventory-api` 队列中执行。如果此时盲目失败或无保护放弃，迟到的预留包一旦落地就会产生永久悬挂锁库。

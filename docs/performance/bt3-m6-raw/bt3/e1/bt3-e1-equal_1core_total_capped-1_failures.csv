@@ -1,2 +1,0 @@
-Method,Name,Error,Occurrences
-GET,me,CatchResponseError('unexpected HTTP status 503'),1

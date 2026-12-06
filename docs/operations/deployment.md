@@ -150,4 +150,4 @@ curl --fail http://127.0.0.1:18080/health/ready
 docker compose -p booktrade-local --env-file .env.compose.local --profile monitoring stop
 ```
 
-固定本机单体演示恢复命令见 [本地演示手册](demo.md)。所有 Worker 与 API 容器均配置 `init: true`、`stop_grace_period: 30s` 与 `SIGTERM` 优雅排空（完成当前在途事务与 ACK 后退出，禁止使用 `docker kill` 强杀正常停机容器）。
+本机保留的单体演示栈（`booktrade_demo`，端口 `127.0.0.1:5181`）可使用 `.\scripts\demo.ps1 Start|Status|FlashOn|FlashOff|Stop` 或 WSL `bash scripts/demo.sh` 维护；内置模拟演示账号（买家 `buyer@demo.booktrade.example.com`、卖家 `shop1@demo.booktrade.example.com`）密码仅保存于 WSL 私有环境文件中，不进入代码仓库。所有 Worker 与 API 容器均配置 `init: true`、`stop_grace_period: 30s` 与 `SIGTERM` 优雅排空（完成当前在途事务与 ACK 后退出，禁止使用 `docker kill` 强杀正常停机容器）。

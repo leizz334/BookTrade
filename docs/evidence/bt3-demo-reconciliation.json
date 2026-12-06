@@ -1,0 +1,447 @@
+{
+  "recorded_at": "2026-12-06T17:00:53.1995097+08:00",
+  "idempotent_replay": {
+    "ok": true,
+    "verify_only": false,
+    "source_preflight": {
+      "ok": true,
+      "source_database": "booktrade_demo",
+      "source_role": "booktrade_demo",
+      "open_outbox_events": 0,
+      "inflight_flash_requests": 0
+    },
+    "source_fingerprints": {
+      "users": "9210e29f55bef3c07a835ce8a5973464b0c98a229ffbf6536c8b46975755092e",
+      "books": "4a9691b7d06bd59ffc9974091368cbf5b88c01fddb97ae1e4f8eed7c476b88ed",
+      "tags": "4eb1293142f3bd16d8e8d2958776ab71d650dcb93c97d64cb5173b4e59b8d235",
+      "book_tags": "f2b3291796b7704e7e9693d274348f32accc01e9b808befd5b17b528e03d6e04",
+      "reviews": "b1b07660d002bcf8fda1fadefbdd9dd17e11b6bbf15d8d993e0af685c8f6b0d5",
+      "book_favorites": "a2b3495a64b31dfe45b34520eb3b30612e15e759c7479b0629226066407b2a62",
+      "listings": "e1564e54b70367a3dfb7d41ad463e0458cc3d0549b238eef6fb7e4f9022f5790",
+      "flash_activities": "683a2c2f99079cb5e0755b7512898640cf7b3a434940157ab929bd7dd7399faf",
+      "flash_requests": "f6fe894cb5a340cb4da0d781f19ba22745420554782e0c7e65d39da81e5c1e46",
+      "orders": "6462933890732fa34a77b1faa3277917a6f59ebae8c931190db1def8369bab27",
+      "order_items": "15a25a311175aa2e1cfdefa4490d7cc3d8b8717d319b1eb199121bdf0a5e491c",
+      "order_payments": "bf1eb37de330dfd4b8bc6287b5d7df2b2afe63d16516db8dd8f5b80d7d534614"
+    },
+    "inserted": {
+      "users": 0,
+      "books": 0,
+      "tags": 0,
+      "book_tags": 0,
+      "reviews": 0,
+      "book_favorites": 0,
+      "seller_projection": 0,
+      "book_catalog_projection": 0,
+      "listings": 0,
+      "flash_activities": 0,
+      "flash_requests": 0,
+      "inventory_reservations": 0,
+      "orders": 0,
+      "order_items": 0,
+      "order_payments": 0,
+      "saga_operations": 0
+    },
+    "counts": {
+      "users": {
+        "source": 50,
+        "target": 50,
+        "missing": 0
+      },
+      "books": {
+        "source": 300,
+        "target": 300,
+        "missing": 0
+      },
+      "tags": {
+        "source": 26,
+        "target": 26,
+        "missing": 0
+      },
+      "reviews": {
+        "source": 500,
+        "target": 500,
+        "missing": 0
+      },
+      "book_tags": {
+        "source": 438,
+        "target": 438,
+        "missing": 0
+      },
+      "book_favorites": {
+        "source": 500,
+        "target": 500,
+        "missing": 0
+      },
+      "listings": {
+        "source": 600,
+        "target": 600,
+        "missing": 0
+      },
+      "flash_activities": {
+        "source": 10,
+        "target": 10,
+        "missing": 0
+      },
+      "flash_requests": {
+        "source": 12,
+        "target": 12,
+        "missing": 0
+      },
+      "inventory_reservations": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      },
+      "orders": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      },
+      "order_items": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      },
+      "order_payments": {
+        "source": 245,
+        "target": 245,
+        "missing": 0
+      },
+      "saga_operations": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      }
+    },
+    "financials": {
+      "source_order_items_total_cents": 1345412,
+      "target_order_items_total_cents": 1345412,
+      "order_items_delta": 0,
+      "source_order_payments_amount_cents": 1058752,
+      "target_order_payments_amount_cents": 1058752,
+      "order_payments_delta": 0
+    },
+    "conservation": {
+      "flash_balance_violations": 0,
+      "listing_flash_stock_violations": 0,
+      "listing_reserved_stock_violations": 0,
+      "flash_reservation_violations": 0,
+      "seeded_current_inventory_units": 3655,
+      "seeded_paid_units": 245,
+      "seeded_initial_units": 3900,
+      "seeded_baseline_delta": 0
+    },
+    "relations": {
+      "orphan_book_owners": 0,
+      "orphan_reviews": 0,
+      "orphan_favorites": 0,
+      "orphan_listings": 0,
+      "orphan_orders": 0,
+      "orphan_order_items": 0,
+      "order_reservation_saga_mismatches": 0
+    },
+    "projections": {
+      "books_expected": 300,
+      "books_actual_active": 300,
+      "books_missing": 0,
+      "books_mismatched": 0,
+      "sellers_expected": 50,
+      "sellers_actual": 50,
+      "sellers_missing": 0,
+      "sellers_mismatched": 0
+    },
+    "rankings": {
+      "day": {
+        "inserted": 0,
+        "members": 40,
+        "scores_sha256": "559beae3c611f79b8b47d1728a0741531e67575da5c616f5c6bbd47aac9533bd",
+        "ttl_seconds": 226755
+      },
+      "week": {
+        "inserted": 0,
+        "members": 40,
+        "scores_sha256": "10fd2a3523c3a51cec5ca56e5b480ad95bd53b002f726d42c1552ac6554837cc",
+        "ttl_seconds": 226755
+      }
+    },
+    "errors": [],
+    "projections_reconcile": {
+      "ok": true,
+      "books": {
+        "expected_count": 300,
+        "actual_active_count": 300,
+        "missing_count": 0,
+        "extra_active_count": 0,
+        "mismatched_count": 0,
+        "missing_sample": [],
+        "extra_sample": [],
+        "mismatched_sample": []
+      },
+      "sellers": {
+        "expected_count": 50,
+        "actual_count": 50,
+        "missing_count": 0,
+        "extra_count": 0,
+        "mismatched_count": 0,
+        "missing_sample": [],
+        "extra_sample": [],
+        "mismatched_sample": []
+      }
+    },
+    "order_saga_reconcile": {
+      "ok": true,
+      "inventory": {
+        "ok": true,
+        "flash_balance_violations": 0,
+        "listing_flash_stock_diffs": 0,
+        "listing_reserved_stock_diffs": 0,
+        "flash_reserved_diffs": 0,
+        "negative_stock_rows": 0,
+        "processing_flash_requests": 0,
+        "reservation_counts": {
+          "RELEASED": 67,
+          "COMMITTED": 245
+        },
+        "stale_reserved_count": 0,
+        "stale_reserved_sample": []
+      },
+      "order": {
+        "audited_orders": 312,
+        "missing_items": 0,
+        "paid_payment_mismatches": 0,
+        "non_paid_with_payment": 0,
+        "inflight_sagas": 0,
+        "pending_settlements": 0,
+        "blocked_sagas": 0
+      },
+      "dangling_reservations_count": 0,
+      "dangling_reservations_sample": [],
+      "discrepancy_count": 0,
+      "discrepancies": []
+    }
+  },
+  "initial_migration": {
+    "ok": true,
+    "verify_only": false,
+    "source_preflight": {
+      "ok": true,
+      "source_database": "booktrade_demo",
+      "source_role": "booktrade_demo",
+      "open_outbox_events": 0,
+      "inflight_flash_requests": 0
+    },
+    "source_fingerprints": {
+      "users": "9210e29f55bef3c07a835ce8a5973464b0c98a229ffbf6536c8b46975755092e",
+      "books": "4a9691b7d06bd59ffc9974091368cbf5b88c01fddb97ae1e4f8eed7c476b88ed",
+      "tags": "4eb1293142f3bd16d8e8d2958776ab71d650dcb93c97d64cb5173b4e59b8d235",
+      "book_tags": "f2b3291796b7704e7e9693d274348f32accc01e9b808befd5b17b528e03d6e04",
+      "reviews": "b1b07660d002bcf8fda1fadefbdd9dd17e11b6bbf15d8d993e0af685c8f6b0d5",
+      "book_favorites": "a2b3495a64b31dfe45b34520eb3b30612e15e759c7479b0629226066407b2a62",
+      "listings": "e1564e54b70367a3dfb7d41ad463e0458cc3d0549b238eef6fb7e4f9022f5790",
+      "flash_activities": "683a2c2f99079cb5e0755b7512898640cf7b3a434940157ab929bd7dd7399faf",
+      "flash_requests": "f6fe894cb5a340cb4da0d781f19ba22745420554782e0c7e65d39da81e5c1e46",
+      "orders": "6462933890732fa34a77b1faa3277917a6f59ebae8c931190db1def8369bab27",
+      "order_items": "15a25a311175aa2e1cfdefa4490d7cc3d8b8717d319b1eb199121bdf0a5e491c",
+      "order_payments": "bf1eb37de330dfd4b8bc6287b5d7df2b2afe63d16516db8dd8f5b80d7d534614"
+    },
+    "inserted": {
+      "users": 50,
+      "books": 300,
+      "tags": 26,
+      "book_tags": 438,
+      "reviews": 500,
+      "book_favorites": 500,
+      "seller_projection": 50,
+      "book_catalog_projection": 300,
+      "listings": 600,
+      "flash_activities": 10,
+      "flash_requests": 12,
+      "inventory_reservations": 312,
+      "orders": 312,
+      "order_items": 312,
+      "order_payments": 245,
+      "saga_operations": 312
+    },
+    "counts": {
+      "users": {
+        "source": 50,
+        "target": 50,
+        "missing": 0
+      },
+      "books": {
+        "source": 300,
+        "target": 300,
+        "missing": 0
+      },
+      "tags": {
+        "source": 26,
+        "target": 26,
+        "missing": 0
+      },
+      "reviews": {
+        "source": 500,
+        "target": 500,
+        "missing": 0
+      },
+      "book_tags": {
+        "source": 438,
+        "target": 438,
+        "missing": 0
+      },
+      "book_favorites": {
+        "source": 500,
+        "target": 500,
+        "missing": 0
+      },
+      "listings": {
+        "source": 600,
+        "target": 600,
+        "missing": 0
+      },
+      "flash_activities": {
+        "source": 10,
+        "target": 10,
+        "missing": 0
+      },
+      "flash_requests": {
+        "source": 12,
+        "target": 12,
+        "missing": 0
+      },
+      "inventory_reservations": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      },
+      "orders": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      },
+      "order_items": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      },
+      "order_payments": {
+        "source": 245,
+        "target": 245,
+        "missing": 0
+      },
+      "saga_operations": {
+        "source": 312,
+        "target": 312,
+        "missing": 0
+      }
+    },
+    "financials": {
+      "source_order_items_total_cents": 1345412,
+      "target_order_items_total_cents": 1345412,
+      "order_items_delta": 0,
+      "source_order_payments_amount_cents": 1058752,
+      "target_order_payments_amount_cents": 1058752,
+      "order_payments_delta": 0
+    },
+    "conservation": {
+      "flash_balance_violations": 0,
+      "listing_flash_stock_violations": 0,
+      "listing_reserved_stock_violations": 0,
+      "flash_reservation_violations": 0,
+      "seeded_current_inventory_units": 3655,
+      "seeded_paid_units": 245,
+      "seeded_initial_units": 3900,
+      "seeded_baseline_delta": 0
+    },
+    "relations": {
+      "orphan_book_owners": 0,
+      "orphan_reviews": 0,
+      "orphan_favorites": 0,
+      "orphan_listings": 0,
+      "orphan_orders": 0,
+      "orphan_order_items": 0,
+      "order_reservation_saga_mismatches": 0
+    },
+    "projections": {
+      "books_expected": 300,
+      "books_actual_active": 300,
+      "books_missing": 0,
+      "books_mismatched": 0,
+      "sellers_expected": 50,
+      "sellers_actual": 50,
+      "sellers_missing": 0,
+      "sellers_mismatched": 0
+    },
+    "rankings": {
+      "day": {
+        "inserted": 40,
+        "members": 40,
+        "scores_sha256": "559beae3c611f79b8b47d1728a0741531e67575da5c616f5c6bbd47aac9533bd",
+        "ttl_seconds": 226773
+      },
+      "week": {
+        "inserted": 40,
+        "members": 40,
+        "scores_sha256": "10fd2a3523c3a51cec5ca56e5b480ad95bd53b002f726d42c1552ac6554837cc",
+        "ttl_seconds": 226773
+      }
+    },
+    "errors": [],
+    "monolith_source_unchanged": true,
+    "monolith_db_was_running": false,
+    "projections_reconcile": {
+      "ok": true,
+      "books": {
+        "expected_count": 300,
+        "actual_active_count": 300,
+        "missing_count": 0,
+        "extra_active_count": 0,
+        "mismatched_count": 0,
+        "missing_sample": [],
+        "extra_sample": [],
+        "mismatched_sample": []
+      },
+      "sellers": {
+        "expected_count": 50,
+        "actual_count": 50,
+        "missing_count": 0,
+        "extra_count": 0,
+        "mismatched_count": 0,
+        "missing_sample": [],
+        "extra_sample": [],
+        "mismatched_sample": []
+      }
+    },
+    "order_saga_reconcile": {
+      "ok": true,
+      "inventory": {
+        "ok": true,
+        "flash_balance_violations": 0,
+        "listing_flash_stock_diffs": 0,
+        "listing_reserved_stock_diffs": 0,
+        "flash_reserved_diffs": 0,
+        "negative_stock_rows": 0,
+        "processing_flash_requests": 0,
+        "reservation_counts": {
+          "RELEASED": 67,
+          "COMMITTED": 245
+        },
+        "stale_reserved_count": 0,
+        "stale_reserved_sample": []
+      },
+      "order": {
+        "audited_orders": 312,
+        "missing_items": 0,
+        "paid_payment_mismatches": 0,
+        "non_paid_with_payment": 0,
+        "inflight_sagas": 0,
+        "pending_settlements": 0,
+        "blocked_sagas": 0
+      },
+      "dangling_reservations_count": 0,
+      "dangling_reservations_sample": [],
+      "discrepancy_count": 0,
+      "discrepancies": []
+    }
+  }
+}

@@ -57,10 +57,8 @@ def ensure_demo_env_and_keys(*, flash_demo_mode: bool | None = None) -> dict[str
     defaults = {
         "BT3_POSTGRES_ADMIN_USER": "bt3_admin",
         "BT3_POSTGRES_ADMIN_PASSWORD": secrets.token_urlsafe(24),
-        "BT3_COMPAT_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_AUTH_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_CATALOG_DB_PASSWORD": secrets.token_urlsafe(24),
-        "BT3_TRADE_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_INVENTORY_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_ORDER_DB_PASSWORD": secrets.token_urlsafe(24),
         "BT3_REDIS_KEY_PREFIX": "booktrade:bt3:demo:",

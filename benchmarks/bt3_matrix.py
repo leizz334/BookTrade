@@ -1872,7 +1872,7 @@ def build_combined_summary(out_root: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("bt3", "monolith", "summarize", "all"), required=True)
-    parser.add_argument("--output", type=Path, default=ROOT / "docs" / "performance" / "bt3-m6-raw")
+    parser.add_argument("--output", type=Path, default=ROOT / "docs" / "performance" / "raw")
     args = parser.parse_args()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)

@@ -18,8 +18,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const baseURL = process.env.BT3_DEMO_URL ?? 'http://127.0.0.1:5182'
 assert.equal(baseURL, 'http://127.0.0.1:5182', 'BT3 demo acceptance must target isolated local port 5182')
 
-const outDir = resolve(root, 'docs/reports/bt3/demo-browser')
-const shotDir = resolve(outDir, 'screenshots')
+const outDir = resolve(root, 'docs/evidence')
+const shotDir = resolve(root, 'docs/screenshots')
+mkdirSync(outDir, { recursive: true })
 mkdirSync(shotDir, { recursive: true })
 
 const report = {
@@ -638,7 +639,7 @@ try {
   }
   bt3DemoCmd('flash-off')
   report.javascript_errors = jsErrors
-  writeFileSync(resolve(outDir, 'bt3-demo-browser-acceptance.json'), JSON.stringify(report, null, 2) + '\n')
+  writeFileSync(resolve(outDir, 'bt3-browser-acceptance.json'), JSON.stringify(report, null, 2) + '\n')
   await context.close()
   await browser.close()
   await api.dispose()

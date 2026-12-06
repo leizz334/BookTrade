@@ -36,6 +36,3 @@ create_service_db "bt3_auth"      "auth_db"      "${BT3_AUTH_DB_PASSWORD:?Set BT
 create_service_db "bt3_catalog"   "catalog_db"   "${BT3_CATALOG_DB_PASSWORD:?Set BT3_CATALOG_DB_PASSWORD}"
 create_service_db "bt3_inventory" "inventory_db" "${BT3_INVENTORY_DB_PASSWORD:?Set BT3_INVENTORY_DB_PASSWORD}"
 create_service_db "bt3_order"     "order_db"     "${BT3_ORDER_DB_PASSWORD:?Set BT3_ORDER_DB_PASSWORD}"
-if [ -n "${BT3_TRADE_DB_PASSWORD:-}" ]; then
-    create_service_db "bt3_trade" "trade_db" "${BT3_TRADE_DB_PASSWORD}"
-fi

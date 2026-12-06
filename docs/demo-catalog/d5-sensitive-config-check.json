@@ -1,9 +1,0 @@
-{
-  "recorded_at": "2026-11-30T07:50:54.783661+00:00",
-  "passed": true,
-  "scope": "Tracked changes since 265b58a and staged D5 files",
-  "files_scanned": 63,
-  "actual_demo_private_values_not_found": true,
-  "private_env_and_e2e_fixture_not_tracked": true,
-  "secret_values_logged": false
-}
