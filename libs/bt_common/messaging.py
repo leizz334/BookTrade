@@ -888,7 +888,7 @@ class TransactionalInboxConsumer:
                     consumer=self._consumer_name,
                     queue=self._queue_name,
                 )
-                async with queue.iterator(timeout=1.0) as queue_iter:
+                async with queue.iterator(timeout=0.5) as queue_iter:
                     while not stop.is_set():
                         try:
                             message = await queue_iter.__anext__()
@@ -898,7 +898,17 @@ class TransactionalInboxConsumer:
                             continue
                         except StopAsyncIteration:
                             break
+                        # Complete processing & ACK of this already-pulled message even if stop arrives mid-flight.
                         await self.process_incoming(message, retry_channel=retry_ch)
+                        if stop.is_set():
+                            break
+                if stop.is_set():
+                    emit(
+                        "inbox.consumer.stopped",
+                        service=self._service_name,
+                        consumer=self._consumer_name,
+                        queue=self._queue_name,
+                    )
             except asyncio.CancelledError:
                 raise
             except Exception as err:

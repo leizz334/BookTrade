@@ -15,8 +15,9 @@ from prometheus_client import CollectorRegistry, Gauge, start_http_server
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from bt_common.http_client import InternalHTTPClient, TimeoutProfile
+from bt_common.http_client import BARRIER_RPC_TIMEOUT, InternalHTTPClient
 from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher
+from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import emit
 
 from .config import get_settings
@@ -58,12 +59,14 @@ async def run_worker() -> None:
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     trade_client = InternalHTTPClient(
         caller_service="catalog",
-        target_service="trade",
+        target_service="inventory",
         base_url=s.TRADE_INTERNAL_BASE_URL,
         internal_secret=lambda: get_settings().INTERNAL_SERVICE_SECRET,
-        timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.5),
-        max_connections=8,
-        max_keepalive_connections=4,
+        timeout=BARRIER_RPC_TIMEOUT,
+        max_connections=6,
+        max_keepalive_connections=3,
+        circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+        bulkhead=BulkheadConfig(max_concurrent=4, acquire_timeout=0.05),
     )
     book_service = BookService()
     rmq_publisher = RabbitMQPublisher(s.RABBITMQ_URL) if s.RABBITMQ_URL else None
@@ -96,11 +99,13 @@ async def run_worker() -> None:
             if not did_work:
                 await _wait_or_stop(stop, min(0.5, s.WORKER_POLL_INTERVAL_SECONDS))
     finally:
+        emit("catalog.worker.stopping", service="catalog")
         alive.set(0)
         if rmq_publisher is not None:
             await rmq_publisher.close()
         await trade_client.aclose()
         await engine.dispose()
+        emit("catalog.worker.stopped", service="catalog")
 
 
 if __name__ == "__main__":

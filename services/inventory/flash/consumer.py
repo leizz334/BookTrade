@@ -67,8 +67,12 @@ class StreamConsumer:
                 )
         return repaired
 
-    async def poll(self, *, count: int = 32) -> int:
+    async def poll(self, *, count: int = 32, stop=None) -> int:
+        if stop is not None and stop.is_set():
+            return 0
         await self.repair_prepared()
+        if stop is not None and stop.is_set():
+            return 0
         stream = self.keys.stream
         pending = await self.redis.xpending(stream, GROUP)
         claimed = []
@@ -84,6 +88,10 @@ class StreamConsumer:
             else []
         )
         messages = claimed + [message for _, items in new for message in items]
+        processed = 0
         for message in messages:
+            if stop is not None and stop.is_set():
+                break
             await self.process(*message)
-        return len(messages)
+            processed += 1
+        return processed

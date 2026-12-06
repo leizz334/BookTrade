@@ -695,9 +695,10 @@
       "milestone": "BT3-M5",
       "title": "超时重试、熔断隔舱与 WSL2 资源连接治理",
       "depends_on": [],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "libs/bt_common/resilience.py (3-state CLOSED/OPEN/HALF_OPEN CircuitBreaker + ConcurrencyBulkhead + low-cardinality Prometheus metrics) + libs/bt_common/http_client.py (staged connect/read/write/pool + explicit overall_budget timeouts, bounded jittered retry capped <=2 strictly for safe GET/HEAD or explicit idempotent_write=True, 4xx immunity, InternalCircuitOpenError/InternalBulkheadError subclassing InternalClientError to preserve Saga 202/deletion barrier/fail-closed auth) + Nginx gateway_only /health/ready & /health/services/{auth,catalog,inventory,order}/ready probes + true 10s graceful drain across auth/catalog/inventory/order workers, RabbitMQ Inbox consumer & Redis Stream consumer + evidence-backed auth-worker optimization (decoupled web/crypto/mail imports via security_sync.py & lazy mail.py, producer-only persistent Kombu client, disabled unused result_backend, persistent daemon asyncio runtime with bounded <=2 PG pool, Kombu hub.timer.max_interval=0.05 + prefetch=4 fixing --pool=threads epoll stall, MALLOC_ARENA_MAX=2; mem_limit unchanged at 224 MiB: RSS 188.3 MiB/84.1% -> 146.9 MiB idle / 151.1 MiB peak / 150.3 MiB steady 67.1%, 180-event drain 106.72s -> 37.34s with <1.5s per 60-event wave, auth_db peak conns=3) verified: tests/bt3/test_m5_t1_governance_and_resources.py + test_bt_common + test_m1_t1 + test_m1_t2 + test_m3_t2 18/18 passed (144.10s). Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M5-T2",

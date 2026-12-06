@@ -16,9 +16,8 @@ from bt_common.messaging import ROUTING_USER_UPSERTED, enqueue_rabbitmq_event
 from bt_common.telemetry import trace_id_var
 
 from .config import get_settings
-from .mail import create_message, email_link, get_mail
 from .models import AuthOutboxEvent, AuthUser
-from .security import create_email_token, sync_user_security_state
+from .security_sync import sync_user_security_state_redis
 
 VERIFY_EMAIL = "auth.email.verify"
 SYNC_SECURITY_STATE = "auth.security_state.sync"
@@ -80,6 +79,9 @@ def queue_user_upserted(session: AsyncSession, user: AuthUser) -> UUID:
 
 
 async def deliver_verification(sessions: Sessions, payload: dict) -> None:
+    from .mail import create_message, email_link, get_mail
+    from .security import create_email_token
+
     uid = UUID(payload["user_uid"])
     async with sessions() as session:
         query = select(AuthUser.email).where(
@@ -94,7 +96,12 @@ async def deliver_verification(sessions: Sessions, payload: dict) -> None:
     )
 
 
-async def deliver_security_sync(sessions: Sessions, payload: dict) -> None:
+async def deliver_security_sync(
+    sessions: Sessions,
+    payload: dict,
+    *,
+    redis_client: Redis | None = None,
+) -> None:
     uid = UUID(payload["user_uid"])
     async with sessions() as session:
         row = (
@@ -105,8 +112,17 @@ async def deliver_security_sync(sessions: Sessions, payload: dict) -> None:
     if row is None:
         return
     sec_ver, is_active = row
+    if redis_client is not None:
+        await sync_user_security_state_redis(
+            uid,
+            security_version=int(sec_ver),
+            is_active=bool(is_active),
+            redis_client=redis_client,
+            strict=True,
+        )
+        return
     async with Redis.from_url(get_settings().REDIS_URL, socket_connect_timeout=1.0, socket_timeout=1.0) as client:
-        await sync_user_security_state(
+        await sync_user_security_state_redis(
             uid,
             security_version=int(sec_ver),
             is_active=bool(is_active),

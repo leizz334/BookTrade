@@ -30,27 +30,11 @@ from bt_common.errors import (
 
 from .config import RateLimitRule, get_settings
 from .models import AuthUser
+from .security_sync import sync_user_security_state_redis
 
 passwd_context = CryptContext(schemes=["bcrypt"])
 EmailTokenPurpose = Literal["verify", "reset"]
 EMAIL_TOKEN_TTL = {"verify": 24 * 60 * 60, "reset": 30 * 60}
-
-# Monotonic user_ver & disabled flag synchronization script: never regresses security_version.
-SYNC_USER_SECURITY_LUA = """
-local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
-local target = tonumber(ARGV[1])
-if target > cur then
-    redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
-elseif cur > 0 then
-    redis.call('EXPIRE', KEYS[1], ARGV[2])
-end
-if ARGV[3] == '0' then
-    redis.call('SET', KEYS[2], '1')
-else
-    redis.call('DEL', KEYS[2])
-end
-return 1
-"""
 
 COUNT_REQUEST_LUA = """
 local window = tonumber(ARGV[3])
@@ -226,27 +210,13 @@ async def sync_user_security_state(
     redis_client: Redis | None = None,
     strict: bool = False,
 ) -> bool:
-    settings = get_settings()
-    client = redis_client or get_redis()
-    ver_key = f"{auth_key_prefix()}user_ver:{user_uid}"
-    disabled_key = f"{auth_key_prefix()}user_disabled:{user_uid}"
-    ver_ttl = settings.JWT_REFRESH_TOKEN_TTL_SECONDS + 86_400
-    try:
-        async with asyncio.timeout(0.5):
-            await client.eval(
-                SYNC_USER_SECURITY_LUA,
-                2,
-                ver_key,
-                disabled_key,
-                str(security_version),
-                str(ver_ttl),
-                "1" if is_active else "0",
-            )
-        return True
-    except (RedisError, TimeoutError, OSError):
-        if strict:
-            raise
-        return False
+    return await sync_user_security_state_redis(
+        user_uid,
+        security_version=security_version,
+        is_active=is_active,
+        redis_client=redis_client or get_redis(),
+        strict=strict,
+    )
 
 
 def email_token_serializer(purpose: EmailTokenPurpose) -> URLSafeTimedSerializer:

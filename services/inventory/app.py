@@ -10,7 +10,8 @@ from redis.asyncio import Redis
 
 from bt_common.errors import register_common_errors
 from bt_common.health import create_health_router
-from bt_common.http_client import InternalHTTPClient, TimeoutProfile
+from bt_common.http_client import READ_SUMMARY_TIMEOUT, RECOVERY_RPC_TIMEOUT, InternalHTTPClient
+from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import register_common_middleware
 
 from .auth import get_critical_redis
@@ -44,27 +45,33 @@ def create_app(
             target_service="auth",
             base_url=settings.AUTH_INTERNAL_BASE_URL,
             internal_secret=lambda: get_settings().INTERNAL_SERVICE_SECRET,
-            timeout=TimeoutProfile(connect=0.3, read=0.8, write=0.5, pool=0.5),
-            max_connections=16,
-            max_keepalive_connections=8,
+            timeout=READ_SUMMARY_TIMEOUT,
+            max_connections=12,
+            max_keepalive_connections=6,
+            circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+            bulkhead=BulkheadConfig(max_concurrent=8, acquire_timeout=0.05),
         )
         c_client = catalog_client or InternalHTTPClient(
             caller_service="inventory",
             target_service="catalog",
             base_url=settings.CATALOG_INTERNAL_BASE_URL,
             internal_secret=lambda: get_settings().INTERNAL_SERVICE_SECRET,
-            timeout=TimeoutProfile(connect=0.3, read=1.0, write=0.5, pool=0.5),
-            max_connections=16,
-            max_keepalive_connections=8,
+            timeout=READ_SUMMARY_TIMEOUT,
+            max_connections=12,
+            max_keepalive_connections=6,
+            circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+            bulkhead=BulkheadConfig(max_concurrent=8, acquire_timeout=0.05),
         )
         o_client = order_client or InternalHTTPClient(
             caller_service="inventory",
             target_service="order",
             base_url=settings.ORDER_INTERNAL_BASE_URL,
             internal_secret=lambda: get_settings().INTERNAL_SERVICE_SECRET,
-            timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.5),
-            max_connections=16,
-            max_keepalive_connections=8,
+            timeout=RECOVERY_RPC_TIMEOUT,
+            max_connections=12,
+            max_keepalive_connections=6,
+            circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+            bulkhead=BulkheadConfig(max_concurrent=8, acquire_timeout=0.05),
         )
         app.state.auth_client = a_client
         app.state.catalog_client = c_client

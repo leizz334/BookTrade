@@ -1,17 +1,20 @@
-"""Independent FastMail configuration for Auth Service."""
+"""Independent FastMail configuration for Auth Service (lazy-loaded to avoid worker RSS bloat)."""
+
+from __future__ import annotations
 
 from html import escape
-
-from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
+from typing import Any
 
 from .config import get_settings
 
-_mail: FastMail | None = None
+_mail: Any | None = None
 
 
-def get_mail() -> FastMail:
+def get_mail():
     global _mail
     if _mail is None:
+        from fastapi_mail import ConnectionConfig, FastMail
+
         s = get_settings()
         cfg = ConnectionConfig(
             MAIL_USERNAME=s.MAIL_USERNAME,
@@ -29,7 +32,9 @@ def get_mail() -> FastMail:
     return _mail
 
 
-def create_message(recipients: list[str], subject: str, body: str) -> MessageSchema:
+def create_message(recipients: list[str], subject: str, body: str):
+    from fastapi_mail import MessageSchema, MessageType
+
     return MessageSchema(recipients=recipients, subject=subject, body=body, subtype=MessageType.html)
 
 

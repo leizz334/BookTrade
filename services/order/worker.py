@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from bt_common.http_client import InternalHTTPClient, TimeoutProfile
+from bt_common.http_client import RECOVERY_RPC_TIMEOUT, InternalHTTPClient
 from bt_common.messaging import (
     EVENTS_EXCHANGE,
     ORDER_FLASH_ORDERS_DLQ,
@@ -32,6 +32,7 @@ from bt_common.messaging import (
     RabbitMQPublisher,
     TransactionalInboxConsumer,
 )
+from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import emit
 
 from .config import get_settings
@@ -144,9 +145,11 @@ async def run_worker() -> None:
         target_service="inventory",
         base_url=s.INVENTORY_INTERNAL_BASE_URL,
         internal_secret=lambda: s.INTERNAL_SERVICE_SECRET,
-        timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.5),
+        timeout=RECOVERY_RPC_TIMEOUT,
         max_connections=8,
         max_keepalive_connections=4,
+        circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+        bulkhead=BulkheadConfig(max_concurrent=6, acquire_timeout=0.05),
     )
 
     registry = CollectorRegistry()
@@ -204,15 +207,20 @@ async def run_worker() -> None:
         emit("order.worker.started", service="order", rabbitmq=bool(s.RABBITMQ_URL))
         await stop.wait()
     finally:
+        emit("order.worker.stopping", service="order")
         alive.set(0)
         stop.set()
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        done, pending = await asyncio.wait(tasks, timeout=10.0)
+        if pending:
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+        await asyncio.gather(*done, return_exceptions=True)
         await inventory_client.aclose()
         if rmq_publisher is not None:
             await rmq_publisher.close()
         await engine.dispose()
+        emit("order.worker.stopped", service="order", force_cancelled=len(pending))
 
 
 if __name__ == "__main__":

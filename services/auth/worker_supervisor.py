@@ -1,4 +1,11 @@
-"""Auth Worker Supervisor: preserves Celery consumption probe + Auth Outbox Relay in one container."""
+"""Auth Worker Supervisor: preserves Celery consumption probe + Auth Outbox Relay in one container.
+
+BT3-M5-T1 resource & graceful shutdown governance:
+- Decoupled from services.auth.celery_tasks / fastapi / mail / crypto imports (producer-only Celery client
+  reusing a persistent Kombu connection instead of opening a fresh TCP connection every 3s probe).
+- Spawns Celery with --without-gossip --without-mingle --without-heartbeat to cut unnecessary threads/buffers.
+- Graceful SIGTERM drain waits up to 10s for in-flight outbox claim/publish before terminating Celery cleanly.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +15,10 @@ import logging
 import os
 import signal
 import sys
+import threading
 from uuid import uuid4
 
+from celery import Celery
 from kombu.exceptions import OperationalError
 from prometheus_client import CollectorRegistry, Counter, Gauge, start_http_server
 from redis.asyncio import Redis
@@ -20,16 +29,85 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher
 from bt_common.telemetry import emit
 
-from .celery_tasks import c_app, consume_outbox, consumption_probe
 from .config import get_settings
 from .models import AuthOutboxEvent
-from .outbox import Claim, claim_next_local, record_publish
+from .outbox import claim_next_local, record_publish
 
 logger = logging.getLogger("booktrade.auth.worker")
+AUTH_OUTBOX_TASK = "booktrade.auth.outbox.consume"
+AUTH_PROBE_TASK = "booktrade.auth.worker.probe"
 PROBE_PORT = 9102
 PROBE_INTERVAL = 3
 PROBE_DEADLINE = 5
 MAX_AUTORESTARTS = 2
+
+
+class _CeleryProducer:
+    """Lightweight producer-only Celery/Kombu wrapper reusing a single pooled Redis connection."""
+
+    def __init__(self) -> None:
+        s = get_settings()
+        prefix = f"{s.REDIS_KEY_PREFIX}auth-celery:"
+        self._app = Celery("booktrade_auth")
+        self._app.conf.update(
+            broker_url=s.REDIS_URL,
+            result_backend=None,
+            task_ignore_result=True,
+            broker_transport_options={
+                "global_keyprefix": prefix,
+                "socket_connect_timeout": 2,
+                "socket_timeout": 3,
+            },
+            task_default_queue="auth_default",
+        )
+        self._lock = threading.Lock()
+        self._conn = None
+
+    def _get_conn(self):
+        if self._conn is None or not self._conn.connected:
+            self._close_conn()
+            self._conn = self._app.connection_for_write()
+            self._conn.ensure_connection(max_retries=1, timeout=2)
+        return self._conn
+
+    def _close_conn(self) -> None:
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            try:
+                conn.release()
+            except Exception:
+                pass
+
+    def send(
+        self,
+        task_name: str,
+        args: tuple,
+        *,
+        task_id: str | None = None,
+        expires: int | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        with self._lock:
+            try:
+                conn = self._get_conn()
+                self._app.send_task(
+                    task_name,
+                    args=args,
+                    queue="auth_default",
+                    task_id=task_id,
+                    expires=expires,
+                    connection=conn,
+                    retry=False,
+                    ignore_result=True,
+                    headers=headers,
+                )
+            except Exception:
+                self._close_conn()
+                raise
+
+    def close(self) -> None:
+        with self._lock:
+            self._close_conn()
 
 
 @dataclass
@@ -76,39 +154,20 @@ async def wait_or_stop(stop: asyncio.Event, seconds: float) -> None:
         pass
 
 
-def _publish_probe(nonce: str) -> None:
-    options = {**c_app.conf.broker_transport_options, "socket_connect_timeout": 1, "socket_timeout": 1}
-    with c_app.connection_for_write(transport_options=options) as connection:
-        consumption_probe.apply_async(
-            (nonce,),
-            expires=PROBE_DEADLINE,
-            task_id=nonce,
-            connection=connection,
-            retry=False,
-            ignore_result=True,
-        )
-
-
-def _publish_outbox(claim: Claim) -> None:
-    options = {**c_app.conf.broker_transport_options, "socket_connect_timeout": 2, "socket_timeout": 4}
-    with c_app.connection_for_write(transport_options=options) as connection:
-        consume_outbox.apply_async(
-            (str(claim.event_id), str(claim.token)),
-            connection=connection,
-            retry=False,
-            ignore_result=True,
-            headers={"booktrade_trace": str(claim.trace_id)} if claim.trace_id else None,
-        )
-
-
-async def probe(redis: Redis, stop: asyncio.Event, recovery: Recovery) -> int:
+async def probe(redis: Redis, producer: _CeleryProducer, stop: asyncio.Event, recovery: Recovery) -> int:
     s = get_settings()
     nonce = str(uuid4())
     try:
         async with asyncio.timeout(3):
             server = await redis.info("server")
             recovery.observe_epoch(server["run_id"])
-            await asyncio.to_thread(_publish_probe, nonce)
+            await asyncio.to_thread(
+                producer.send,
+                AUTH_PROBE_TASK,
+                (nonce,),
+                task_id=nonce,
+                expires=PROBE_DEADLINE,
+            )
     except (RedisError, OperationalError, OSError, TimeoutError):
         return -1
     try:
@@ -128,7 +187,7 @@ async def probe(redis: Redis, stop: asyncio.Event, recovery: Recovery) -> int:
     return 0
 
 
-async def outbox_relay_loop(stop: asyncio.Event) -> None:
+async def outbox_relay_loop(producer: _CeleryProducer, stop: asyncio.Event) -> None:
     s = get_settings()
     engine = create_async_engine(s.DATABASE_URL, hide_parameters=True, pool_size=1, max_overflow=0, pool_timeout=2)
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -145,18 +204,24 @@ async def outbox_relay_loop(stop: asyncio.Event) -> None:
                 claim = await claim_next_local(sessions)
                 if claim is not None:
                     did_work = True
+                    headers = {"booktrade_trace": str(claim.trace_id)} if claim.trace_id else None
                     try:
-                        await asyncio.to_thread(_publish_outbox, claim)
+                        await asyncio.to_thread(
+                            producer.send,
+                            AUTH_OUTBOX_TASK,
+                            (str(claim.event_id), str(claim.token)),
+                            headers=headers,
+                        )
                     except (OperationalError, RedisError, OSError):
                         await record_publish(sessions, claim, published=False)
                     else:
                         await record_publish(sessions, claim, published=True)
-                if rmq_relay is not None and await rmq_relay.process_one():
+                if rmq_relay is not None and not stop.is_set() and await rmq_relay.process_one():
                     did_work = True
             except (SQLAlchemyError, OSError) as err:
                 logger.warning("Auth outbox relay pass failed: %s", type(err).__name__)
             if not did_work:
-                await wait_or_stop(stop, 0.5)
+                await wait_or_stop(stop, 0.25)
     finally:
         if rmq_publisher is not None:
             await rmq_publisher.close()
@@ -176,7 +241,10 @@ async def start_worker():
         "--pool=threads",
         "--loglevel=INFO",
         "--concurrency=2",
-        "--prefetch-multiplier=1",
+        "--prefetch-multiplier=4",
+        "--without-gossip",
+        "--without-mingle",
+        "--without-heartbeat",
         start_new_session=True,
         env=dict(os.environ),
     )
@@ -211,14 +279,15 @@ async def main() -> None:
     restarted = Counter("booktrade_worker_autorestarts_total", "Bounded worker process restarts", registry=registry)
     health.set(-1)
     start_http_server(PROBE_PORT, registry=registry)
+    producer = _CeleryProducer()
     recovery = Recovery()
     child = await start_worker()
-    relay_task = asyncio.create_task(outbox_relay_loop(stop))
+    relay_task = asyncio.create_task(outbox_relay_loop(producer, stop))
     prior = None
     try:
         async with Redis.from_url(s.REDIS_URL, socket_connect_timeout=1, socket_timeout=1) as redis:
             while not stop.is_set():
-                state = await probe(redis, stop, recovery)
+                state = await probe(redis, producer, stop, recovery)
                 health.set(state)
                 if state != prior:
                     emit("worker.probe", service="auth", state=state)
@@ -238,13 +307,16 @@ async def main() -> None:
                     restarted.inc()
                 await wait_or_stop(stop, PROBE_INTERVAL)
     finally:
+        emit("auth.worker.stopping", service="auth")
         stop.set()
-        relay_task.cancel()
-        try:
-            await relay_task
-        except asyncio.CancelledError:
-            pass
+        done, pending = await asyncio.wait({relay_task}, timeout=10.0)
+        if pending:
+            relay_task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+        await asyncio.gather(*done, return_exceptions=True)
         await stop_worker(child)
+        producer.close()
+        emit("auth.worker.stopped", service="auth", force_cancelled=len(pending))
 
 
 if __name__ == "__main__":

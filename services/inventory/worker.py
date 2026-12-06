@@ -154,7 +154,7 @@ async def _flash_stream_and_local_outbox_loop(
                         )
                         consumers[key] = consumer
                     try:
-                        processed = await consumer.poll(count=32)
+                        processed = await consumer.poll(count=32, stop=stop)
                         if processed > 0:
                             did_work = True
                     except (ActivityPaused, FlashUnavailable, RedisError) as err:
@@ -255,15 +255,20 @@ async def run_worker() -> None:
         emit("inventory.worker.started", service="inventory", rabbitmq=bool(s.RABBITMQ_URL))
         await stop.wait()
     finally:
+        emit("inventory.worker.stopping", service="inventory")
         alive.set(0)
         stop.set()
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        done, pending = await asyncio.wait(tasks, timeout=10.0)
+        if pending:
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+        await asyncio.gather(*done, return_exceptions=True)
         await flash_sync_redis.aclose()
         if rmq_publisher is not None:
             await rmq_publisher.close()
         await engine.dispose()
+        emit("inventory.worker.stopped", service="inventory", force_cancelled=len(pending))
 
 
 if __name__ == "__main__":

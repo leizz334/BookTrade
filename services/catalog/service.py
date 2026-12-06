@@ -220,7 +220,9 @@ class BookService:
             resp = await trade_client.post(
                 f"/internal/v1/catalog-barriers/books/{book_uid}/delete-check",
                 json_body={"catalog_version": catalog_version},
-                timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.5),
+                timeout=TimeoutProfile(connect=0.3, read=1.5, write=0.5, pool=0.4, total=2.2),
+                idempotent=True,
+                retries=1,
             )
         except InternalClientError:
             emit("catalog.delete_barrier.unavailable", service="catalog", book_uid=book_uid, catalog_version=catalog_version)

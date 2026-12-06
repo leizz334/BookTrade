@@ -22,6 +22,7 @@ x-auth-base: &auth-base
     DB_POOL_SIZE: "4"
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
+    MALLOC_ARENA_MAX: "2"
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     MAIL_SERVER: ${MAIL_SERVER:-127.0.0.1}
@@ -61,6 +62,7 @@ x-catalog-base: &catalog-base
     DB_POOL_SIZE: "4"
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
+    MALLOC_ARENA_MAX: "2"
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","auth-api","catalog-api","inventory-api","order-api"]'
@@ -87,6 +89,7 @@ x-inventory-base: &inventory-base
     DB_POOL_SIZE: "4"
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
+    MALLOC_ARENA_MAX: "2"
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","auth-api","catalog-api","inventory-api","order-api"]'
@@ -114,6 +117,7 @@ x-order-base: &order-base
     DB_POOL_SIZE: "4"
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
+    MALLOC_ARENA_MAX: "2"
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","auth-api","catalog-api","inventory-api","order-api"]'

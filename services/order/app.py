@@ -11,6 +11,7 @@ from redis.asyncio import Redis
 from bt_common.errors import register_common_errors
 from bt_common.health import create_health_router
 from bt_common.http_client import InternalHTTPClient, TimeoutProfile
+from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import register_common_middleware
 
 from .auth import get_critical_redis
@@ -40,10 +41,13 @@ def create_app(*, inventory_client: InternalHTTPClient | None = None) -> FastAPI
                 connect=settings.RESERVATION_RPC_CONNECT_TIMEOUT,
                 read=settings.RESERVATION_RPC_READ_TIMEOUT,
                 write=0.5,
-                pool=0.5,
+                pool=0.4,
+                total=2.0,
             ),
-            max_connections=24,
-            max_keepalive_connections=12,
+            max_connections=20,
+            max_keepalive_connections=10,
+            circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+            bulkhead=BulkheadConfig(max_concurrent=16, acquire_timeout=0.05),
         )
         app.state.inventory_client = inv_client
         try:
