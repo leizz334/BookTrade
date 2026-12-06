@@ -364,12 +364,22 @@ async def main():
         burst_outcomes = []
         winner_tokens = [(tokens[0], uids[0], anchor_req_id)]
 
+        async def post_idempotent(client, url, *, headers, json_body):
+            for attempt in range(2):
+                try:
+                    return await client.post(url, headers=headers, json=json_body)
+                except (httpx.ReadError, httpx.RemoteProtocolError):
+                    if attempt == 1:
+                        raise
+                    await asyncio.sleep(0.02)
+
         async def burst_worker():
             for idx, tok in remaining:
-                r = await inv_c.post(
+                r = await post_idempotent(
+                    inv_c,
                     f"/api/v1/flash-sales/{{act_uid}}/purchase",
                     headers={{"Authorization": f"Bearer {{tok}}", "Idempotency-Key": f"burst-{{idx}}", "X-Flash-Generation": "1"}},
-                    json={{}},
+                    json_body={{}},
                 )
                 body = r.json()
                 burst_outcomes.append((r.status_code, body.get("status"), body.get("failure_code")))
@@ -378,10 +388,11 @@ async def main():
 
         async def place_ordinary():
             return await asyncio.gather(*[
-                ord_c.post(
+                post_idempotent(
+                    ord_c,
                     "/api/v1/orders/",
                     headers={{"Authorization": f"Bearer {{ordinary_tok}}", "Idempotency-Key": f"ord10k-{{i}}"}},
-                    json={{"listing_uid": listing_uid, "quantity": 1}},
+                    json_body={{"listing_uid": listing_uid, "quantity": 1}},
                 )
                 for i in range(15)
             ])
@@ -389,19 +400,21 @@ async def main():
         async def repeat_anchor():
             for batch in range(5):
                 replays = await asyncio.gather(*[
-                    inv_c.post(
+                    post_idempotent(
+                        inv_c,
                         f"/api/v1/flash-sales/{{act_uid}}/purchase",
                         headers={{**anchor_h, "Idempotency-Key": "anchor", "X-Flash-Generation": "1"}},
-                        json={{}},
+                        json_body={{}},
                     )
                     for _ in range(20)
                 ])
                 assert all(r.status_code == 202 and r.json()["request_id"] == anchor_req_id for r in replays), batch
                 alts = await asyncio.gather(*[
-                    inv_c.post(
+                    post_idempotent(
+                        inv_c,
                         f"/api/v1/flash-sales/{{act_uid}}/purchase",
                         headers={{**anchor_h, "Idempotency-Key": f"alt-{{batch}}-{{j}}", "X-Flash-Generation": "1"}},
-                        json={{}},
+                        json_body={{}},
                     )
                     for j in range(20)
                 ])

@@ -424,5 +424,18 @@ def test_zero_auth_rpc_when_auth_stopped_and_redis_critical_fail_closed():
                     break
                 time.sleep(0.5)
             assert recovered, "Auth/downstream did not recover after redis-critical restart"
+
+            # Wait for auth-worker health probe to return healthy so subsequent suite tests see a clean stack
+            worker_healthy = False
+            for _ in range(70):
+                st = _run(
+                    [*WSL, "docker", "inspect", "-f", "{{.State.Health.Status}}", "booktrade-bt3-auth-worker-1"],
+                    check=False,
+                ).stdout.strip()
+                if st == "healthy":
+                    worker_healthy = True
+                    break
+                time.sleep(0.5)
+            assert worker_healthy, "auth-worker did not recover healthy status after redis-critical restart"
         finally:
             _cleanup_users(*created_uids)

@@ -8,12 +8,12 @@ from hmac import digest
 from ipaddress import IPv6Address, ip_address
 from pathlib import Path
 from time import time
-from typing import Any, Literal
+from typing import Any
 import uuid
 
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from fastapi import Request
-from itsdangerous import BadData, URLSafeTimedSerializer
+from itsdangerous import BadData
 import jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel, ValidationError
@@ -30,11 +30,15 @@ from bt_common.errors import (
 
 from .config import RateLimitRule, get_settings
 from .models import AuthUser
-from .security_sync import sync_user_security_state_redis
+from .security_sync import (
+    EMAIL_TOKEN_TTL,
+    EmailTokenPurpose,
+    create_email_token as create_email_token,
+    email_token_serializer,
+    sync_user_security_state_redis,
+)
 
 passwd_context = CryptContext(schemes=["bcrypt"])
-EmailTokenPurpose = Literal["verify", "reset"]
-EMAIL_TOKEN_TTL = {"verify": 24 * 60 * 60, "reset": 30 * 60}
 
 COUNT_REQUEST_LUA = """
 local window = tonumber(ARGV[3])
@@ -217,14 +221,6 @@ async def sync_user_security_state(
         redis_client=redis_client or get_redis(),
         strict=strict,
     )
-
-
-def email_token_serializer(purpose: EmailTokenPurpose) -> URLSafeTimedSerializer:
-    return URLSafeTimedSerializer(get_settings().EMAIL_TOKEN_SECRET, salt=f"booktrade.email.{purpose}")
-
-
-def create_email_token(user_uid: uuid.UUID, purpose: EmailTokenPurpose) -> str:
-    return email_token_serializer(purpose).dumps(str(user_uid))
 
 
 def decode_email_token(token: str, purpose: EmailTokenPurpose) -> uuid.UUID:

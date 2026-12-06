@@ -709,7 +709,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "2620b66f577738d82b3d44f4b7c07a41d9aa3d1e",
       "verification": "libs/bt_common/tracing.py (fail-open OTLP/HTTP OpenTelemetry SDK, W3C traceparent propagation + FOLLOWS_FROM Span Links, sensitive-key scrubbing) + FastAPI/HTTPX/RabbitMQ Outbox+Inbox/Redis Stream/Order Saga span wiring + low-cardinality Prometheus metrics separating HTTP 202 flash admission (bt3_flash_admissions_total) from authoritative PG order creation (bt3_orders_created_total) & E2E latency (bt3_order_e2e_seconds) + worker backlog/RabbitMQ queue & DLQ/conservation gauges across all 4 services + on-demand --profile observability stack (otel-collector 160m/15.7 MiB, jaeger 224m/9.5 MiB, prometheus 256m/27.7 MiB, grafana 256m/154.4 MiB = 207.3 MiB / 896 MiB total) + 11 Prometheus alert rules + 10-panel Grafana dashboard (booktrade-bt3-ops) verified: tests/bt3/test_m5_t2_observability.py 2/2 passed (24.34s: real Jaeger end-to-end traces for ordinary order 3 spans, Payment Pivot + async commit 5 spans w/ FOLLOWS_FROM links, cancel compensation 5 spans, and cross-service flash order 6 spans w/ Redis Stream link; 9/9 Prometheus targets UP, zero high-cardinality labels/UUIDs, zero secret leaks, Grafana datasources & 10-panel dashboard verified, OTel Collector/Jaeger stop fail-open <3s order creation verified). Ruff, validate_release, release_check passed."
     },
     {
@@ -719,9 +719,10 @@
       "depends_on": [
         "BT3-M5-T2"
       ],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "tests/bt3/test_m5_t3_fault_matrix_and_stability.py (8-drill four-service fault matrix: Auth outage 2.09s recovery w/ 0 Auth RPC; redis-cache 4.25s + Catalog 2.09s outage w/ gateway_only readiness isolation; Inventory 2.02s outage w/ 202 Saga recovery & DELETING barrier heal; Order 2.05s outage; RabbitMQ 7.28s outage during Payment Pivot -> 10.20s settlement convergence + poison DLQ verify/drain; redis-critical fail-closed 503 -> 1.05s services & 0.47s auth-worker recovery; PostgreSQL SPOF restart 5.44s auto-recovery; stale projection v1 rejection, 4-way pay/cancel race single winner, spoofed X-Internal-* & RBAC 403) + 2 real production resilience fixes surfaced by drills (libs/bt_common/messaging.py persistent QueueIterator + stop_watcher eliminating 0.5s reconnect churn & cutting RabbitMQ idle CPU 31.5%->0.21%; hardened export_rabbitmq_queue_metrics + 4 worker loops + pool_pre_ping=True preventing silent relay loop death on broker/DB restart) + auth-worker stdlib EmailMessage/aiosmtplib & lazy OTel SDK import keeping RSS at 165.4 MiB / 224 MiB (73.82%) post-20m regression. Full unbroken tests/bt3/ 48 passed, 6 skipped, 0 failed (1197.70s / 19m 57s); live projections_cli & order.reconcile_cli both ok=true (0 diffs), RabbitMQ 5 queues + 5 DLQs=0, Prometheus 9/9 UP & 11/11 alerts inactive, observability profile stopped returning to 13 default healthy containers (956.88 MiB / 2240 MiB = 42.7%, PG app conns 13/44/150), 5 Alembic offline SQL chains, 18 monolith non-DB unit tests, frontend typecheck/lint/39 Vitest/build, Ruff, validate_release, release_check --history all green. See docs/reports/bt3/BT3-M5-closeout-report.md."
     },
     {
       "id": "BT3-M6-T1",

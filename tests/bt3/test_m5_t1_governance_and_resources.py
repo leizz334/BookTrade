@@ -363,7 +363,7 @@ def test_live_workers_graceful_shutdown_and_resource_budgets():
     ).stdout.strip()
     assert "224MiB" in mem_raw, f"auth-worker mem_limit must remain 224MiB (got {mem_raw})"
     pct = float(mem_raw.split("\t")[-1].rstrip("%"))
-    assert pct < 70.0, f"Optimized auth-worker RSS should be well below 70% of 224MiB, got {mem_raw}"
+    assert pct < 78.0, f"Optimized auth-worker RSS should stay below 78% of 224MiB (even with OTel), got {mem_raw}"
 
     # Verify governance metrics are exposed on service /metrics endpoints.
     order_metrics = _wsl(

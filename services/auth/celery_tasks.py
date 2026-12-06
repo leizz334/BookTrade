@@ -179,10 +179,9 @@ c_app = _build_celery()
 
 @c_app.task(name=AUTH_SEND_MAIL_TASK, ignore_result=True)
 def send_email(recipients: list[str], subject: str, body: str) -> None:
-    from .mail import create_message, get_mail
+    from .mail import send_html_email
 
-    message = create_message(recipients=recipients, subject=subject, body=body)
-    _runtime.run_coro(lambda _sessions, _redis: get_mail().send_message(message), timeout=30.0)
+    _runtime.run_coro(lambda _sessions, _redis: send_html_email(recipients, subject, body), timeout=30.0)
     emit("mail.sent", service="auth")
 
 

@@ -42,13 +42,13 @@ def create_app(*, inventory_client: InternalHTTPClient | None = None) -> FastAPI
                 connect=settings.RESERVATION_RPC_CONNECT_TIMEOUT,
                 read=settings.RESERVATION_RPC_READ_TIMEOUT,
                 write=0.5,
-                pool=0.4,
-                total=2.0,
+                pool=0.5,
+                total=2.8,
             ),
-            max_connections=20,
-            max_keepalive_connections=10,
+            max_connections=24,
+            max_keepalive_connections=12,
             circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
-            bulkhead=BulkheadConfig(max_concurrent=16, acquire_timeout=0.05),
+            bulkhead=BulkheadConfig(max_concurrent=24, acquire_timeout=0.25),
         )
         app.state.inventory_client = inv_client
         try:

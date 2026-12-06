@@ -970,20 +970,24 @@ class TransactionalInboxConsumer:
                     consumer=self._consumer_name,
                     queue=self._queue_name,
                 )
-                async with queue.iterator(timeout=0.5) as queue_iter:
-                    while not stop.is_set():
+                async with queue.iterator() as queue_iter:
+                    async def _close_on_stop() -> None:
+                        await stop.wait()
                         try:
-                            message = await queue_iter.__anext__()
-                        except (TimeoutError, asyncio.TimeoutError):
-                            if conn.is_closed or consume_ch.is_closed:
+                            await queue_iter.close()
+                        except Exception:
+                            pass
+
+                    stop_watcher = asyncio.create_task(_close_on_stop())
+                    try:
+                        async for message in queue_iter:
+                            # Complete processing & ACK of this already-pulled message even if stop arrives mid-flight.
+                            await self.process_incoming(message, retry_channel=retry_ch)
+                            if stop.is_set():
                                 break
-                            continue
-                        except StopAsyncIteration:
-                            break
-                        # Complete processing & ACK of this already-pulled message even if stop arrives mid-flight.
-                        await self.process_incoming(message, retry_channel=retry_ch)
-                        if stop.is_set():
-                            break
+                    finally:
+                        stop_watcher.cancel()
+                        await asyncio.gather(stop_watcher, return_exceptions=True)
                 if stop.is_set():
                     emit(
                         "inbox.consumer.stopped",
@@ -991,6 +995,13 @@ class TransactionalInboxConsumer:
                         consumer=self._consumer_name,
                         queue=self._queue_name,
                     )
+                else:
+                    # Broker or channel closed cleanly; brief pause before reconnect to avoid tight spin.
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=backoff)
+                    except TimeoutError:
+                        pass
+                    backoff = min(10.0, backoff * 2)
             except asyncio.CancelledError:
                 raise
             except Exception as err:
@@ -1048,29 +1059,42 @@ async def export_rabbitmq_queue_metrics(
 ) -> dict[str, int]:
     """Passive-declare BT3 queues once per scan to update low-cardinality queue/DLQ Prometheus gauges."""
     depths: dict[str, int] = {}
-    conn = await aio_pika.connect(amqp_url, timeout=3.0)
-    try:
-        ch = await conn.channel(publisher_confirms=False)
-        for q_name in active_queues:
-            try:
-                q = await ch.declare_queue(q_name, passive=True)
-                cnt = int(q.declaration_result.message_count or 0)
-            except AMQPError:
-                cnt = 0
-                ch = await conn.channel(publisher_confirms=False)
-            BT3_RABBITMQ_QUEUE_MESSAGES.labels(q_name).set(cnt)
-            depths[q_name] = cnt
-        for q_name in dlq_queues:
-            try:
-                q = await ch.declare_queue(q_name, passive=True)
-                cnt = int(q.declaration_result.message_count or 0)
-            except AMQPError:
-                cnt = 0
-                ch = await conn.channel(publisher_confirms=False)
-            BT3_RABBITMQ_DLQ_MESSAGES.labels(q_name).set(cnt)
-            depths[q_name] = cnt
-    finally:
-        await conn.close()
+    async with asyncio.timeout(5.0):
+        conn = await aio_pika.connect(amqp_url, timeout=3.0)
+        try:
+            ch = await conn.channel(publisher_confirms=False)
+            for q_name in active_queues:
+                if conn.is_closed:
+                    break
+                try:
+                    q = await ch.declare_queue(q_name, passive=True)
+                    cnt = int(q.declaration_result.message_count or 0)
+                except AMQPError:
+                    if conn.is_closed:
+                        break
+                    cnt = 0
+                    ch = await conn.channel(publisher_confirms=False)
+                BT3_RABBITMQ_QUEUE_MESSAGES.labels(q_name).set(cnt)
+                depths[q_name] = cnt
+            for q_name in dlq_queues:
+                if conn.is_closed:
+                    break
+                try:
+                    q = await ch.declare_queue(q_name, passive=True)
+                    cnt = int(q.declaration_result.message_count or 0)
+                except AMQPError:
+                    if conn.is_closed:
+                        break
+                    cnt = 0
+                    ch = await conn.channel(publisher_confirms=False)
+                BT3_RABBITMQ_DLQ_MESSAGES.labels(q_name).set(cnt)
+                depths[q_name] = cnt
+        finally:
+            if not conn.is_closed:
+                try:
+                    await conn.close()
+                except Exception:
+                    pass
     return depths
 
 

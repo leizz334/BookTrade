@@ -7,12 +7,25 @@ processes (supervisor & Celery worker) do not pay ~30 MiB of web/crypto RSS just
 from __future__ import annotations
 
 import asyncio
+from typing import Literal
 import uuid
 
+from itsdangerous import URLSafeTimedSerializer
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from .config import get_settings
+
+EmailTokenPurpose = Literal["verify", "reset"]
+EMAIL_TOKEN_TTL = {"verify": 24 * 60 * 60, "reset": 30 * 60}
+
+
+def email_token_serializer(purpose: EmailTokenPurpose) -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(get_settings().EMAIL_TOKEN_SECRET, salt=f"booktrade.email.{purpose}")
+
+
+def create_email_token(user_uid: uuid.UUID, purpose: EmailTokenPurpose) -> str:
+    return email_token_serializer(purpose).dumps(str(user_uid))
 
 # Monotonic user_ver & disabled flag synchronization script: never regresses security_version.
 SYNC_USER_SECURITY_LUA = """

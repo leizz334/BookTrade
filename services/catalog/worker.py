@@ -16,7 +16,6 @@ import time
 
 from prometheus_client import Gauge, start_http_server
 from sqlalchemy import func, select
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bt_common.http_client import BARRIER_RPC_TIMEOUT, InternalHTTPClient
@@ -58,6 +57,7 @@ async def run_worker() -> None:
     engine = create_async_engine(
         s.DATABASE_URL,
         hide_parameters=True,
+        pool_pre_ping=True,
         pool_size=2,
         max_overflow=1,
         pool_timeout=2.0,
@@ -117,7 +117,9 @@ async def run_worker() -> None:
                             )
                         ).scalar_one()
                     deleting_stuck.set(int(cnt or 0))
-            except (SQLAlchemyError, OSError) as err:
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:
                 logger.warning("Catalog worker pass failed: %s", type(err).__name__)
             if not did_work:
                 await _wait_or_stop(stop, min(0.5, s.WORKER_POLL_INTERVAL_SECONDS))

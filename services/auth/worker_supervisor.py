@@ -24,7 +24,6 @@ from kombu.exceptions import OperationalError
 from prometheus_client import Counter, Gauge, start_http_server
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher, scan_outbox_backlog
@@ -191,7 +190,14 @@ async def probe(redis: Redis, producer: _CeleryProducer, stop: asyncio.Event, re
 
 async def outbox_relay_loop(producer: _CeleryProducer, stop: asyncio.Event) -> None:
     s = get_settings()
-    engine = create_async_engine(s.DATABASE_URL, hide_parameters=True, pool_size=1, max_overflow=0, pool_timeout=2)
+    engine = create_async_engine(
+        s.DATABASE_URL,
+        hide_parameters=True,
+        pool_pre_ping=True,
+        pool_size=1,
+        max_overflow=0,
+        pool_timeout=2,
+    )
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     rmq_publisher = RabbitMQPublisher(s.RABBITMQ_URL) if s.RABBITMQ_URL else None
     rmq_relay = (
@@ -225,7 +231,9 @@ async def outbox_relay_loop(producer: _CeleryProducer, stop: asyncio.Event) -> N
                 if now - last_backlog_scan >= 10.0:
                     last_backlog_scan = now
                     await scan_outbox_backlog(sessions, AuthOutboxEvent, service_name="auth")
-            except (SQLAlchemyError, OSError) as err:
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:
                 logger.warning("Auth outbox relay pass failed: %s", type(err).__name__)
             if not did_work:
                 await wait_or_stop(stop, 0.25)

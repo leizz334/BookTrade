@@ -613,6 +613,29 @@ async def main():
             await session.execute(delete(Order).where(Order.uid == order_uid))
             await session.execute(delete(OrderInboxMessage).where(OrderInboxMessage.consumer == consumer_name))
             await session.execute(delete(OrderOutboxEvent).where(OrderOutboxEvent.payload["aggregate_id"].astext == str(order_uid)))
+        # If live order-worker relayed the synthetic flash.order_created.v1 before SQL cleanup,
+        # remove ONLY this test's synthetic message from bt3.inventory.flash_replies.dlq so DLQ alerts stay clean.
+        await asyncio.sleep(0.6)
+        try:
+            c_dlq = await aio_pika.connect(amqp_url, timeout=3.0)
+            try:
+                ch_dlq = await c_dlq.channel()
+                dlq = await ch_dlq.declare_queue("bt3.inventory.flash_replies.dlq", passive=True)
+                requeue_later = []
+                for _ in range(20):
+                    dm = await dlq.get(no_ack=False, fail=False)
+                    if dm is None:
+                        break
+                    if str(order_uid).encode() in dm.body:
+                        await dm.ack()
+                    else:
+                        requeue_later.append(dm)
+                for dm in requeue_later:
+                    await dm.nack(requeue=True)
+            finally:
+                await c_dlq.close()
+        except Exception:
+            pass
         await engine.dispose()
 
 asyncio.run(main())

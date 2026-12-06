@@ -20,11 +20,9 @@ import signal
 import time
 from uuid import UUID
 
-from aio_pika.exceptions import AMQPError
 from prometheus_client import Gauge, start_http_server
 from redis.exceptions import RedisError
 from sqlalchemy import func, select
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bt_common.messaging import (
@@ -122,7 +120,9 @@ async def _relay_and_audit_loop(
                 if s.RABBITMQ_URL:
                     try:
                         await export_rabbitmq_queue_metrics(s.RABBITMQ_URL)
-                    except (AMQPError, OSError, TimeoutError) as mq_err:
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as mq_err:
                         logger.warning("RabbitMQ queue metrics scan deferred: %s", type(mq_err).__name__)
             if now - last_stale_scan >= 30.0:
                 last_stale_scan = now
@@ -146,7 +146,9 @@ async def _relay_and_audit_loop(
                     emit("inventory.reservations.stale_alert", service="inventory", count=len(stale))
                 if diffs > 0:
                     emit("inventory.conservation.mismatch_alert", service="inventory", discrepancies=diffs)
-        except (SQLAlchemyError, OSError) as err:
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:
             logger.warning("Inventory relay/audit pass failed: %s", type(err).__name__)
         if not did_work:
             await _wait_or_stop(stop, min(0.2, s.WORKER_POLL_INTERVAL_SECONDS))
@@ -210,7 +212,9 @@ async def _flash_stream_and_local_outbox_loop(
                             gen,
                             type(err).__name__,
                         )
-            except (SQLAlchemyError, OSError, RedisError) as err:
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:
                 logger.warning("Inventory flash loop pass failed: %s", type(err).__name__)
             if not did_work:
                 await _wait_or_stop(stop, min(0.25, s.WORKER_POLL_INTERVAL_SECONDS))
@@ -225,6 +229,7 @@ async def run_worker() -> None:
     engine = create_async_engine(
         s.DATABASE_URL,
         hide_parameters=True,
+        pool_pre_ping=True,
         pool_size=s.DB_POOL_SIZE,
         max_overflow=s.DB_MAX_OVERFLOW,
         pool_timeout=s.DB_POOL_TIMEOUT_SECONDS,

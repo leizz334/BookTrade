@@ -79,8 +79,8 @@ def queue_user_upserted(session: AsyncSession, user: AuthUser) -> UUID:
 
 
 async def deliver_verification(sessions: Sessions, payload: dict) -> None:
-    from .mail import create_message, email_link, get_mail
-    from .security import create_email_token
+    from .mail import email_link, send_html_email
+    from .security_sync import create_email_token
 
     uid = UUID(payload["user_uid"])
     async with sessions() as session:
@@ -91,9 +91,7 @@ async def deliver_verification(sessions: Sessions, payload: dict) -> None:
     if email is None:
         return
     link = email_link("verify", create_email_token(uid, "verify"))
-    await get_mail().send_message(
-        create_message([email.strip()], "Verify your email", f'<a href="{link}">Verify email</a>')
-    )
+    await send_html_email([email.strip()], "Verify your email", f'<a href="{link}">Verify email</a>')
 
 
 async def deliver_security_sync(

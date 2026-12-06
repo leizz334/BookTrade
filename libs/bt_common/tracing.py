@@ -21,10 +21,6 @@ from typing import Any
 
 from opentelemetry import context as otel_context
 from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Link, Span, SpanKind, Status, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from prometheus_client import Counter
@@ -54,47 +50,8 @@ BT3_OTEL_EXPORT_ERRORS = Counter(
     ("service",),
 )
 
-_provider: TracerProvider | None = None
+_provider: Any | None = None
 _initialized_service: str | None = None
-
-
-class _FailOpenSpanExporter(SpanExporter):
-    """Wraps OTLPSpanExporter so collector downtime never throws or spams logs."""
-
-    def __init__(self, inner: SpanExporter, service_name: str, *, log_interval_seconds: float = 120.0) -> None:
-        self._inner = inner
-        self._service_name = service_name
-        self._log_interval = log_interval_seconds
-        self._last_warn = 0.0
-
-    def export(self, spans) -> SpanExportResult:
-        try:
-            result = self._inner.export(spans)
-            if result != SpanExportResult.SUCCESS:
-                self._record_failure("non_success_export")
-            return SpanExportResult.SUCCESS
-        except Exception as exc:
-            self._record_failure(type(exc).__name__)
-            return SpanExportResult.SUCCESS
-
-    def _record_failure(self, reason: str) -> None:
-        BT3_OTEL_EXPORT_ERRORS.labels(self._service_name).inc()
-        now = time.monotonic()
-        if now - self._last_warn >= self._log_interval:
-            self._last_warn = now
-            logger.warning("OTLP trace export deferred for %s (%s); continuing fail-open", self._service_name, reason)
-
-    def shutdown(self) -> None:
-        try:
-            self._inner.shutdown()
-        except Exception:
-            pass
-
-    def force_flush(self, timeout_millis: int = 1500) -> bool:
-        try:
-            return bool(self._inner.force_flush(timeout_millis))
-        except Exception:
-            return False
 
 
 def init_tracing(
@@ -103,7 +60,7 @@ def init_tracing(
     otlp_endpoint: str | None = None,
     enabled: bool | None = None,
 ) -> trace.Tracer:
-    """Initialize process-wide OpenTelemetry TracerProvider once (idempotent)."""
+    """Initialize process-wide OpenTelemetry TracerProvider once (idempotent, lazy SDK import)."""
     global _provider, _initialized_service
     if _provider is not None:
         return trace.get_tracer(f"booktrade.{service_name}")
@@ -112,6 +69,53 @@ def init_tracing(
     is_enabled = env_enabled if enabled is None else enabled
     if not is_enabled:
         return trace.get_tracer(f"booktrade.{service_name}")
+
+    # Lazy-import SDK & OTLP/HTTP exporter so worker subprocesses that never initialize tracing
+    # (e.g., Auth Celery child process) do not pay ~14 MiB for protobuf/requests/googleapis.
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter, SpanExportResult
+
+    class _FailOpenSpanExporter(SpanExporter):
+        """Wraps OTLPSpanExporter so collector downtime never throws or spams logs."""
+
+        def __init__(self, inner: SpanExporter, svc_name: str, *, log_interval_seconds: float = 120.0) -> None:
+            self._inner = inner
+            self._service_name = svc_name
+            self._log_interval = log_interval_seconds
+            self._last_warn = 0.0
+
+        def export(self, spans) -> SpanExportResult:
+            try:
+                result = self._inner.export(spans)
+                if result != SpanExportResult.SUCCESS:
+                    self._record_failure("non_success_export")
+                return SpanExportResult.SUCCESS
+            except Exception as exc:
+                self._record_failure(type(exc).__name__)
+                return SpanExportResult.SUCCESS
+
+        def _record_failure(self, reason: str) -> None:
+            BT3_OTEL_EXPORT_ERRORS.labels(self._service_name).inc()
+            now = time.monotonic()
+            if now - self._last_warn >= self._log_interval:
+                self._last_warn = now
+                logger.warning(
+                    "OTLP trace export deferred for %s (%s); continuing fail-open", self._service_name, reason
+                )
+
+        def shutdown(self) -> None:
+            try:
+                self._inner.shutdown()
+            except Exception:
+                pass
+
+        def force_flush(self, timeout_millis: int = 1500) -> bool:
+            try:
+                return bool(self._inner.force_flush(timeout_millis))
+            except Exception:
+                return False
 
     # Suppress noisy upstream urllib3 / opentelemetry exporter connection warnings when profile is off.
     logging.getLogger("opentelemetry.exporter.otlp.proto.http.trace_exporter").setLevel(logging.CRITICAL)
@@ -127,12 +131,12 @@ def init_tracing(
     if endpoint:
         exporter = _FailOpenSpanExporter(
             OTLPSpanExporter(endpoint=endpoint, timeout=1.5),
-            service_name=service_name,
+            svc_name=service_name,
         )
         processor = BatchSpanProcessor(
             exporter,
             max_queue_size=512,
-            schedule_delay_millis=1000,
+            schedule_delay_millis=2000,
             max_export_batch_size=128,
             export_timeout_millis=1500,
         )
