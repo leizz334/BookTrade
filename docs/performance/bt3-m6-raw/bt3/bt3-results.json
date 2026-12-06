@@ -1,0 +1,4938 @@
+{
+  "stack": "microservices_bt3",
+  "experiments": {
+    "E1_arch_overhead": {
+      "default_4svc_otel_on": {
+        "trials": [
+          {
+            "trial_id": "bt3-e1-default_4svc_otel_on-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.183,
+            "requests": 665,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 135.99,
+            "p50_ms": 67.0,
+            "p95_ms": 250.0,
+            "p99_ms": 1000.0,
+            "outcomes": {
+              "catalog 200": 256,
+              "detail-hot 200": 190,
+              "market 200": 144,
+              "me 200": 75
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 256,
+                "rps": 52.35,
+                "p50_ms": 78.0,
+                "p95_ms": 260.0,
+                "p99_ms": 1000.0
+              },
+              "detail-hot 200": {
+                "count": 190,
+                "rps": 38.85,
+                "p50_ms": 64.0,
+                "p95_ms": 180.0,
+                "p99_ms": 990.0
+              },
+              "market 200": {
+                "count": 144,
+                "rps": 29.45,
+                "p50_ms": 16.0,
+                "p95_ms": 110.0,
+                "p99_ms": 190.0
+              },
+              "me 200": {
+                "count": 75,
+                "rps": 15.34,
+                "p50_ms": 120.0,
+                "p95_ms": 400.0,
+                "p99_ms": 1000.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 182.17,
+              "total_rss_mib": 955.97,
+              "pg_app_connections": 20,
+              "containers": {
+                "gateway-1": {
+                  "cpu_pct": 3.91,
+                  "rss_mib": 11.15
+                },
+                "auth-api-1": {
+                  "cpu_pct": 22.23,
+                  "rss_mib": 101.03
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 49.88,
+                  "rss_mib": 86.22
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.93,
+                  "rss_mib": 79.8
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 23.04,
+                  "rss_mib": 84.68
+                },
+                "order-worker-1": {
+                  "cpu_pct": 11.75,
+                  "rss_mib": 75.88
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 12.48,
+                  "rss_mib": 77.23
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.6,
+                  "rss_mib": 129.62
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.74,
+                  "rss_mib": 75.69
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 12.76,
+                  "rss_mib": 153.38
+                },
+                "postgres-1": {
+                  "cpu_pct": 20.33,
+                  "rss_mib": 72.75
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.25,
+                  "rss_mib": 4.57
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.27,
+                  "rss_mib": 3.97
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e1-default_4svc_otel_on-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.279,
+            "requests": 581,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 110.1,
+            "p50_ms": 87.0,
+            "p95_ms": 340.0,
+            "p99_ms": 830.0,
+            "outcomes": {
+              "catalog 200": 231,
+              "detail-hot 200": 163,
+              "market 200": 126,
+              "me 200": 61
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 231,
+                "rps": 43.78,
+                "p50_ms": 130.0,
+                "p95_ms": 560.0,
+                "p99_ms": 1000.0
+              },
+              "detail-hot 200": {
+                "count": 163,
+                "rps": 30.89,
+                "p50_ms": 84.0,
+                "p95_ms": 250.0,
+                "p99_ms": 810.0
+              },
+              "market 200": {
+                "count": 126,
+                "rps": 23.88,
+                "p50_ms": 15.0,
+                "p95_ms": 39.0,
+                "p99_ms": 53.0
+              },
+              "me 200": {
+                "count": 61,
+                "rps": 11.56,
+                "p50_ms": 140.0,
+                "p95_ms": 320.0,
+                "p99_ms": 860.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 180.79,
+              "total_rss_mib": 954.44,
+              "pg_app_connections": 20,
+              "containers": {
+                "gateway-1": {
+                  "cpu_pct": 3.62,
+                  "rss_mib": 11.73
+                },
+                "auth-api-1": {
+                  "cpu_pct": 16.73,
+                  "rss_mib": 88.0
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 51.27,
+                  "rss_mib": 87.37
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.7,
+                  "rss_mib": 79.12
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 20.03,
+                  "rss_mib": 84.63
+                },
+                "order-worker-1": {
+                  "cpu_pct": 14.02,
+                  "rss_mib": 76.16
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 13.61,
+                  "rss_mib": 86.83
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.94,
+                  "rss_mib": 128.81
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.29,
+                  "rss_mib": 75.77
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 13.25,
+                  "rss_mib": 153.7
+                },
+                "postgres-1": {
+                  "cpu_pct": 20.47,
+                  "rss_mib": 73.54
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.37,
+                  "rss_mib": 4.56
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.49,
+                  "rss_mib": 4.22
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e1-default_4svc_otel_on-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.823,
+            "requests": 508,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 107.29,
+            "p50_ms": 86.0,
+            "p95_ms": 500.0,
+            "p99_ms": 780.0,
+            "outcomes": {
+              "catalog 200": 207,
+              "detail-hot 200": 137,
+              "market 200": 117,
+              "me 200": 47
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 207,
+                "rps": 43.72,
+                "p50_ms": 120.0,
+                "p95_ms": 630.0,
+                "p99_ms": 780.0
+              },
+              "detail-hot 200": {
+                "count": 137,
+                "rps": 28.94,
+                "p50_ms": 85.0,
+                "p95_ms": 480.0,
+                "p99_ms": 740.0
+              },
+              "market 200": {
+                "count": 117,
+                "rps": 24.71,
+                "p50_ms": 16.0,
+                "p95_ms": 46.0,
+                "p99_ms": 56.0
+              },
+              "me 200": {
+                "count": 47,
+                "rps": 9.93,
+                "p50_ms": 170.0,
+                "p95_ms": 790.0,
+                "p99_ms": 810.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 175.9,
+              "total_rss_mib": 947.64,
+              "pg_app_connections": 20,
+              "containers": {
+                "gateway-1": {
+                  "cpu_pct": 3.4,
+                  "rss_mib": 11.04
+                },
+                "auth-api-1": {
+                  "cpu_pct": 18.39,
+                  "rss_mib": 88.42
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 49.91,
+                  "rss_mib": 87.1
+                },
+                "order-api-1": {
+                  "cpu_pct": 11.57,
+                  "rss_mib": 79.14
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 19.01,
+                  "rss_mib": 84.64
+                },
+                "order-worker-1": {
+                  "cpu_pct": 11.43,
+                  "rss_mib": 76.01
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 14.04,
+                  "rss_mib": 76.94
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.72,
+                  "rss_mib": 129.54
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.62,
+                  "rss_mib": 76.69
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 11.6,
+                  "rss_mib": 154.71
+                },
+                "postgres-1": {
+                  "cpu_pct": 19.63,
+                  "rss_mib": 74.13
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.14,
+                  "rss_mib": 5.3
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.44,
+                  "rss_mib": 3.98
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 110.1,
+            "min": 107.29,
+            "max": 135.99
+          },
+          "p50_ms": {
+            "median": 86.0,
+            "min": 67.0,
+            "max": 87.0
+          },
+          "p95_ms": {
+            "median": 340.0,
+            "min": 250.0,
+            "max": 500.0
+          },
+          "p99_ms": {
+            "median": 830.0,
+            "min": 780.0,
+            "max": 1000.0
+          },
+          "error_rate_pct": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      },
+      "equal_4core_640m_otel_off": {
+        "trials": [
+          {
+            "trial_id": "bt3-e1-equal_4core_640m_otel_off-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.798,
+            "requests": 757,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 145.9,
+            "p50_ms": 59.0,
+            "p95_ms": 270.0,
+            "p99_ms": 700.0,
+            "outcomes": {
+              "catalog 200": 305,
+              "detail-hot 200": 219,
+              "market 200": 160,
+              "me 200": 73
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 305,
+                "rps": 58.78,
+                "p50_ms": 74.0,
+                "p95_ms": 290.0,
+                "p99_ms": 700.0
+              },
+              "detail-hot 200": {
+                "count": 219,
+                "rps": 42.21,
+                "p50_ms": 58.0,
+                "p95_ms": 230.0,
+                "p99_ms": 700.0
+              },
+              "market 200": {
+                "count": 160,
+                "rps": 30.84,
+                "p50_ms": 13.0,
+                "p95_ms": 120.0,
+                "p99_ms": 170.0
+              },
+              "me 200": {
+                "count": 73,
+                "rps": 14.07,
+                "p50_ms": 110.0,
+                "p95_ms": 540.0,
+                "p99_ms": 720.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 182.53,
+              "total_rss_mib": 935.25,
+              "pg_app_connections": 20,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 20.71,
+                  "rss_mib": 94.14
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.73,
+                  "rss_mib": 73.53
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 21.01,
+                  "rss_mib": 78.67
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 51.82,
+                  "rss_mib": 79.46
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.49,
+                  "rss_mib": 11.29
+                },
+                "order-worker-1": {
+                  "cpu_pct": 12.13,
+                  "rss_mib": 76.37
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 12.77,
+                  "rss_mib": 77.09
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.51,
+                  "rss_mib": 133.23
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.77,
+                  "rss_mib": 76.03
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 12.52,
+                  "rss_mib": 153.42
+                },
+                "postgres-1": {
+                  "cpu_pct": 22.72,
+                  "rss_mib": 73.68
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.05,
+                  "rss_mib": 4.07
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.3,
+                  "rss_mib": 4.27
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e1-equal_4core_640m_otel_off-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.862,
+            "requests": 783,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 151.9,
+            "p50_ms": 61.0,
+            "p95_ms": 210.0,
+            "p99_ms": 910.0,
+            "outcomes": {
+              "catalog 200": 331,
+              "detail-hot 200": 228,
+              "market 200": 144,
+              "me 200": 80
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 331,
+                "rps": 64.21,
+                "p50_ms": 77.0,
+                "p95_ms": 250.0,
+                "p99_ms": 930.0
+              },
+              "detail-hot 200": {
+                "count": 228,
+                "rps": 44.23,
+                "p50_ms": 58.0,
+                "p95_ms": 160.0,
+                "p99_ms": 820.0
+              },
+              "market 200": {
+                "count": 144,
+                "rps": 27.94,
+                "p50_ms": 12.0,
+                "p95_ms": 25.0,
+                "p99_ms": 41.0
+              },
+              "me 200": {
+                "count": 80,
+                "rps": 15.52,
+                "p50_ms": 100.0,
+                "p95_ms": 310.0,
+                "p99_ms": 930.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 167.7,
+              "total_rss_mib": 930.88,
+              "pg_app_connections": 20,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 18.1,
+                  "rss_mib": 81.33
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.31,
+                  "rss_mib": 73.57
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 19.61,
+                  "rss_mib": 78.29
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 54.71,
+                  "rss_mib": 79.82
+                },
+                "gateway-1": {
+                  "cpu_pct": 4.11,
+                  "rss_mib": 11.25
+                },
+                "order-worker-1": {
+                  "cpu_pct": 9.57,
+                  "rss_mib": 86.75
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 12.82,
+                  "rss_mib": 77.67
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.57,
+                  "rss_mib": 128.82
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 5.9,
+                  "rss_mib": 76.08
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 8.52,
+                  "rss_mib": 154.68
+                },
+                "postgres-1": {
+                  "cpu_pct": 21.05,
+                  "rss_mib": 73.15
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.11,
+                  "rss_mib": 5.49
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.32,
+                  "rss_mib": 3.98
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e1-equal_4core_640m_otel_off-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.808,
+            "requests": 806,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 160.51,
+            "p50_ms": 47.0,
+            "p95_ms": 270.0,
+            "p99_ms": 810.0,
+            "outcomes": {
+              "catalog 200": 310,
+              "detail-hot 200": 232,
+              "market 200": 181,
+              "me 200": 83
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 310,
+                "rps": 61.74,
+                "p50_ms": 61.0,
+                "p95_ms": 240.0,
+                "p99_ms": 340.0
+              },
+              "detail-hot 200": {
+                "count": 232,
+                "rps": 46.2,
+                "p50_ms": 48.0,
+                "p95_ms": 280.0,
+                "p99_ms": 820.0
+              },
+              "market 200": {
+                "count": 181,
+                "rps": 36.05,
+                "p50_ms": 13.0,
+                "p95_ms": 31.0,
+                "p99_ms": 51.0
+              },
+              "me 200": {
+                "count": 83,
+                "rps": 16.53,
+                "p50_ms": 120.0,
+                "p95_ms": 460.0,
+                "p99_ms": 840.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 172.77,
+              "total_rss_mib": 919.29,
+              "pg_app_connections": 20,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 21.09,
+                  "rss_mib": 81.43
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.72,
+                  "rss_mib": 73.59
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 20.6,
+                  "rss_mib": 78.47
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 50.08,
+                  "rss_mib": 79.41
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.76,
+                  "rss_mib": 11.31
+                },
+                "order-worker-1": {
+                  "cpu_pct": 11.17,
+                  "rss_mib": 76.36
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 11.97,
+                  "rss_mib": 77.16
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.46,
+                  "rss_mib": 128.96
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 8.81,
+                  "rss_mib": 76.37
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 10.27,
+                  "rss_mib": 154.6
+                },
+                "postgres-1": {
+                  "cpu_pct": 20.6,
+                  "rss_mib": 73.06
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.06,
+                  "rss_mib": 4.33
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.18,
+                  "rss_mib": 4.24
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 151.9,
+            "min": 145.9,
+            "max": 160.51
+          },
+          "p50_ms": {
+            "median": 59.0,
+            "min": 47.0,
+            "max": 61.0
+          },
+          "p95_ms": {
+            "median": 270.0,
+            "min": 210.0,
+            "max": 270.0
+          },
+          "p99_ms": {
+            "median": 810.0,
+            "min": 700.0,
+            "max": 910.0
+          },
+          "error_rate_pct": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      },
+      "equal_1core_total_capped": {
+        "trials": [
+          {
+            "trial_id": "bt3-e1-equal_1core_total_capped-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.329,
+            "requests": 153,
+            "failures": 1,
+            "error_rate_pct": 0.6536,
+            "http_rps": 30.17,
+            "p50_ms": 490.0,
+            "p95_ms": 1300.0,
+            "p99_ms": 2000.0,
+            "outcomes": {
+              "catalog 200": 60,
+              "detail-hot 200": 56,
+              "market 200": 24,
+              "me": 1,
+              "me 200": 12
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 60,
+                "rps": 11.83,
+                "p50_ms": 580.0,
+                "p95_ms": 1300.0,
+                "p99_ms": 1900.0
+              },
+              "detail-hot 200": {
+                "count": 56,
+                "rps": 11.04,
+                "p50_ms": 570.0,
+                "p95_ms": 890.0,
+                "p99_ms": 2000.0
+              },
+              "market 200": {
+                "count": 24,
+                "rps": 4.73,
+                "p50_ms": 62.0,
+                "p95_ms": 170.0,
+                "p99_ms": 180.0
+              },
+              "me": {
+                "count": 1,
+                "rps": 0.2,
+                "p50_ms": 2300.0,
+                "p95_ms": 2300.0,
+                "p99_ms": 2300.0
+              },
+              "me 200": {
+                "count": 12,
+                "rps": 2.37,
+                "p50_ms": 650.0,
+                "p95_ms": 1900.0,
+                "p99_ms": 1900.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 96.69,
+              "total_rss_mib": 920.92,
+              "pg_app_connections": 19,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 8.11,
+                  "rss_mib": 81.07
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 10.26,
+                  "rss_mib": 77.53
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 18.05,
+                  "rss_mib": 79.01
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.4,
+                  "rss_mib": 73.53
+                },
+                "gateway-1": {
+                  "cpu_pct": 1.5,
+                  "rss_mib": 12.06
+                },
+                "order-worker-1": {
+                  "cpu_pct": 9.77,
+                  "rss_mib": 76.18
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 10.18,
+                  "rss_mib": 77.14
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.2,
+                  "rss_mib": 129.72
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 8.43,
+                  "rss_mib": 76.09
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 9.4,
+                  "rss_mib": 154.36
+                },
+                "postgres-1": {
+                  "cpu_pct": 9.58,
+                  "rss_mib": 71.98
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.45,
+                  "rss_mib": 8.27
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.36,
+                  "rss_mib": 3.98
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e1-equal_1core_total_capped-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.502,
+            "requests": 148,
+            "failures": 3,
+            "error_rate_pct": 2.027,
+            "http_rps": 29.18,
+            "p50_ms": 370.0,
+            "p95_ms": 1700.0,
+            "p99_ms": 2300.0,
+            "outcomes": {
+              "catalog 200": 50,
+              "detail-hot 200": 38,
+              "market 200": 35,
+              "me": 3,
+              "me 200": 22
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 50,
+                "rps": 9.86,
+                "p50_ms": 430.0,
+                "p95_ms": 1200.0,
+                "p99_ms": 1600.0
+              },
+              "detail-hot 200": {
+                "count": 38,
+                "rps": 7.49,
+                "p50_ms": 370.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1100.0
+              },
+              "market 200": {
+                "count": 35,
+                "rps": 6.9,
+                "p50_ms": 44.0,
+                "p95_ms": 180.0,
+                "p99_ms": 180.0
+              },
+              "me": {
+                "count": 3,
+                "rps": 0.59,
+                "p50_ms": 2200.0,
+                "p95_ms": 2900.0,
+                "p99_ms": 2900.0
+              },
+              "me 200": {
+                "count": 22,
+                "rps": 4.34,
+                "p50_ms": 1200.0,
+                "p95_ms": 2000.0,
+                "p99_ms": 2300.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 132.49,
+              "total_rss_mib": 934.16,
+              "pg_app_connections": 19,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 14.05,
+                  "rss_mib": 81.46
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 12.89,
+                  "rss_mib": 77.78
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 18.69,
+                  "rss_mib": 91.58
+                },
+                "order-api-1": {
+                  "cpu_pct": 9.88,
+                  "rss_mib": 73.55
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.18,
+                  "rss_mib": 11.28
+                },
+                "order-worker-1": {
+                  "cpu_pct": 14.71,
+                  "rss_mib": 76.39
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 15.84,
+                  "rss_mib": 77.25
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.71,
+                  "rss_mib": 129.36
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.39,
+                  "rss_mib": 76.09
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 13.94,
+                  "rss_mib": 154.2
+                },
+                "postgres-1": {
+                  "cpu_pct": 10.94,
+                  "rss_mib": 72.0
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.73,
+                  "rss_mib": 9.24
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.54,
+                  "rss_mib": 3.98
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e1-equal_1core_total_capped-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.246,
+            "requests": 136,
+            "failures": 1,
+            "error_rate_pct": 0.7353,
+            "http_rps": 27.42,
+            "p50_ms": 470.0,
+            "p95_ms": 1600.0,
+            "p99_ms": 1800.0,
+            "outcomes": {
+              "catalog 200": 53,
+              "detail-hot": 1,
+              "detail-hot 200": 35,
+              "market 200": 27,
+              "me 200": 20
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 53,
+                "rps": 10.69,
+                "p50_ms": 660.0,
+                "p95_ms": 1500.0,
+                "p99_ms": 1700.0
+              },
+              "detail-hot": {
+                "count": 1,
+                "rps": 0.2,
+                "p50_ms": 1500.0,
+                "p95_ms": 1500.0,
+                "p99_ms": 1500.0
+              },
+              "detail-hot 200": {
+                "count": 35,
+                "rps": 7.06,
+                "p50_ms": 460.0,
+                "p95_ms": 980.0,
+                "p99_ms": 1300.0
+              },
+              "market 200": {
+                "count": 27,
+                "rps": 5.44,
+                "p50_ms": 14.0,
+                "p95_ms": 150.0,
+                "p99_ms": 870.0
+              },
+              "me 200": {
+                "count": 20,
+                "rps": 4.03,
+                "p50_ms": 980.0,
+                "p95_ms": 1800.0,
+                "p99_ms": 1800.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 108.86,
+              "total_rss_mib": 940.54,
+              "pg_app_connections": 19,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 10.52,
+                  "rss_mib": 81.96
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 10.09,
+                  "rss_mib": 78.36
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 17.86,
+                  "rss_mib": 90.98
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.67,
+                  "rss_mib": 73.56
+                },
+                "gateway-1": {
+                  "cpu_pct": 1.46,
+                  "rss_mib": 11.31
+                },
+                "order-worker-1": {
+                  "cpu_pct": 10.82,
+                  "rss_mib": 75.96
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 12.13,
+                  "rss_mib": 87.18
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.61,
+                  "rss_mib": 129.3
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.63,
+                  "rss_mib": 76.1
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 11.55,
+                  "rss_mib": 154.02
+                },
+                "postgres-1": {
+                  "cpu_pct": 9.81,
+                  "rss_mib": 71.69
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.34,
+                  "rss_mib": 5.09
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.37,
+                  "rss_mib": 5.03
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 29.18,
+            "min": 27.42,
+            "max": 30.17
+          },
+          "p50_ms": {
+            "median": 470.0,
+            "min": 370.0,
+            "max": 490.0
+          },
+          "p95_ms": {
+            "median": 1600.0,
+            "min": 1300.0,
+            "max": 1700.0
+          },
+          "p99_ms": {
+            "median": 2000.0,
+            "min": 1800.0,
+            "max": 2300.0
+          },
+          "error_rate_pct": {
+            "median": 0.74,
+            "min": 0.65,
+            "max": 2.03
+          }
+        }
+      }
+    },
+    "E2_cache_and_origin": {
+      "cache_hit": {
+        "trials": [
+          {
+            "trial_id": "bt3-e2-cache-hit-1",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 7.642,
+            "requests": 1128,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 268.89,
+            "p50_ms": 21.0,
+            "p95_ms": 62.0,
+            "p99_ms": 100.0,
+            "outcomes": {
+              "detail-hot 200": 1128
+            },
+            "by_operation": {
+              "detail-hot 200": {
+                "count": 1128,
+                "rps": 268.89,
+                "p50_ms": 21.0,
+                "p95_ms": 62.0,
+                "p99_ms": 100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 116.33,
+              "total_rss_mib": 915.08,
+              "pg_app_connections": 11,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 9.04,
+                  "rss_mib": 80.39
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.02,
+                  "rss_mib": 86.65
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 31.91,
+                  "rss_mib": 79.22
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 6.19,
+                  "rss_mib": 78.7
+                },
+                "gateway-1": {
+                  "cpu_pct": 4.89,
+                  "rss_mib": 11.27
+                },
+                "order-worker-1": {
+                  "cpu_pct": 11.19,
+                  "rss_mib": 76.37
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 12.64,
+                  "rss_mib": 77.24
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.06,
+                  "rss_mib": 129.07
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 9.78,
+                  "rss_mib": 76.49
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 12.25,
+                  "rss_mib": 154.79
+                },
+                "postgres-1": {
+                  "cpu_pct": 4.61,
+                  "rss_mib": 56.21
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.2,
+                  "rss_mib": 4.56
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.55,
+                  "rss_mib": 4.12
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e2-cache-hit-2",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 7.538,
+            "requests": 1120,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 262.12,
+            "p50_ms": 20.0,
+            "p95_ms": 47.0,
+            "p99_ms": 91.0,
+            "outcomes": {
+              "detail-hot 200": 1120
+            },
+            "by_operation": {
+              "detail-hot 200": {
+                "count": 1120,
+                "rps": 262.12,
+                "p50_ms": 20.0,
+                "p95_ms": 47.0,
+                "p99_ms": 91.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 98.55,
+              "total_rss_mib": 915.35,
+              "pg_app_connections": 11,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 4.0,
+                  "rss_mib": 80.42
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.97,
+                  "rss_mib": 86.21
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 24.53,
+                  "rss_mib": 79.33
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 4.14,
+                  "rss_mib": 78.71
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.84,
+                  "rss_mib": 10.99
+                },
+                "order-worker-1": {
+                  "cpu_pct": 10.88,
+                  "rss_mib": 76.19
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 11.92,
+                  "rss_mib": 77.16
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.42,
+                  "rss_mib": 129.59
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 9.63,
+                  "rss_mib": 76.57
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 11.47,
+                  "rss_mib": 154.37
+                },
+                "postgres-1": {
+                  "cpu_pct": 4.52,
+                  "rss_mib": 56.09
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.98,
+                  "rss_mib": 5.6
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.25,
+                  "rss_mib": 4.12
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e2-cache-hit-3",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 7.519,
+            "requests": 1069,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 252.28,
+            "p50_ms": 18.0,
+            "p95_ms": 81.0,
+            "p99_ms": 91.0,
+            "outcomes": {
+              "detail-hot 200": 1069
+            },
+            "by_operation": {
+              "detail-hot 200": {
+                "count": 1069,
+                "rps": 252.28,
+                "p50_ms": 18.0,
+                "p95_ms": 81.0,
+                "p99_ms": 91.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 102.21,
+              "total_rss_mib": 916.05,
+              "pg_app_connections": 11,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 6.02,
+                  "rss_mib": 80.42
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.37,
+                  "rss_mib": 87.51
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 26.1,
+                  "rss_mib": 79.62
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 4.41,
+                  "rss_mib": 78.72
+                },
+                "gateway-1": {
+                  "cpu_pct": 4.02,
+                  "rss_mib": 11.47
+                },
+                "order-worker-1": {
+                  "cpu_pct": 10.85,
+                  "rss_mib": 76.23
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 11.78,
+                  "rss_mib": 77.48
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.47,
+                  "rss_mib": 129.34
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 9.57,
+                  "rss_mib": 76.39
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 10.7,
+                  "rss_mib": 154.45
+                },
+                "postgres-1": {
+                  "cpu_pct": 4.64,
+                  "rss_mib": 56.0
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.06,
+                  "rss_mib": 4.3
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.22,
+                  "rss_mib": 4.12
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 262.12,
+            "min": 252.28,
+            "max": 268.89
+          },
+          "p50_ms": {
+            "median": 20.0,
+            "min": 18.0,
+            "max": 21.0
+          },
+          "p95_ms": {
+            "median": 62.0,
+            "min": 47.0,
+            "max": 81.0
+          },
+          "p99_ms": {
+            "median": 91.0,
+            "min": 91.0,
+            "max": 100.0
+          }
+        }
+      },
+      "pg_direct": {
+        "trials": [
+          {
+            "trial_id": "bt3-e2-pg-direct-1",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 7.967,
+            "requests": 825,
+            "failures": 85,
+            "error_rate_pct": 10.303,
+            "http_rps": 197.67,
+            "p50_ms": 35.0,
+            "p95_ms": 150.0,
+            "p99_ms": 830.0,
+            "outcomes": {
+              "detail-cold": 85,
+              "detail-cold 200": 740
+            },
+            "by_operation": {
+              "detail-cold": {
+                "count": 85,
+                "rps": 20.37,
+                "p50_ms": 57.0,
+                "p95_ms": 160.0,
+                "p99_ms": 170.0
+              },
+              "detail-cold 200": {
+                "count": 740,
+                "rps": 177.31,
+                "p50_ms": 28.0,
+                "p95_ms": 150.0,
+                "p99_ms": 830.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 132.58,
+              "total_rss_mib": 915.3,
+              "pg_app_connections": 14,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 5.6,
+                  "rss_mib": 85.12
+                },
+                "order-api-1": {
+                  "cpu_pct": 9.08,
+                  "rss_mib": 74.06
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 44.68,
+                  "rss_mib": 80.11
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 5.2,
+                  "rss_mib": 78.72
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.88,
+                  "rss_mib": 11.48
+                },
+                "order-worker-1": {
+                  "cpu_pct": 12.55,
+                  "rss_mib": 76.12
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 13.74,
+                  "rss_mib": 77.68
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.66,
+                  "rss_mib": 129.08
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.58,
+                  "rss_mib": 76.18
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 11.03,
+                  "rss_mib": 154.51
+                },
+                "postgres-1": {
+                  "cpu_pct": 7.99,
+                  "rss_mib": 62.68
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.51,
+                  "rss_mib": 4.79
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 4.08,
+                  "rss_mib": 4.77
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e2-pg-direct-2",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.358,
+            "requests": 882,
+            "failures": 72,
+            "error_rate_pct": 8.1633,
+            "http_rps": 221.55,
+            "p50_ms": 24.0,
+            "p95_ms": 110.0,
+            "p99_ms": 940.0,
+            "outcomes": {
+              "detail-cold": 72,
+              "detail-cold 200": 810
+            },
+            "by_operation": {
+              "detail-cold": {
+                "count": 72,
+                "rps": 18.09,
+                "p50_ms": 61.0,
+                "p95_ms": 92.0,
+                "p99_ms": 140.0
+              },
+              "detail-cold 200": {
+                "count": 810,
+                "rps": 203.46,
+                "p50_ms": 21.0,
+                "p95_ms": 110.0,
+                "p99_ms": 940.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 148.52,
+              "total_rss_mib": 909.71,
+              "pg_app_connections": 14,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 10.86,
+                  "rss_mib": 80.64
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.83,
+                  "rss_mib": 73.61
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 46.47,
+                  "rss_mib": 79.89
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 11.97,
+                  "rss_mib": 79.5
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.85,
+                  "rss_mib": 11.08
+                },
+                "order-worker-1": {
+                  "cpu_pct": 13.66,
+                  "rss_mib": 76.16
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 14.26,
+                  "rss_mib": 77.35
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.61,
+                  "rss_mib": 130.22
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.92,
+                  "rss_mib": 75.97
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 12.77,
+                  "rss_mib": 154.03
+                },
+                "postgres-1": {
+                  "cpu_pct": 7.19,
+                  "rss_mib": 62.12
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.03,
+                  "rss_mib": 4.79
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 4.1,
+                  "rss_mib": 4.35
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e2-pg-direct-3",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 7.804,
+            "requests": 890,
+            "failures": 92,
+            "error_rate_pct": 10.3371,
+            "http_rps": 220.81,
+            "p50_ms": 25.0,
+            "p95_ms": 120.0,
+            "p99_ms": 870.0,
+            "outcomes": {
+              "detail-cold": 92,
+              "detail-cold 200": 798
+            },
+            "by_operation": {
+              "detail-cold": {
+                "count": 92,
+                "rps": 22.83,
+                "p50_ms": 67.0,
+                "p95_ms": 150.0,
+                "p99_ms": 160.0
+              },
+              "detail-cold 200": {
+                "count": 798,
+                "rps": 197.98,
+                "p50_ms": 24.0,
+                "p95_ms": 120.0,
+                "p99_ms": 870.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 124.4,
+              "total_rss_mib": 909.03,
+              "pg_app_connections": 14,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 9.89,
+                  "rss_mib": 80.44
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.65,
+                  "rss_mib": 73.61
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 46.57,
+                  "rss_mib": 79.91
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 9.65,
+                  "rss_mib": 78.96
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.74,
+                  "rss_mib": 11.03
+                },
+                "order-worker-1": {
+                  "cpu_pct": 7.93,
+                  "rss_mib": 76.15
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 8.71,
+                  "rss_mib": 77.44
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.51,
+                  "rss_mib": 129.33
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 6.93,
+                  "rss_mib": 75.97
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 7.44,
+                  "rss_mib": 153.81
+                },
+                "postgres-1": {
+                  "cpu_pct": 7.25,
+                  "rss_mib": 62.41
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.16,
+                  "rss_mib": 4.97
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.97,
+                  "rss_mib": 5.0
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 220.81,
+            "min": 197.67,
+            "max": 221.55
+          },
+          "p50_ms": {
+            "median": 25.0,
+            "min": 24.0,
+            "max": 35.0
+          },
+          "p95_ms": {
+            "median": 120.0,
+            "min": 110.0,
+            "max": 150.0
+          },
+          "p99_ms": {
+            "median": 870.0,
+            "min": 830.0,
+            "max": 940.0
+          }
+        }
+      },
+      "cache_outage_bounded": {
+        "trials": [
+          {
+            "trial_id": "bt3-e2-cache-outage-bounded-1",
+            "users": 24,
+            "duration_s": 5,
+            "elapsed_s": 7.809,
+            "requests": 317,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 83.26,
+            "p50_ms": 210.0,
+            "p95_ms": 950.0,
+            "p99_ms": 1100.0,
+            "outcomes": {
+              "detail-fault-bound 200": 152,
+              "detail-fault-bound 503": 165
+            },
+            "by_operation": {
+              "detail-fault-bound 200": {
+                "count": 152,
+                "rps": 39.92,
+                "p50_ms": 280.0,
+                "p95_ms": 1000.0,
+                "p99_ms": 1100.0
+              },
+              "detail-fault-bound 503": {
+                "count": 165,
+                "rps": 43.34,
+                "p50_ms": 150.0,
+                "p95_ms": 220.0,
+                "p99_ms": 950.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 131.98,
+              "total_rss_mib": 917.09,
+              "pg_app_connections": 14,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 11.45,
+                  "rss_mib": 80.45
+                },
+                "order-api-1": {
+                  "cpu_pct": 7.44,
+                  "rss_mib": 84.35
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 35.35,
+                  "rss_mib": 80.7
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 12.0,
+                  "rss_mib": 78.72
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.61,
+                  "rss_mib": 11.08
+                },
+                "order-worker-1": {
+                  "cpu_pct": 13.14,
+                  "rss_mib": 76.4
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 14.31,
+                  "rss_mib": 77.69
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.98,
+                  "rss_mib": 129.33
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.51,
+                  "rss_mib": 76.23
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 13.17,
+                  "rss_mib": 155.21
+                },
+                "postgres-1": {
+                  "cpu_pct": 7.6,
+                  "rss_mib": 62.63
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.42,
+                  "rss_mib": 4.3
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e2-cache-outage-bounded-2",
+            "users": 24,
+            "duration_s": 5,
+            "elapsed_s": 8.463,
+            "requests": 336,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 83.99,
+            "p50_ms": 220.0,
+            "p95_ms": 1100.0,
+            "p99_ms": 1200.0,
+            "outcomes": {
+              "detail-fault-bound 200": 167,
+              "detail-fault-bound 503": 169
+            },
+            "by_operation": {
+              "detail-fault-bound 200": {
+                "count": 167,
+                "rps": 41.74,
+                "p50_ms": 250.0,
+                "p95_ms": 1000.0,
+                "p99_ms": 1300.0
+              },
+              "detail-fault-bound 503": {
+                "count": 169,
+                "rps": 42.24,
+                "p50_ms": 140.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 130.26,
+              "total_rss_mib": 910.89,
+              "pg_app_connections": 14,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 8.88,
+                  "rss_mib": 80.46
+                },
+                "order-api-1": {
+                  "cpu_pct": 10.8,
+                  "rss_mib": 75.01
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 32.21,
+                  "rss_mib": 81.78
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 8.61,
+                  "rss_mib": 78.72
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.57,
+                  "rss_mib": 11.82
+                },
+                "order-worker-1": {
+                  "cpu_pct": 15.05,
+                  "rss_mib": 76.63
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 14.55,
+                  "rss_mib": 77.36
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.73,
+                  "rss_mib": 129.75
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.98,
+                  "rss_mib": 76.44
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 12.9,
+                  "rss_mib": 154.77
+                },
+                "postgres-1": {
+                  "cpu_pct": 7.45,
+                  "rss_mib": 63.66
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.53,
+                  "rss_mib": 4.49
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e2-cache-outage-bounded-3",
+            "users": 24,
+            "duration_s": 5,
+            "elapsed_s": 8.267,
+            "requests": 353,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 82.39,
+            "p50_ms": 240.0,
+            "p95_ms": 860.0,
+            "p99_ms": 1100.0,
+            "outcomes": {
+              "detail-fault-bound 200": 215,
+              "detail-fault-bound 503": 138
+            },
+            "by_operation": {
+              "detail-fault-bound 200": {
+                "count": 215,
+                "rps": 50.18,
+                "p50_ms": 250.0,
+                "p95_ms": 870.0,
+                "p99_ms": 1100.0
+              },
+              "detail-fault-bound 503": {
+                "count": 138,
+                "rps": 32.21,
+                "p50_ms": 140.0,
+                "p95_ms": 850.0,
+                "p99_ms": 860.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 123.64,
+              "total_rss_mib": 906.32,
+              "pg_app_connections": 14,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 4.74,
+                  "rss_mib": 80.46
+                },
+                "order-api-1": {
+                  "cpu_pct": 8.5,
+                  "rss_mib": 73.64
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 37.51,
+                  "rss_mib": 81.81
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 4.95,
+                  "rss_mib": 78.72
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.34,
+                  "rss_mib": 11.32
+                },
+                "order-worker-1": {
+                  "cpu_pct": 13.06,
+                  "rss_mib": 76.46
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 14.91,
+                  "rss_mib": 77.63
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.94,
+                  "rss_mib": 129.35
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 13.17,
+                  "rss_mib": 76.41
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 13.54,
+                  "rss_mib": 154.0
+                },
+                "postgres-1": {
+                  "cpu_pct": 7.25,
+                  "rss_mib": 62.22
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.73,
+                  "rss_mib": 4.3
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 83.26,
+            "min": 82.39,
+            "max": 83.99
+          },
+          "p50_ms": {
+            "median": 220.0,
+            "min": 210.0,
+            "max": 240.0
+          },
+          "p95_ms": {
+            "median": 950.0,
+            "min": 860.0,
+            "max": 1100.0
+          },
+          "p99_ms": {
+            "median": 1100.0,
+            "min": 1100.0,
+            "max": 1200.0
+          }
+        }
+      }
+    },
+    "E3_ordinary_saga": {
+      "sustained_saga_create_and_pay": {
+        "trials": [
+          {
+            "trial_id": "bt3-e3a-sustained-saga-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 10.66,
+            "requests": 172,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 28.38,
+            "p50_ms": 360.0,
+            "p95_ms": 2100.0,
+            "p99_ms": 2300.0,
+            "outcomes": {
+              "order-create 201": 86,
+              "order-pay 200": 86
+            },
+            "by_operation": {
+              "order-create 201": {
+                "count": 86,
+                "rps": 14.19,
+                "p50_ms": 510.0,
+                "p95_ms": 2200.0,
+                "p99_ms": 2400.0
+              },
+              "order-pay 200": {
+                "count": 86,
+                "rps": 14.19,
+                "p50_ms": 250.0,
+                "p95_ms": 410.0,
+                "p99_ms": 2100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 256.02,
+              "total_rss_mib": 941.53,
+              "pg_app_connections": 21,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 13.87,
+                  "rss_mib": 80.47
+                },
+                "order-api-1": {
+                  "cpu_pct": 48.54,
+                  "rss_mib": 78.19
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 9.65,
+                  "rss_mib": 81.47
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 27.63,
+                  "rss_mib": 79.66
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.44,
+                  "rss_mib": 10.8
+                },
+                "order-worker-1": {
+                  "cpu_pct": 33.64,
+                  "rss_mib": 78.01
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 40.22,
+                  "rss_mib": 79.61
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 7.21,
+                  "rss_mib": 130.68
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 14.07,
+                  "rss_mib": 76.18
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 16.24,
+                  "rss_mib": 154.03
+                },
+                "postgres-1": {
+                  "cpu_pct": 36.32,
+                  "rss_mib": 83.64
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.78,
+                  "rss_mib": 4.75
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.41,
+                  "rss_mib": 4.04
+                }
+              }
+            },
+            "settlement_drain_after_window_s": 1.408,
+            "paid_orders": 86,
+            "authoritative_order_tps": 7.13
+          },
+          {
+            "trial_id": "bt3-e3a-sustained-saga-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.719,
+            "requests": 184,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 32.8,
+            "p50_ms": 330.0,
+            "p95_ms": 1500.0,
+            "p99_ms": 2100.0,
+            "outcomes": {
+              "order-create 201": 92,
+              "order-pay 200": 92
+            },
+            "by_operation": {
+              "order-create 201": {
+                "count": 92,
+                "rps": 16.4,
+                "p50_ms": 420.0,
+                "p95_ms": 1600.0,
+                "p99_ms": 2300.0
+              },
+              "order-pay 200": {
+                "count": 92,
+                "rps": 16.4,
+                "p50_ms": 240.0,
+                "p95_ms": 1500.0,
+                "p99_ms": 2000.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 251.62,
+              "total_rss_mib": 942.83,
+              "pg_app_connections": 21,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 12.14,
+                  "rss_mib": 80.92
+                },
+                "order-api-1": {
+                  "cpu_pct": 50.72,
+                  "rss_mib": 78.31
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 11.89,
+                  "rss_mib": 81.44
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 24.1,
+                  "rss_mib": 80.77
+                },
+                "gateway-1": {
+                  "cpu_pct": 1.98,
+                  "rss_mib": 11.1
+                },
+                "order-worker-1": {
+                  "cpu_pct": 33.56,
+                  "rss_mib": 77.97
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 41.49,
+                  "rss_mib": 78.4
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 5.86,
+                  "rss_mib": 130.51
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 14.5,
+                  "rss_mib": 76.35
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 15.95,
+                  "rss_mib": 154.03
+                },
+                "postgres-1": {
+                  "cpu_pct": 34.1,
+                  "rss_mib": 83.56
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.11,
+                  "rss_mib": 5.68
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.22,
+                  "rss_mib": 3.79
+                }
+              }
+            },
+            "settlement_drain_after_window_s": 0.807,
+            "paid_orders": 92,
+            "authoritative_order_tps": 8.74
+          },
+          {
+            "trial_id": "bt3-e3a-sustained-saga-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.607,
+            "requests": 129,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 24.53,
+            "p50_ms": 480.0,
+            "p95_ms": 1500.0,
+            "p99_ms": 1900.0,
+            "outcomes": {
+              "order-create 201": 64,
+              "order-create 202": 1,
+              "order-pay 200": 64
+            },
+            "by_operation": {
+              "order-create 201": {
+                "count": 64,
+                "rps": 12.17,
+                "p50_ms": 750.0,
+                "p95_ms": 1700.0,
+                "p99_ms": 1900.0
+              },
+              "order-create 202": {
+                "count": 1,
+                "rps": 0.19,
+                "p50_ms": 930.0,
+                "p95_ms": 930.0,
+                "p99_ms": 930.0
+              },
+              "order-pay 200": {
+                "count": 64,
+                "rps": 12.17,
+                "p50_ms": 300.0,
+                "p95_ms": 510.0,
+                "p99_ms": 1500.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 235.43,
+              "total_rss_mib": 945.71,
+              "pg_app_connections": 21,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 9.58,
+                  "rss_mib": 80.46
+                },
+                "order-api-1": {
+                  "cpu_pct": 47.21,
+                  "rss_mib": 78.9
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 14.79,
+                  "rss_mib": 82.25
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 20.69,
+                  "rss_mib": 79.77
+                },
+                "gateway-1": {
+                  "cpu_pct": 1.91,
+                  "rss_mib": 11.07
+                },
+                "order-worker-1": {
+                  "cpu_pct": 31.72,
+                  "rss_mib": 79.38
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 39.08,
+                  "rss_mib": 79.77
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 5.14,
+                  "rss_mib": 130.23
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 13.02,
+                  "rss_mib": 76.57
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 14.73,
+                  "rss_mib": 154.83
+                },
+                "postgres-1": {
+                  "cpu_pct": 32.15,
+                  "rss_mib": 83.95
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.87,
+                  "rss_mib": 4.74
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.54,
+                  "rss_mib": 3.79
+                }
+              }
+            },
+            "settlement_drain_after_window_s": 0.783,
+            "paid_orders": 64,
+            "authoritative_order_tps": 6.16
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 28.38,
+            "min": 24.53,
+            "max": 32.8
+          },
+          "authoritative_order_tps": {
+            "median": 7.13,
+            "min": 6.16,
+            "max": 8.74
+          },
+          "p50_ms": {
+            "median": 360.0,
+            "min": 330.0,
+            "max": 480.0
+          },
+          "p95_ms": {
+            "median": 1500.0,
+            "min": 1500.0,
+            "max": 2100.0
+          },
+          "p99_ms": {
+            "median": 2100.0,
+            "min": 1900.0,
+            "max": 2300.0
+          },
+          "settlement_drain_after_window_s": {
+            "median": 0.81,
+            "min": 0.78,
+            "max": 1.41
+          }
+        }
+      },
+      "finite_stock_100_race_for_10": {
+        "trials": [
+          {
+            "trial_id": "bt3-e3b-finite-race-1",
+            "users": 100,
+            "duration_s": 20,
+            "elapsed_s": 7.155,
+            "requests": 100,
+            "failures": 1,
+            "error_rate_pct": 1.0,
+            "http_rps": 46.06,
+            "p50_ms": 1700.0,
+            "p95_ms": 2100.0,
+            "p99_ms": 2100.0,
+            "outcomes": {
+              "place": 1,
+              "place 201": 10,
+              "place 409": 89
+            },
+            "by_operation": {
+              "place": {
+                "count": 1,
+                "rps": 0.46,
+                "p50_ms": 1300.0,
+                "p95_ms": 1300.0,
+                "p99_ms": 1300.0
+              },
+              "place 201": {
+                "count": 10,
+                "rps": 4.61,
+                "p50_ms": 1100.0,
+                "p95_ms": 1600.0,
+                "p99_ms": 1600.0
+              },
+              "place 409": {
+                "count": 89,
+                "rps": 40.99,
+                "p50_ms": 1800.0,
+                "p95_ms": 2100.0,
+                "p99_ms": 2100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 163.67,
+              "total_rss_mib": 951.09,
+              "pg_app_connections": 21,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 10.31,
+                  "rss_mib": 81.23
+                },
+                "order-api-1": {
+                  "cpu_pct": 37.46,
+                  "rss_mib": 84.36
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 11.74,
+                  "rss_mib": 81.37
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 20.43,
+                  "rss_mib": 80.29
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.62,
+                  "rss_mib": 12.37
+                },
+                "order-worker-1": {
+                  "cpu_pct": 15.64,
+                  "rss_mib": 79.05
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 16.16,
+                  "rss_mib": 78.95
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 2.22,
+                  "rss_mib": 129.83
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.54,
+                  "rss_mib": 76.67
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 14.96,
+                  "rss_mib": 154.02
+                },
+                "postgres-1": {
+                  "cpu_pct": 16.18,
+                  "rss_mib": 84.26
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.9,
+                  "rss_mib": 4.9
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.51,
+                  "rss_mib": 3.79
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e3b-finite-race-2",
+            "users": 100,
+            "duration_s": 20,
+            "elapsed_s": 6.348,
+            "requests": 100,
+            "failures": 99,
+            "error_rate_pct": 99.0,
+            "http_rps": 82.47,
+            "p50_ms": 780.0,
+            "p95_ms": 1100.0,
+            "p99_ms": 1100.0,
+            "outcomes": {
+              "place": 99,
+              "place 201": 1
+            },
+            "by_operation": {
+              "place": {
+                "count": 99,
+                "rps": 81.64,
+                "p50_ms": 770.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1100.0
+              },
+              "place 201": {
+                "count": 1,
+                "rps": 0.82,
+                "p50_ms": 1100.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 126.31,
+              "total_rss_mib": 970.75,
+              "pg_app_connections": 21,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 9.2,
+                  "rss_mib": 91.06
+                },
+                "order-api-1": {
+                  "cpu_pct": 24.07,
+                  "rss_mib": 93.88
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 11.86,
+                  "rss_mib": 81.62
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 6.06,
+                  "rss_mib": 80.24
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.07,
+                  "rss_mib": 11.49
+                },
+                "order-worker-1": {
+                  "cpu_pct": 15.52,
+                  "rss_mib": 79.21
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 14.04,
+                  "rss_mib": 79.05
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 2.33,
+                  "rss_mib": 130.3
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.45,
+                  "rss_mib": 76.45
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 14.1,
+                  "rss_mib": 154.04
+                },
+                "postgres-1": {
+                  "cpu_pct": 8.99,
+                  "rss_mib": 83.88
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.0,
+                  "rss_mib": 4.95
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.62,
+                  "rss_mib": 4.58
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e3b-finite-race-3",
+            "users": 100,
+            "duration_s": 20,
+            "elapsed_s": 6.714,
+            "requests": 100,
+            "failures": 100,
+            "error_rate_pct": 100.0,
+            "http_rps": 84.52,
+            "p50_ms": 770.0,
+            "p95_ms": 1100.0,
+            "p99_ms": 1100.0,
+            "outcomes": {
+              "place": 100
+            },
+            "by_operation": {
+              "place": {
+                "count": 100,
+                "rps": 84.52,
+                "p50_ms": 770.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 120.97,
+              "total_rss_mib": 975.72,
+              "pg_app_connections": 21,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 7.07,
+                  "rss_mib": 80.46
+                },
+                "order-api-1": {
+                  "cpu_pct": 22.55,
+                  "rss_mib": 83.29
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 9.37,
+                  "rss_mib": 92.35
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 5.46,
+                  "rss_mib": 80.24
+                },
+                "gateway-1": {
+                  "cpu_pct": 2.07,
+                  "rss_mib": 12.46
+                },
+                "order-worker-1": {
+                  "cpu_pct": 14.63,
+                  "rss_mib": 79.16
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 15.5,
+                  "rss_mib": 79.48
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 1.88,
+                  "rss_mib": 130.06
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.95,
+                  "rss_mib": 76.97
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 14.98,
+                  "rss_mib": 168.01
+                },
+                "postgres-1": {
+                  "cpu_pct": 9.61,
+                  "rss_mib": 84.67
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.23,
+                  "rss_mib": 4.66
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.67,
+                  "rss_mib": 3.91
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 82.47,
+            "min": 46.06,
+            "max": 84.52
+          },
+          "p50_ms": {
+            "median": 780.0,
+            "min": 770.0,
+            "max": 1700.0
+          },
+          "p95_ms": {
+            "median": 1100.0,
+            "min": 1100.0,
+            "max": 2100.0
+          },
+          "p99_ms": {
+            "median": 1100.0,
+            "min": 1100.0,
+            "max": 2100.0
+          }
+        }
+      },
+      "timeout_202_fallback_and_convergence": {
+        "trials": [
+          {
+            "trial": 1,
+            "requests": 12,
+            "accepted_202": 5,
+            "http_202_window_s": 1.995,
+            "post_unpause_convergence_s": 2.045
+          },
+          {
+            "trial": 2,
+            "requests": 12,
+            "accepted_202": 12,
+            "http_202_window_s": 0.29,
+            "post_unpause_convergence_s": 2.344
+          },
+          {
+            "trial": 3,
+            "requests": 12,
+            "accepted_202": 12,
+            "http_202_window_s": 0.367,
+            "post_unpause_convergence_s": 2.224
+          }
+        ],
+        "summary": {
+          "http_202_window_s": {
+            "median": 0.37,
+            "min": 0.29,
+            "max": 2.0
+          },
+          "post_unpause_convergence_s": {
+            "median": 2.22,
+            "min": 2.04,
+            "max": 2.34
+          }
+        }
+      }
+    },
+    "E4_flash_sales": {
+      "sold_out_1000_buyers_100_quota": {
+        "trials": [
+          {
+            "trial_id": "bt3-e4a-soldout-1",
+            "total_requests": 1000,
+            "quota": 100,
+            "statuses": {
+              "202": 100,
+              "409": 435,
+              "503": 465
+            },
+            "committed_orders": 100,
+            "ingress_seconds": 9.499,
+            "http_rps": 105.28,
+            "admit_202_rps": 10.53,
+            "authoritative_order_tps": 14.46,
+            "http_latency_ms": {
+              "p50": 158.07,
+              "p95": 584.44,
+              "p99": 857.28
+            },
+            "e2e_order_latency_ms": {
+              "p50": 3292.65,
+              "p95": 5573.29,
+              "p99": 5604.39
+            },
+            "auth_internal_rpc_calls": 0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0,
+              "order_pending_difference": 0,
+              "order_paid_difference": 0
+            },
+            "error_rate_pct": 46.5,
+            "resources": {
+              "total_cpu_pct": 317.47,
+              "total_rss_mib": 914.81,
+              "pg_app_connections": 15,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 12.16,
+                  "rss_mib": 80.38
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 10.5,
+                  "rss_mib": 76.58
+                },
+                "order-api-1": {
+                  "cpu_pct": 11.85,
+                  "rss_mib": 75.37
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 77.58,
+                  "rss_mib": 81.83
+                },
+                "gateway-1": {
+                  "cpu_pct": 8.9,
+                  "rss_mib": 12.05
+                },
+                "order-worker-1": {
+                  "cpu_pct": 45.37,
+                  "rss_mib": 77.82
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 65.26,
+                  "rss_mib": 78.9
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 6.71,
+                  "rss_mib": 128.46
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 13.21,
+                  "rss_mib": 75.79
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 14.45,
+                  "rss_mib": 153.46
+                },
+                "postgres-1": {
+                  "cpu_pct": 43.62,
+                  "rss_mib": 64.62
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 5.53,
+                  "rss_mib": 5.67
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.33,
+                  "rss_mib": 3.88
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e4a-soldout-2",
+            "total_requests": 1000,
+            "quota": 100,
+            "statuses": {
+              "202": 100,
+              "409": 415,
+              "503": 485
+            },
+            "committed_orders": 100,
+            "ingress_seconds": 9.725,
+            "http_rps": 102.83,
+            "admit_202_rps": 10.28,
+            "authoritative_order_tps": 12.61,
+            "http_latency_ms": {
+              "p50": 164.0,
+              "p95": 575.13,
+              "p99": 1199.49
+            },
+            "e2e_order_latency_ms": {
+              "p50": 3588.27,
+              "p95": 5810.4,
+              "p99": 6769.35
+            },
+            "auth_internal_rpc_calls": 0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0,
+              "order_pending_difference": 0,
+              "order_paid_difference": 0
+            },
+            "error_rate_pct": 48.5,
+            "resources": {
+              "total_cpu_pct": 337.8,
+              "total_rss_mib": 920.27,
+              "pg_app_connections": 15,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 10.69,
+                  "rss_mib": 80.38
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 10.32,
+                  "rss_mib": 76.59
+                },
+                "order-api-1": {
+                  "cpu_pct": 10.72,
+                  "rss_mib": 75.64
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 79.49,
+                  "rss_mib": 82.39
+                },
+                "gateway-1": {
+                  "cpu_pct": 8.69,
+                  "rss_mib": 11.44
+                },
+                "order-worker-1": {
+                  "cpu_pct": 50.2,
+                  "rss_mib": 78.27
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 68.37,
+                  "rss_mib": 80.04
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 7.19,
+                  "rss_mib": 127.62
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 15.15,
+                  "rss_mib": 76.35
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 16.83,
+                  "rss_mib": 153.54
+                },
+                "postgres-1": {
+                  "cpu_pct": 51.09,
+                  "rss_mib": 67.9
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 5.98,
+                  "rss_mib": 6.23
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.08,
+                  "rss_mib": 3.88
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e4a-soldout-3",
+            "total_requests": 1000,
+            "quota": 100,
+            "statuses": {
+              "202": 100,
+              "409": 523,
+              "503": 377
+            },
+            "committed_orders": 100,
+            "ingress_seconds": 10.762,
+            "http_rps": 92.92,
+            "admit_202_rps": 9.29,
+            "authoritative_order_tps": 16.03,
+            "http_latency_ms": {
+              "p50": 167.57,
+              "p95": 835.13,
+              "p99": 1089.73
+            },
+            "e2e_order_latency_ms": {
+              "p50": 2338.0,
+              "p95": 4621.54,
+              "p99": 4674.24
+            },
+            "auth_internal_rpc_calls": 0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0,
+              "order_pending_difference": 0,
+              "order_paid_difference": 0
+            },
+            "error_rate_pct": 37.7,
+            "resources": {
+              "total_cpu_pct": 292.49,
+              "total_rss_mib": 925.56,
+              "pg_app_connections": 15,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 12.6,
+                  "rss_mib": 80.39
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 8.29,
+                  "rss_mib": 76.59
+                },
+                "order-api-1": {
+                  "cpu_pct": 10.6,
+                  "rss_mib": 75.66
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 74.8,
+                  "rss_mib": 82.68
+                },
+                "gateway-1": {
+                  "cpu_pct": 7.45,
+                  "rss_mib": 11.78
+                },
+                "order-worker-1": {
+                  "cpu_pct": 39.41,
+                  "rss_mib": 78.16
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 55.25,
+                  "rss_mib": 79.25
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 5.13,
+                  "rss_mib": 128.15
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 15.41,
+                  "rss_mib": 76.16
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 15.2,
+                  "rss_mib": 153.82
+                },
+                "postgres-1": {
+                  "cpu_pct": 40.33,
+                  "rss_mib": 72.35
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 5.2,
+                  "rss_mib": 5.65
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.82,
+                  "rss_mib": 4.92
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 102.83,
+            "min": 92.92,
+            "max": 105.28
+          },
+          "admit_202_rps": {
+            "median": 10.28,
+            "min": 9.29,
+            "max": 10.53
+          },
+          "authoritative_order_tps": {
+            "median": 14.46,
+            "min": 12.61,
+            "max": 16.03
+          },
+          "auth_internal_rpc_calls": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      },
+      "sustained_300_buyers_300_quota": {
+        "trials": [
+          {
+            "trial_id": "bt3-e4b-sustained-1",
+            "total_requests": 300,
+            "quota": 300,
+            "statuses": {
+              "202": 158,
+              "503": 142
+            },
+            "committed_orders": 158,
+            "ingress_seconds": 3.388,
+            "http_rps": 88.54,
+            "admit_202_rps": 46.63,
+            "authoritative_order_tps": 17.55,
+            "http_latency_ms": {
+              "p50": 206.1,
+              "p95": 669.74,
+              "p99": 1316.87
+            },
+            "e2e_order_latency_ms": {
+              "p50": 4629.32,
+              "p95": 6122.1,
+              "p99": 7001.4
+            },
+            "auth_internal_rpc_calls": 0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0,
+              "order_pending_difference": 0,
+              "order_paid_difference": 0
+            },
+            "error_rate_pct": 47.3333,
+            "resources": {
+              "total_cpu_pct": 312.91,
+              "total_rss_mib": 937.01,
+              "pg_app_connections": 15,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 10.54,
+                  "rss_mib": 80.4
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 11.55,
+                  "rss_mib": 76.61
+                },
+                "order-api-1": {
+                  "cpu_pct": 10.37,
+                  "rss_mib": 75.67
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 32.74,
+                  "rss_mib": 95.19
+                },
+                "gateway-1": {
+                  "cpu_pct": 3.76,
+                  "rss_mib": 11.12
+                },
+                "order-worker-1": {
+                  "cpu_pct": 58.68,
+                  "rss_mib": 78.75
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 86.27,
+                  "rss_mib": 80.75
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 8.54,
+                  "rss_mib": 128.15
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 13.5,
+                  "rss_mib": 76.24
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 14.06,
+                  "rss_mib": 153.63
+                },
+                "postgres-1": {
+                  "cpu_pct": 54.69,
+                  "rss_mib": 69.58
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 5.03,
+                  "rss_mib": 7.0
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.18,
+                  "rss_mib": 3.92
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e4b-sustained-2",
+            "total_requests": 300,
+            "quota": 300,
+            "statuses": {
+              "202": 139,
+              "503": 161
+            },
+            "committed_orders": 139,
+            "ingress_seconds": 3.236,
+            "http_rps": 92.7,
+            "admit_202_rps": 42.95,
+            "authoritative_order_tps": 18.2,
+            "http_latency_ms": {
+              "p50": 222.59,
+              "p95": 634.02,
+              "p99": 1077.19
+            },
+            "e2e_order_latency_ms": {
+              "p50": 3796.91,
+              "p95": 5097.34,
+              "p99": 5530.38
+            },
+            "auth_internal_rpc_calls": 0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0,
+              "order_pending_difference": 0,
+              "order_paid_difference": 0
+            },
+            "error_rate_pct": 53.6667,
+            "resources": {
+              "total_cpu_pct": 283.44,
+              "total_rss_mib": 936.01,
+              "pg_app_connections": 15,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 11.22,
+                  "rss_mib": 80.43
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 10.98,
+                  "rss_mib": 76.62
+                },
+                "order-api-1": {
+                  "cpu_pct": 11.25,
+                  "rss_mib": 75.67
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 31.53,
+                  "rss_mib": 81.84
+                },
+                "gateway-1": {
+                  "cpu_pct": 4.3,
+                  "rss_mib": 11.04
+                },
+                "order-worker-1": {
+                  "cpu_pct": 50.49,
+                  "rss_mib": 77.84
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 74.95,
+                  "rss_mib": 93.24
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 8.24,
+                  "rss_mib": 128.27
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 10.83,
+                  "rss_mib": 76.79
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 13.81,
+                  "rss_mib": 153.73
+                },
+                "postgres-1": {
+                  "cpu_pct": 48.52,
+                  "rss_mib": 70.42
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 4.8,
+                  "rss_mib": 6.23
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.52,
+                  "rss_mib": 3.89
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "bt3-e4b-sustained-3",
+            "total_requests": 300,
+            "quota": 300,
+            "statuses": {
+              "202": 115,
+              "503": 185
+            },
+            "committed_orders": 115,
+            "ingress_seconds": 3.416,
+            "http_rps": 87.82,
+            "admit_202_rps": 33.67,
+            "authoritative_order_tps": 17.5,
+            "http_latency_ms": {
+              "p50": 203.85,
+              "p95": 725.9,
+              "p99": 896.35
+            },
+            "e2e_order_latency_ms": {
+              "p50": 2703.73,
+              "p95": 4015.4,
+              "p99": 4389.21
+            },
+            "auth_internal_rpc_calls": 0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0,
+              "order_pending_difference": 0,
+              "order_paid_difference": 0
+            },
+            "error_rate_pct": 61.6667,
+            "resources": {
+              "total_cpu_pct": 299.35,
+              "total_rss_mib": 925.72,
+              "pg_app_connections": 15,
+              "containers": {
+                "auth-api-1": {
+                  "cpu_pct": 11.24,
+                  "rss_mib": 80.43
+                },
+                "catalog-api-1": {
+                  "cpu_pct": 6.9,
+                  "rss_mib": 76.63
+                },
+                "order-api-1": {
+                  "cpu_pct": 11.53,
+                  "rss_mib": 75.69
+                },
+                "inventory-api-1": {
+                  "cpu_pct": 34.58,
+                  "rss_mib": 82.34
+                },
+                "gateway-1": {
+                  "cpu_pct": 4.12,
+                  "rss_mib": 10.98
+                },
+                "order-worker-1": {
+                  "cpu_pct": 56.11,
+                  "rss_mib": 78.39
+                },
+                "inventory-worker-1": {
+                  "cpu_pct": 83.04,
+                  "rss_mib": 80.77
+                },
+                "rabbitmq-1": {
+                  "cpu_pct": 7.98,
+                  "rss_mib": 129.19
+                },
+                "catalog-worker-1": {
+                  "cpu_pct": 12.62,
+                  "rss_mib": 76.27
+                },
+                "auth-worker-1": {
+                  "cpu_pct": 12.31,
+                  "rss_mib": 153.68
+                },
+                "postgres-1": {
+                  "cpu_pct": 51.71,
+                  "rss_mib": 71.02
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 4.65,
+                  "rss_mib": 6.2
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.56,
+                  "rss_mib": 4.13
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 88.54,
+            "min": 87.82,
+            "max": 92.7
+          },
+          "admit_202_rps": {
+            "median": 42.95,
+            "min": 33.67,
+            "max": 46.63
+          },
+          "authoritative_order_tps": {
+            "median": 17.55,
+            "min": 17.5,
+            "max": 18.2
+          },
+          "auth_internal_rpc_calls": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "E5_scale_out": {
+      "read_hotspot": {
+        "1x_all_baseline": {
+          "trials": [
+            {
+              "trial_id": "bt3-e5a-1x_all_baseline-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 8.949,
+              "requests": 518,
+              "failures": 14,
+              "error_rate_pct": 2.7027,
+              "http_rps": 117.92,
+              "p50_ms": 120.0,
+              "p95_ms": 690.0,
+              "p99_ms": 850.0,
+              "outcomes": {
+                "catalog 200": 254,
+                "detail-hot": 14,
+                "detail-hot 200": 250
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 254,
+                  "rps": 57.82,
+                  "p50_ms": 130.0,
+                  "p95_ms": 580.0,
+                  "p99_ms": 850.0
+                },
+                "detail-hot": {
+                  "count": 14,
+                  "rps": 3.19,
+                  "p50_ms": 490.0,
+                  "p95_ms": 590.0,
+                  "p99_ms": 590.0
+                },
+                "detail-hot 200": {
+                  "count": 250,
+                  "rps": 56.91,
+                  "p50_ms": 110.0,
+                  "p95_ms": 710.0,
+                  "p99_ms": 860.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 136.32,
+                "total_rss_mib": 940.25,
+                "pg_app_connections": 18,
+                "containers": {
+                  "auth-api-1": {
+                    "cpu_pct": 8.21,
+                    "rss_mib": 80.46
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 45.41,
+                    "rss_mib": 79.78
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 8.32,
+                    "rss_mib": 75.7
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 7.33,
+                    "rss_mib": 83.01
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.73,
+                    "rss_mib": 11.95
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 11.71,
+                    "rss_mib": 78.03
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 12.6,
+                    "rss_mib": 80.32
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.43,
+                    "rss_mib": 129.19
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 9.31,
+                    "rss_mib": 76.07
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 10.7,
+                    "rss_mib": 154.43
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 14.28,
+                    "rss_mib": 80.04
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 1.77,
+                    "rss_mib": 7.12
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.52,
+                    "rss_mib": 4.15
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "bt3-e5a-1x_all_baseline-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 8.726,
+              "requests": 369,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 77.83,
+              "p50_ms": 220.0,
+              "p95_ms": 660.0,
+              "p99_ms": 780.0,
+              "outcomes": {
+                "catalog 200": 174,
+                "detail-hot 200": 195
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 174,
+                  "rps": 36.7,
+                  "p50_ms": 250.0,
+                  "p95_ms": 750.0,
+                  "p99_ms": 950.0
+                },
+                "detail-hot 200": {
+                  "count": 195,
+                  "rps": 41.13,
+                  "p50_ms": 210.0,
+                  "p95_ms": 630.0,
+                  "p99_ms": 670.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 181.76,
+                "total_rss_mib": 940.16,
+                "pg_app_connections": 18,
+                "containers": {
+                  "auth-api-1": {
+                    "cpu_pct": 13.42,
+                    "rss_mib": 80.45
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 51.74,
+                    "rss_mib": 80.24
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 12.69,
+                    "rss_mib": 75.7
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 9.5,
+                    "rss_mib": 81.98
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 3.16,
+                    "rss_mib": 11.75
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 18.48,
+                    "rss_mib": 78.68
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 18.18,
+                    "rss_mib": 80.44
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.78,
+                    "rss_mib": 129.46
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 14.68,
+                    "rss_mib": 76.12
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 18.26,
+                    "rss_mib": 153.94
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 14.61,
+                    "rss_mib": 80.97
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.56,
+                    "rss_mib": 6.04
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.7,
+                    "rss_mib": 4.39
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "bt3-e5a-1x_all_baseline-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 8.737,
+              "requests": 807,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 164.19,
+              "p50_ms": 110.0,
+              "p95_ms": 270.0,
+              "p99_ms": 660.0,
+              "outcomes": {
+                "catalog 200": 398,
+                "detail-hot 200": 409
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 398,
+                  "rps": 80.98,
+                  "p50_ms": 120.0,
+                  "p95_ms": 300.0,
+                  "p99_ms": 670.0
+                },
+                "detail-hot 200": {
+                  "count": 409,
+                  "rps": 83.22,
+                  "p50_ms": 100.0,
+                  "p95_ms": 190.0,
+                  "p99_ms": 660.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 138.71,
+                "total_rss_mib": 949.93,
+                "pg_app_connections": 18,
+                "containers": {
+                  "auth-api-1": {
+                    "cpu_pct": 8.11,
+                    "rss_mib": 80.45
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 55.3,
+                    "rss_mib": 81.86
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 5.34,
+                    "rss_mib": 86.53
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 8.19,
+                    "rss_mib": 81.97
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 3.54,
+                    "rss_mib": 11.37
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 11.01,
+                    "rss_mib": 77.93
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 12.16,
+                    "rss_mib": 80.48
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.48,
+                    "rss_mib": 128.8
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 5.65,
+                    "rss_mib": 76.35
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 6.86,
+                    "rss_mib": 153.71
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 16.53,
+                    "rss_mib": 80.07
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 1.99,
+                    "rss_mib": 5.88
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.55,
+                    "rss_mib": 4.53
+                  }
+                }
+              }
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 117.92,
+              "min": 77.83,
+              "max": 164.19
+            },
+            "p50_ms": {
+              "median": 120.0,
+              "min": 110.0,
+              "max": 220.0
+            },
+            "p95_ms": {
+              "median": 660.0,
+              "min": 270.0,
+              "max": 690.0
+            },
+            "p99_ms": {
+              "median": 780.0,
+              "min": 660.0,
+              "max": 850.0
+            }
+          }
+        },
+        "catalog_2x_only": {
+          "trials": [
+            {
+              "trial_id": "bt3-e5a-catalog_2x_only-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.212,
+              "requests": 671,
+              "failures": 6,
+              "error_rate_pct": 0.8942,
+              "http_rps": 119.56,
+              "p50_ms": 60.0,
+              "p95_ms": 1300.0,
+              "p99_ms": 2300.0,
+              "outcomes": {
+                "catalog 200": 328,
+                "detail-hot": 6,
+                "detail-hot 200": 337
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 328,
+                  "rps": 58.44,
+                  "p50_ms": 62.0,
+                  "p95_ms": 1400.0,
+                  "p99_ms": 2400.0
+                },
+                "detail-hot": {
+                  "count": 6,
+                  "rps": 1.07,
+                  "p50_ms": 1600.0,
+                  "p95_ms": 1600.0,
+                  "p99_ms": 1600.0
+                },
+                "detail-hot 200": {
+                  "count": 337,
+                  "rps": 60.05,
+                  "p50_ms": 57.0,
+                  "p95_ms": 940.0,
+                  "p99_ms": 1500.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 213.58,
+                "total_rss_mib": 1029.64,
+                "pg_app_connections": 22,
+                "containers": {
+                  "catalog-api-2": {
+                    "cpu_pct": 37.81,
+                    "rss_mib": 78.83
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 15.37,
+                    "rss_mib": 80.59
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 46.12,
+                    "rss_mib": 80.89
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 12.48,
+                    "rss_mib": 75.7
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 8.07,
+                    "rss_mib": 82.28
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 4.5,
+                    "rss_mib": 12.53
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 15.26,
+                    "rss_mib": 77.88
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 17.37,
+                    "rss_mib": 81.7
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.98,
+                    "rss_mib": 129.32
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 17.18,
+                    "rss_mib": 76.36
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 15.17,
+                    "rss_mib": 154.7
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 15.63,
+                    "rss_mib": 88.71
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.82,
+                    "rss_mib": 6.18
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 3.82,
+                    "rss_mib": 3.97
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "bt3-e5a-catalog_2x_only-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 8.73,
+              "requests": 1451,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 272.89,
+              "p50_ms": 50.0,
+              "p95_ms": 310.0,
+              "p99_ms": 720.0,
+              "outcomes": {
+                "catalog 200": 699,
+                "detail-hot 200": 752
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 699,
+                  "rps": 131.46,
+                  "p50_ms": 60.0,
+                  "p95_ms": 360.0,
+                  "p99_ms": 710.0
+                },
+                "detail-hot 200": {
+                  "count": 752,
+                  "rps": 141.43,
+                  "p50_ms": 40.0,
+                  "p95_ms": 170.0,
+                  "p99_ms": 740.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 193.16,
+                "total_rss_mib": 1025.87,
+                "pg_app_connections": 22,
+                "containers": {
+                  "catalog-api-2": {
+                    "cpu_pct": 46.1,
+                    "rss_mib": 79.45
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 8.81,
+                    "rss_mib": 80.59
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 46.75,
+                    "rss_mib": 80.93
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 7.39,
+                    "rss_mib": 75.7
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 8.05,
+                    "rss_mib": 81.96
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 5.71,
+                    "rss_mib": 11.34
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 12.09,
+                    "rss_mib": 77.73
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 12.68,
+                    "rss_mib": 81.75
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.57,
+                    "rss_mib": 128.81
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 9.83,
+                    "rss_mib": 76.1
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 11.76,
+                    "rss_mib": 153.96
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 16.84,
+                    "rss_mib": 87.57
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.16,
+                    "rss_mib": 5.73
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 3.42,
+                    "rss_mib": 4.25
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "bt3-e5a-catalog_2x_only-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 8.832,
+              "requests": 1131,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 213.24,
+              "p50_ms": 66.0,
+              "p95_ms": 370.0,
+              "p99_ms": 800.0,
+              "outcomes": {
+                "catalog 200": 579,
+                "detail-hot 200": 552
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 579,
+                  "rps": 109.16,
+                  "p50_ms": 73.0,
+                  "p95_ms": 400.0,
+                  "p99_ms": 780.0
+                },
+                "detail-hot 200": {
+                  "count": 552,
+                  "rps": 104.07,
+                  "p50_ms": 61.0,
+                  "p95_ms": 330.0,
+                  "p99_ms": 820.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 191.24,
+                "total_rss_mib": 1034.24,
+                "pg_app_connections": 22,
+                "containers": {
+                  "catalog-api-2": {
+                    "cpu_pct": 42.22,
+                    "rss_mib": 79.87
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 8.09,
+                    "rss_mib": 80.59
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 47.31,
+                    "rss_mib": 81.0
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 8.1,
+                    "rss_mib": 75.71
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 8.59,
+                    "rss_mib": 81.96
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 5.1,
+                    "rss_mib": 11.65
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 13.14,
+                    "rss_mib": 77.98
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 14.46,
+                    "rss_mib": 81.75
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.79,
+                    "rss_mib": 129.54
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 8.91,
+                    "rss_mib": 75.9
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 10.15,
+                    "rss_mib": 153.79
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 17.47,
+                    "rss_mib": 88.44
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.46,
+                    "rss_mib": 11.33
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 3.45,
+                    "rss_mib": 4.73
+                  }
+                }
+              }
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 213.24,
+              "min": 119.56,
+              "max": 272.89
+            },
+            "p50_ms": {
+              "median": 60.0,
+              "min": 50.0,
+              "max": 66.0
+            },
+            "p95_ms": {
+              "median": 370.0,
+              "min": 310.0,
+              "max": 1300.0
+            },
+            "p99_ms": {
+              "median": 800.0,
+              "min": 720.0,
+              "max": 2300.0
+            }
+          }
+        },
+        "2x_all_services": {
+          "trials": [
+            {
+              "trial_id": "bt3-e5a-2x_all_services-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 12.502,
+              "requests": 27,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 9.26,
+              "p50_ms": 2800.0,
+              "p95_ms": 2800.0,
+              "p99_ms": 2900.0,
+              "outcomes": {
+                "catalog 200": 13,
+                "detail-hot 200": 14
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 13,
+                  "rps": 4.46,
+                  "p50_ms": 2800.0,
+                  "p95_ms": 2800.0,
+                  "p99_ms": 2800.0
+                },
+                "detail-hot 200": {
+                  "count": 14,
+                  "rps": 4.8,
+                  "p50_ms": 2800.0,
+                  "p95_ms": 2900.0,
+                  "p99_ms": 2900.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 342.52,
+                "total_rss_mib": 1298.0,
+                "pg_app_connections": 25,
+                "containers": {
+                  "order-api-2": {
+                    "cpu_pct": 29.06,
+                    "rss_mib": 73.64
+                  },
+                  "auth-api-2": {
+                    "cpu_pct": 17.38,
+                    "rss_mib": 88.93
+                  },
+                  "inventory-api-2": {
+                    "cpu_pct": 19.39,
+                    "rss_mib": 81.17
+                  },
+                  "catalog-api-2": {
+                    "cpu_pct": 17.45,
+                    "rss_mib": 84.17
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 18.65,
+                    "rss_mib": 80.65
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 27.05,
+                    "rss_mib": 80.83
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 15.4,
+                    "rss_mib": 88.82
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 17.31,
+                    "rss_mib": 82.09
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 3.13,
+                    "rss_mib": 12.23
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 30.28,
+                    "rss_mib": 78.64
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 36.01,
+                    "rss_mib": 82.27
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 9.32,
+                    "rss_mib": 130.11
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 30.77,
+                    "rss_mib": 75.97
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 36.85,
+                    "rss_mib": 153.8
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 19.65,
+                    "rss_mib": 94.2
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 9.06,
+                    "rss_mib": 6.27
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 5.76,
+                    "rss_mib": 4.21
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "bt3-e5a-2x_all_services-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.53,
+              "requests": 523,
+              "failures": 5,
+              "error_rate_pct": 0.956,
+              "http_rps": 102.96,
+              "p50_ms": 98.0,
+              "p95_ms": 1200.0,
+              "p99_ms": 1900.0,
+              "outcomes": {
+                "catalog 200": 257,
+                "detail-hot": 5,
+                "detail-hot 200": 261
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 257,
+                  "rps": 50.6,
+                  "p50_ms": 120.0,
+                  "p95_ms": 1800.0,
+                  "p99_ms": 1900.0
+                },
+                "detail-hot": {
+                  "count": 5,
+                  "rps": 0.98,
+                  "p50_ms": 670.0,
+                  "p95_ms": 1300.0,
+                  "p99_ms": 1300.0
+                },
+                "detail-hot 200": {
+                  "count": 261,
+                  "rps": 51.38,
+                  "p50_ms": 71.0,
+                  "p95_ms": 1200.0,
+                  "p99_ms": 1900.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 242.82,
+                "total_rss_mib": 1288.59,
+                "pg_app_connections": 25,
+                "containers": {
+                  "order-api-2": {
+                    "cpu_pct": 11.05,
+                    "rss_mib": 73.68
+                  },
+                  "auth-api-2": {
+                    "cpu_pct": 13.45,
+                    "rss_mib": 94.45
+                  },
+                  "inventory-api-2": {
+                    "cpu_pct": 12.93,
+                    "rss_mib": 80.92
+                  },
+                  "catalog-api-2": {
+                    "cpu_pct": 37.88,
+                    "rss_mib": 79.96
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 11.91,
+                    "rss_mib": 80.65
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 38.69,
+                    "rss_mib": 81.28
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 13.05,
+                    "rss_mib": 76.48
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 11.11,
+                    "rss_mib": 82.09
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 4.26,
+                    "rss_mib": 13.38
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 15.61,
+                    "rss_mib": 78.22
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 17.05,
+                    "rss_mib": 81.99
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 2.11,
+                    "rss_mib": 129.1
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 14.45,
+                    "rss_mib": 76.29
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 15.69,
+                    "rss_mib": 153.73
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 16.76,
+                    "rss_mib": 94.96
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.74,
+                    "rss_mib": 5.95
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 4.08,
+                    "rss_mib": 5.46
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "bt3-e5a-2x_all_services-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 8.803,
+              "requests": 913,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 178.32,
+              "p50_ms": 78.0,
+              "p95_ms": 390.0,
+              "p99_ms": 960.0,
+              "outcomes": {
+                "catalog 200": 474,
+                "detail-hot 200": 439
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 474,
+                  "rps": 92.58,
+                  "p50_ms": 80.0,
+                  "p95_ms": 410.0,
+                  "p99_ms": 1100.0
+                },
+                "detail-hot 200": {
+                  "count": 439,
+                  "rps": 85.74,
+                  "p50_ms": 77.0,
+                  "p95_ms": 360.0,
+                  "p99_ms": 950.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 233.36,
+                "total_rss_mib": 1287.99,
+                "pg_app_connections": 25,
+                "containers": {
+                  "order-api-2": {
+                    "cpu_pct": 10.74,
+                    "rss_mib": 73.71
+                  },
+                  "auth-api-2": {
+                    "cpu_pct": 9.25,
+                    "rss_mib": 80.83
+                  },
+                  "inventory-api-2": {
+                    "cpu_pct": 11.02,
+                    "rss_mib": 80.92
+                  },
+                  "catalog-api-2": {
+                    "cpu_pct": 50.85,
+                    "rss_mib": 80.69
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 11.27,
+                    "rss_mib": 80.65
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 40.52,
+                    "rss_mib": 81.13
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 9.74,
+                    "rss_mib": 76.06
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 11.23,
+                    "rss_mib": 82.09
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 5.16,
+                    "rss_mib": 13.11
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 15.3,
+                    "rss_mib": 78.05
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 16.22,
+                    "rss_mib": 81.78
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 1.94,
+                    "rss_mib": 130.26
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 8.7,
+                    "rss_mib": 86.43
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 9.04,
+                    "rss_mib": 153.58
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 16.62,
+                    "rss_mib": 94.05
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.52,
+                    "rss_mib": 10.14
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 3.24,
+                    "rss_mib": 4.51
+                  }
+                }
+              }
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 102.96,
+              "min": 9.26,
+              "max": 178.32
+            },
+            "p50_ms": {
+              "median": 98.0,
+              "min": 78.0,
+              "max": 2800.0
+            },
+            "p95_ms": {
+              "median": 1200.0,
+              "min": 390.0,
+              "max": 2800.0
+            },
+            "p99_ms": {
+              "median": 1900.0,
+              "min": 960.0,
+              "max": 2900.0
+            }
+          }
+        }
+      },
+      "trade_hotspot": {
+        "1x_trade_baseline": {
+          "trials": [
+            {
+              "trial_id": "bt3-e5b-1x_trade_baseline-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.005,
+              "requests": 218,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 39.3,
+              "p50_ms": 450.0,
+              "p95_ms": 1300.0,
+              "p99_ms": 1400.0,
+              "outcomes": {
+                "order-create 201": 109,
+                "order-pay 200": 109
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 109,
+                  "rps": 19.65,
+                  "p50_ms": 820.0,
+                  "p95_ms": 1400.0,
+                  "p99_ms": 1600.0
+                },
+                "order-pay 200": {
+                  "count": 109,
+                  "rps": 19.65,
+                  "p50_ms": 270.0,
+                  "p95_ms": 850.0,
+                  "p99_ms": 920.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 246.42,
+                "total_rss_mib": 960.1,
+                "pg_app_connections": 21,
+                "containers": {
+                  "auth-api-1": {
+                    "cpu_pct": 12.3,
+                    "rss_mib": 82.28
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 9.19,
+                    "rss_mib": 81.09
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 54.15,
+                    "rss_mib": 80.54
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 24.52,
+                    "rss_mib": 82.13
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.12,
+                    "rss_mib": 12.69
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 34.62,
+                    "rss_mib": 79.28
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 41.17,
+                    "rss_mib": 81.29
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 5.94,
+                    "rss_mib": 130.23
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 8.75,
+                    "rss_mib": 76.49
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 11.54,
+                    "rss_mib": 154.32
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 38.03,
+                    "rss_mib": 89.2
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.31,
+                    "rss_mib": 6.4
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 1.78,
+                    "rss_mib": 4.16
+                  }
+                }
+              },
+              "authoritative_order_tps": 12.1
+            },
+            {
+              "trial_id": "bt3-e5b-1x_trade_baseline-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.381,
+              "requests": 228,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 41.25,
+              "p50_ms": 440.0,
+              "p95_ms": 1300.0,
+              "p99_ms": 1500.0,
+              "outcomes": {
+                "order-create 201": 114,
+                "order-pay 200": 114
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 114,
+                  "rps": 20.63,
+                  "p50_ms": 580.0,
+                  "p95_ms": 1400.0,
+                  "p99_ms": 1500.0
+                },
+                "order-pay 200": {
+                  "count": 114,
+                  "rps": 20.63,
+                  "p50_ms": 310.0,
+                  "p95_ms": 1100.0,
+                  "p99_ms": 1300.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 241.95,
+                "total_rss_mib": 959.82,
+                "pg_app_connections": 21,
+                "containers": {
+                  "auth-api-1": {
+                    "cpu_pct": 9.66,
+                    "rss_mib": 80.66
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 10.34,
+                    "rss_mib": 82.8
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 51.11,
+                    "rss_mib": 80.34
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 22.42,
+                    "rss_mib": 82.55
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.13,
+                    "rss_mib": 12.31
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 35.7,
+                    "rss_mib": 79.41
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 43.58,
+                    "rss_mib": 81.06
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 6.05,
+                    "rss_mib": 130.2
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 10.34,
+                    "rss_mib": 76.28
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 12.82,
+                    "rss_mib": 153.79
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 33.91,
+                    "rss_mib": 89.61
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.1,
+                    "rss_mib": 6.4
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 1.79,
+                    "rss_mib": 4.41
+                  }
+                }
+              },
+              "authoritative_order_tps": 12.15
+            },
+            {
+              "trial_id": "bt3-e5b-1x_trade_baseline-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.896,
+              "requests": 192,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 37.65,
+              "p50_ms": 540.0,
+              "p95_ms": 1300.0,
+              "p99_ms": 1600.0,
+              "outcomes": {
+                "order-create 201": 96,
+                "order-pay 200": 96
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 96,
+                  "rps": 18.83,
+                  "p50_ms": 720.0,
+                  "p95_ms": 1400.0,
+                  "p99_ms": 1700.0
+                },
+                "order-pay 200": {
+                  "count": 96,
+                  "rps": 18.83,
+                  "p50_ms": 330.0,
+                  "p95_ms": 1100.0,
+                  "p99_ms": 1300.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 245.88,
+                "total_rss_mib": 960.92,
+                "pg_app_connections": 21,
+                "containers": {
+                  "auth-api-1": {
+                    "cpu_pct": 9.23,
+                    "rss_mib": 80.67
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 10.92,
+                    "rss_mib": 81.09
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 51.68,
+                    "rss_mib": 81.16
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 25.28,
+                    "rss_mib": 82.39
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.09,
+                    "rss_mib": 12.68
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 35.46,
+                    "rss_mib": 79.44
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 42.16,
+                    "rss_mib": 82.14
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 5.49,
+                    "rss_mib": 130.42
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 11.27,
+                    "rss_mib": 76.23
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 12.84,
+                    "rss_mib": 154.03
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 34.02,
+                    "rss_mib": 90.24
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.86,
+                    "rss_mib": 5.86
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.58,
+                    "rss_mib": 4.57
+                  }
+                }
+              },
+              "authoritative_order_tps": 9.7
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 39.3,
+              "min": 37.65,
+              "max": 41.25
+            },
+            "authoritative_order_tps": {
+              "median": 12.1,
+              "min": 9.7,
+              "max": 12.15
+            },
+            "p50_ms": {
+              "median": 450.0,
+              "min": 440.0,
+              "max": 540.0
+            },
+            "p95_ms": {
+              "median": 1300.0,
+              "min": 1300.0,
+              "max": 1300.0
+            },
+            "p99_ms": {
+              "median": 1500.0,
+              "min": 1400.0,
+              "max": 1600.0
+            }
+          }
+        },
+        "trade_2x_only": {
+          "trials": [
+            {
+              "trial_id": "bt3-e5b-trade_2x_only-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.98,
+              "requests": 264,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 49.37,
+              "p50_ms": 320.0,
+              "p95_ms": 1400.0,
+              "p99_ms": 1700.0,
+              "outcomes": {
+                "order-create 201": 132,
+                "order-pay 200": 132
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 132,
+                  "rps": 24.68,
+                  "p50_ms": 510.0,
+                  "p95_ms": 1400.0,
+                  "p99_ms": 1800.0
+                },
+                "order-pay 200": {
+                  "count": 132,
+                  "rps": 24.68,
+                  "p50_ms": 240.0,
+                  "p95_ms": 1400.0,
+                  "p99_ms": 1600.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 348.17,
+                "total_rss_mib": 1159.42,
+                "pg_app_connections": 28,
+                "containers": {
+                  "order-api-2": {
+                    "cpu_pct": 47.5,
+                    "rss_mib": 79.0
+                  },
+                  "inventory-api-2": {
+                    "cpu_pct": 19.74,
+                    "rss_mib": 78.7
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 12.63,
+                    "rss_mib": 93.33
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 10.0,
+                    "rss_mib": 81.09
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 44.45,
+                    "rss_mib": 80.86
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 22.31,
+                    "rss_mib": 82.11
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.49,
+                    "rss_mib": 12.39
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 40.64,
+                    "rss_mib": 79.29
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 52.51,
+                    "rss_mib": 81.82
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 6.65,
+                    "rss_mib": 130.03
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 12.12,
+                    "rss_mib": 76.51
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 15.98,
+                    "rss_mib": 164.6
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 55.68,
+                    "rss_mib": 109.34
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 3.14,
+                    "rss_mib": 6.19
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.33,
+                    "rss_mib": 4.16
+                  }
+                }
+              },
+              "authoritative_order_tps": 13.23
+            },
+            {
+              "trial_id": "bt3-e5b-trade_2x_only-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.224,
+              "requests": 336,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 58.7,
+              "p50_ms": 300.0,
+              "p95_ms": 1100.0,
+              "p99_ms": 1200.0,
+              "outcomes": {
+                "order-create 201": 168,
+                "order-pay 200": 168
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 168,
+                  "rps": 29.35,
+                  "p50_ms": 400.0,
+                  "p95_ms": 1100.0,
+                  "p99_ms": 1200.0
+                },
+                "order-pay 200": {
+                  "count": 168,
+                  "rps": 29.35,
+                  "p50_ms": 230.0,
+                  "p95_ms": 710.0,
+                  "p99_ms": 1200.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 379.74,
+                "total_rss_mib": 1146.46,
+                "pg_app_connections": 29,
+                "containers": {
+                  "order-api-2": {
+                    "cpu_pct": 54.07,
+                    "rss_mib": 79.04
+                  },
+                  "inventory-api-2": {
+                    "cpu_pct": 27.37,
+                    "rss_mib": 79.13
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 9.48,
+                    "rss_mib": 80.7
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 9.97,
+                    "rss_mib": 81.09
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 53.67,
+                    "rss_mib": 80.88
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 15.49,
+                    "rss_mib": 82.6
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.71,
+                    "rss_mib": 12.6
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 48.44,
+                    "rss_mib": 79.34
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 60.54,
+                    "rss_mib": 82.32
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 7.87,
+                    "rss_mib": 134.53
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 11.04,
+                    "rss_mib": 76.05
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 12.84,
+                    "rss_mib": 153.82
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 61.21,
+                    "rss_mib": 113.82
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.45,
+                    "rss_mib": 5.84
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.59,
+                    "rss_mib": 4.7
+                  }
+                }
+              },
+              "authoritative_order_tps": 18.21
+            },
+            {
+              "trial_id": "bt3-e5b-trade_2x_only-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.283,
+              "requests": 316,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 54.64,
+              "p50_ms": 330.0,
+              "p95_ms": 1200.0,
+              "p99_ms": 1600.0,
+              "outcomes": {
+                "order-create 201": 158,
+                "order-pay 200": 158
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 158,
+                  "rps": 27.32,
+                  "p50_ms": 460.0,
+                  "p95_ms": 1300.0,
+                  "p99_ms": 1700.0
+                },
+                "order-pay 200": {
+                  "count": 158,
+                  "rps": 27.32,
+                  "p50_ms": 240.0,
+                  "p95_ms": 640.0,
+                  "p99_ms": 1400.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 364.12,
+                "total_rss_mib": 1153.01,
+                "pg_app_connections": 29,
+                "containers": {
+                  "order-api-2": {
+                    "cpu_pct": 49.02,
+                    "rss_mib": 79.01
+                  },
+                  "inventory-api-2": {
+                    "cpu_pct": 15.69,
+                    "rss_mib": 79.13
+                  },
+                  "auth-api-1": {
+                    "cpu_pct": 10.21,
+                    "rss_mib": 80.72
+                  },
+                  "catalog-api-1": {
+                    "cpu_pct": 10.05,
+                    "rss_mib": 81.09
+                  },
+                  "order-api-1": {
+                    "cpu_pct": 52.46,
+                    "rss_mib": 80.89
+                  },
+                  "inventory-api-1": {
+                    "cpu_pct": 24.4,
+                    "rss_mib": 82.11
+                  },
+                  "gateway-1": {
+                    "cpu_pct": 2.96,
+                    "rss_mib": 12.63
+                  },
+                  "order-worker-1": {
+                    "cpu_pct": 46.37,
+                    "rss_mib": 79.51
+                  },
+                  "inventory-worker-1": {
+                    "cpu_pct": 59.2,
+                    "rss_mib": 81.76
+                  },
+                  "rabbitmq-1": {
+                    "cpu_pct": 7.42,
+                    "rss_mib": 130.63
+                  },
+                  "catalog-worker-1": {
+                    "cpu_pct": 10.22,
+                    "rss_mib": 86.77
+                  },
+                  "auth-worker-1": {
+                    "cpu_pct": 13.56,
+                    "rss_mib": 153.84
+                  },
+                  "postgres-1": {
+                    "cpu_pct": 57.26,
+                    "rss_mib": 114.68
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.57,
+                    "rss_mib": 5.83
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.73,
+                    "rss_mib": 4.41
+                  }
+                }
+              },
+              "authoritative_order_tps": 17.02
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 54.64,
+              "min": 49.37,
+              "max": 58.7
+            },
+            "authoritative_order_tps": {
+              "median": 17.02,
+              "min": 13.23,
+              "max": 18.21
+            },
+            "p50_ms": {
+              "median": 320.0,
+              "min": 300.0,
+              "max": 330.0
+            },
+            "p95_ms": {
+              "median": 1200.0,
+              "min": 1100.0,
+              "max": 1400.0
+            },
+            "p99_ms": {
+              "median": 1600.0,
+              "min": 1200.0,
+              "max": 1700.0
+            }
+          }
+        }
+      }
+    },
+    "E6_fault_isolation": {
+      "catalog_outage_isolation": [
+        {
+          "trial": 1,
+          "books_availability_pct": 0.0,
+          "market_projection_availability_pct": 100.0,
+          "orders_me_availability_pct": 100.0,
+          "order_create_availability_pct": 100.0,
+          "catalog_recovery_seconds": 4.207
+        },
+        {
+          "trial": 2,
+          "books_availability_pct": 0.0,
+          "market_projection_availability_pct": 100.0,
+          "orders_me_availability_pct": 100.0,
+          "order_create_availability_pct": 100.0,
+          "catalog_recovery_seconds": 3.152
+        },
+        {
+          "trial": 3,
+          "books_availability_pct": 0.0,
+          "market_projection_availability_pct": 100.0,
+          "orders_me_availability_pct": 100.0,
+          "order_create_availability_pct": 100.0,
+          "catalog_recovery_seconds": 3.272
+        }
+      ],
+      "rabbitmq_outage_payment_pivot": [
+        {
+          "trial": 1,
+          "payment_pivot_200_pct": 100.0,
+          "broker_recovery_and_settlement_drain_seconds": 32.634
+        },
+        {
+          "trial": 2,
+          "payment_pivot_200_pct": 100.0,
+          "broker_recovery_and_settlement_drain_seconds": 33.698
+        },
+        {
+          "trial": 3,
+          "payment_pivot_200_pct": 100.0,
+          "broker_recovery_and_settlement_drain_seconds": 17.968
+        }
+      ]
+    }
+  }
+}

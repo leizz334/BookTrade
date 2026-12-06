@@ -1,0 +1,42 @@
+{
+  "recorded_at": "2026-12-06T17:27:05+08:00",
+  "scope": "BT3-M6-T2 paired verification of M5 RabbitMQ CPU, Auth Worker RSS, and 180-event drain claims",
+  "rabbitmq_cpu_paired_retest": {
+    "finding": "M5-T3 fixed the aio_pika QueueIterator 0.5s reconnect storm, lowering RabbitMQ beam.smp daemon CPU to 0.33%-0.49%. However, compose.bt3.yml retained `rabbitmq-diagnostics -q ping` at interval=5s, cold-booting a fresh Elixir/BEAM VM every 5s and keeping container-cgroup CPU at 57.77% median. Replacing the container healthcheck with BusyBox `nc -z 127.0.0.1 5672` reduced true container-cgroup CPU to 1.50% median (-97.4%).",
+    "before_m5_as_shipped_diagnostics_5s": {
+      "median_cgroup_cpu_pct": 57.77,
+      "range_cgroup_cpu_pct": [50.55, 60.2],
+      "median_beam_smp_cpu_pct": 0.33,
+      "trials": [
+        {"trial": 1, "window_seconds": 6.142, "cgroup_cpu_pct": 57.77, "beam_smp_cpu_pct": 0.33},
+        {"trial": 2, "window_seconds": 6.148, "cgroup_cpu_pct": 60.2, "beam_smp_cpu_pct": 0.49},
+        {"trial": 3, "window_seconds": 6.149, "cgroup_cpu_pct": 50.55, "beam_smp_cpu_pct": 0.33}
+      ]
+    },
+    "after_m6_nc_5672_healthcheck": {
+      "median_cgroup_cpu_pct": 1.5,
+      "range_cgroup_cpu_pct": [1.4, 2.02],
+      "median_beam_smp_cpu_pct": 0.49,
+      "trials": [
+        {"trial": 1, "window_seconds": 6.165, "cgroup_cpu_pct": 2.02, "beam_smp_cpu_pct": 0.65},
+        {"trial": 2, "window_seconds": 6.13, "cgroup_cpu_pct": 1.4, "beam_smp_cpu_pct": 0.49},
+        {"trial": 3, "window_seconds": 6.132, "cgroup_cpu_pct": 1.5, "beam_smp_cpu_pct": 0.49}
+      ]
+    }
+  },
+  "auth_worker_memory_and_drain_retest": {
+    "mem_limit_mib": 224,
+    "idle_rss_mib": 153.98,
+    "median_steady_rss_mib": 160.51,
+    "max_peak_rss_mib": 172.66,
+    "median_180_event_drain_seconds": 2.521,
+    "range_180_event_drain_seconds": [2.401, 2.647],
+    "median_events_per_sec": 71.4,
+    "note": "M5-T1's 37.34s total included inter-wave sleep intervals across 3x60 waves; single continuous 180-event wave (120 LOCAL_CELERY + 60 RABBITMQ) drains in 2.521s median (~0.84s per 60 events) with zero monotonic RSS growth.",
+    "trials": [
+      {"trial": 1, "events_total": 180, "local_celery_events": 120, "rabbitmq_events": 60, "drain_seconds": 2.647, "events_per_sec": 68.0, "peak_rss_mib": 165.61, "steady_rss_mib": 159.96, "mem_limit_mib": 224, "auth_db_peak_conns_including_api": 5},
+      {"trial": 2, "events_total": 180, "local_celery_events": 120, "rabbitmq_events": 60, "drain_seconds": 2.521, "events_per_sec": 71.4, "peak_rss_mib": 168.85, "steady_rss_mib": 161.06, "mem_limit_mib": 224, "auth_db_peak_conns_including_api": 4},
+      {"trial": 3, "events_total": 180, "local_celery_events": 120, "rabbitmq_events": 60, "drain_seconds": 2.401, "events_per_sec": 74.97, "peak_rss_mib": 172.66, "steady_rss_mib": 160.51, "mem_limit_mib": 224, "auth_db_peak_conns_including_api": 5}
+    ]
+  }
+}

@@ -404,12 +404,17 @@ async def release_reservation(
 
     if row is None:
         # Cancel arrived BEFORE reservation: persist cancel_tombstone so late reserve RPC is blocked!
+        safe_activity_uid = (
+            activity_uid
+            if (activity_uid is not None and await session.get(InventoryFlashActivity, activity_uid) is not None)
+            else None
+        )
         row = InventoryReservation(
             reservation_id=reservation_id,
             order_uid=order_uid,
             buyer_uid=buyer_uid,
             listing_uid=listing_uid,
-            activity_uid=activity_uid,
+            activity_uid=safe_activity_uid,
             quantity=quantity,
             unit_price_cents=0,
             book_uid=NIL_UUID,

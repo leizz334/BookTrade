@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences
+POST,place,CatchResponseError('unexpected HTTP status 503'),1
+POST,place,CatchResponseError('unexpected HTTP status 409'),20

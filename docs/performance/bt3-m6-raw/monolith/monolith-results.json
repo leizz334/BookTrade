@@ -1,0 +1,3530 @@
+{
+  "stack": "monolith_47f063f",
+  "experiments": {
+    "E1_arch_overhead": {
+      "default_1web_256m": {
+        "trials": [
+          {
+            "trial_id": "mono-e1-default-1x-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.137,
+            "requests": 339,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 67.64,
+            "p50_ms": 120.0,
+            "p95_ms": 650.0,
+            "p99_ms": 1100.0,
+            "outcomes": {
+              "catalog 200": 128,
+              "detail-hot 200": 107,
+              "market 200": 70,
+              "me 200": 34
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 128,
+                "rps": 25.54,
+                "p50_ms": 130.0,
+                "p95_ms": 690.0,
+                "p99_ms": 1000.0
+              },
+              "detail-hot 200": {
+                "count": 107,
+                "rps": 21.35,
+                "p50_ms": 90.0,
+                "p95_ms": 450.0,
+                "p99_ms": 890.0
+              },
+              "market 200": {
+                "count": 70,
+                "rps": 13.97,
+                "p50_ms": 140.0,
+                "p95_ms": 640.0,
+                "p99_ms": 1100.0
+              },
+              "me 200": {
+                "count": 34,
+                "rps": 6.78,
+                "p50_ms": 200.0,
+                "p95_ms": 1000.0,
+                "p99_ms": 1100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 82.42,
+              "total_rss_mib": 654.58,
+              "pg_app_connections": 9,
+              "containers": {
+                "proxy-1": {
+                  "cpu_pct": 2.97,
+                  "rss_mib": 10.91
+                },
+                "web-1": {
+                  "cpu_pct": 47.63,
+                  "rss_mib": 87.45
+                },
+                "stream-1": {
+                  "cpu_pct": 1.32,
+                  "rss_mib": 79.8
+                },
+                "worker-1": {
+                  "cpu_pct": 9.26,
+                  "rss_mib": 242.83
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.44,
+                  "rss_mib": 80.01
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.14
+                },
+                "db-1": {
+                  "cpu_pct": 15.59,
+                  "rss_mib": 50.44
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.86,
+                  "rss_mib": 4.91
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.35,
+                  "rss_mib": 4.09
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e1-default-1x-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.507,
+            "requests": 376,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 76.25,
+            "p50_ms": 110.0,
+            "p95_ms": 790.0,
+            "p99_ms": 1300.0,
+            "outcomes": {
+              "catalog 200": 152,
+              "detail-hot 200": 119,
+              "market 200": 70,
+              "me 200": 35
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 152,
+                "rps": 30.83,
+                "p50_ms": 100.0,
+                "p95_ms": 620.0,
+                "p99_ms": 1200.0
+              },
+              "detail-hot 200": {
+                "count": 119,
+                "rps": 24.13,
+                "p50_ms": 89.0,
+                "p95_ms": 420.0,
+                "p99_ms": 1200.0
+              },
+              "market 200": {
+                "count": 70,
+                "rps": 14.2,
+                "p50_ms": 120.0,
+                "p95_ms": 1200.0,
+                "p99_ms": 1300.0
+              },
+              "me 200": {
+                "count": 35,
+                "rps": 7.1,
+                "p50_ms": 200.0,
+                "p95_ms": 1300.0,
+                "p99_ms": 1400.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 78.45,
+              "total_rss_mib": 664.79,
+              "pg_app_connections": 9,
+              "containers": {
+                "proxy-1": {
+                  "cpu_pct": 2.53,
+                  "rss_mib": 10.0
+                },
+                "web-1": {
+                  "cpu_pct": 44.51,
+                  "rss_mib": 87.78
+                },
+                "stream-1": {
+                  "cpu_pct": 1.3,
+                  "rss_mib": 80.06
+                },
+                "worker-1": {
+                  "cpu_pct": 10.2,
+                  "rss_mib": 248.43
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.37,
+                  "rss_mib": 79.78
+                },
+                "beat": {
+                  "cpu_pct": 0.18,
+                  "rss_mib": 94.21
+                },
+                "db-1": {
+                  "cpu_pct": 14.04,
+                  "rss_mib": 55.29
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.94,
+                  "rss_mib": 4.55
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.38,
+                  "rss_mib": 4.69
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e1-default-1x-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.416,
+            "requests": 422,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 81.63,
+            "p50_ms": 120.0,
+            "p95_ms": 410.0,
+            "p99_ms": 1200.0,
+            "outcomes": {
+              "catalog 200": 166,
+              "detail-hot 200": 134,
+              "market 200": 81,
+              "me 200": 41
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 166,
+                "rps": 32.11,
+                "p50_ms": 110.0,
+                "p95_ms": 500.0,
+                "p99_ms": 1200.0
+              },
+              "detail-hot 200": {
+                "count": 134,
+                "rps": 25.92,
+                "p50_ms": 89.0,
+                "p95_ms": 260.0,
+                "p99_ms": 1100.0
+              },
+              "market 200": {
+                "count": 81,
+                "rps": 15.67,
+                "p50_ms": 130.0,
+                "p95_ms": 400.0,
+                "p99_ms": 1200.0
+              },
+              "me 200": {
+                "count": 41,
+                "rps": 7.93,
+                "p50_ms": 230.0,
+                "p95_ms": 470.0,
+                "p99_ms": 1300.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 81.12,
+              "total_rss_mib": 663.92,
+              "pg_app_connections": 9,
+              "containers": {
+                "proxy-1": {
+                  "cpu_pct": 2.68,
+                  "rss_mib": 10.01
+                },
+                "web-1": {
+                  "cpu_pct": 46.67,
+                  "rss_mib": 87.9
+                },
+                "stream-1": {
+                  "cpu_pct": 1.26,
+                  "rss_mib": 80.07
+                },
+                "worker-1": {
+                  "cpu_pct": 9.39,
+                  "rss_mib": 248.45
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.35,
+                  "rss_mib": 80.03
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.21
+                },
+                "db-1": {
+                  "cpu_pct": 14.71,
+                  "rss_mib": 54.73
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.8,
+                  "rss_mib": 4.56
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.26,
+                  "rss_mib": 3.96
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 76.25,
+            "min": 67.64,
+            "max": 81.63
+          },
+          "p50_ms": {
+            "median": 120.0,
+            "min": 110.0,
+            "max": 120.0
+          },
+          "p95_ms": {
+            "median": 650.0,
+            "min": 410.0,
+            "max": 790.0
+          },
+          "p99_ms": {
+            "median": 1200.0,
+            "min": 1100.0,
+            "max": 1300.0
+          },
+          "error_rate_pct": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      },
+      "equal_4web_640m": {
+        "trials": [
+          {
+            "trial_id": "mono-e1-equal-4x-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.715,
+            "requests": 878,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 177.12,
+            "p50_ms": 27.0,
+            "p95_ms": 270.0,
+            "p99_ms": 1300.0,
+            "outcomes": {
+              "catalog 200": 382,
+              "detail-hot 200": 232,
+              "market 200": 161,
+              "me 200": 103
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 382,
+                "rps": 77.06,
+                "p50_ms": 27.0,
+                "p95_ms": 250.0,
+                "p99_ms": 1300.0
+              },
+              "detail-hot 200": {
+                "count": 232,
+                "rps": 46.8,
+                "p50_ms": 17.0,
+                "p95_ms": 220.0,
+                "p99_ms": 720.0
+              },
+              "market 200": {
+                "count": 161,
+                "rps": 32.48,
+                "p50_ms": 31.0,
+                "p95_ms": 340.0,
+                "p99_ms": 1300.0
+              },
+              "me 200": {
+                "count": 103,
+                "rps": 20.78,
+                "p50_ms": 45.0,
+                "p95_ms": 560.0,
+                "p99_ms": 1400.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 192.84,
+              "total_rss_mib": 945.48,
+              "pg_app_connections": 19,
+              "containers": {
+                "web-3": {
+                  "cpu_pct": 37.25,
+                  "rss_mib": 85.96
+                },
+                "web-1": {
+                  "cpu_pct": 39.26,
+                  "rss_mib": 86.19
+                },
+                "web-4": {
+                  "cpu_pct": 35.77,
+                  "rss_mib": 86.28
+                },
+                "web-2": {
+                  "cpu_pct": 33.45,
+                  "rss_mib": 85.17
+                },
+                "proxy-1": {
+                  "cpu_pct": 5.32,
+                  "rss_mib": 10.64
+                },
+                "stream-1": {
+                  "cpu_pct": 1.41,
+                  "rss_mib": 80.08
+                },
+                "worker-1": {
+                  "cpu_pct": 11.83,
+                  "rss_mib": 248.65
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.47,
+                  "rss_mib": 80.29
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 21.31,
+                  "rss_mib": 79.16
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.16,
+                  "rss_mib": 4.82
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.61,
+                  "rss_mib": 4.02
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e1-equal-4x-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.762,
+            "requests": 1248,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 253.66,
+            "p50_ms": 22.0,
+            "p95_ms": 140.0,
+            "p99_ms": 810.0,
+            "outcomes": {
+              "catalog 200": 479,
+              "detail-hot 200": 393,
+              "market 200": 251,
+              "me 200": 125
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 479,
+                "rps": 97.36,
+                "p50_ms": 21.0,
+                "p95_ms": 100.0,
+                "p99_ms": 330.0
+              },
+              "detail-hot 200": {
+                "count": 393,
+                "rps": 79.88,
+                "p50_ms": 14.0,
+                "p95_ms": 120.0,
+                "p99_ms": 1000.0
+              },
+              "market 200": {
+                "count": 251,
+                "rps": 51.02,
+                "p50_ms": 25.0,
+                "p95_ms": 150.0,
+                "p99_ms": 1000.0
+              },
+              "me 200": {
+                "count": 125,
+                "rps": 25.41,
+                "p50_ms": 41.0,
+                "p95_ms": 410.0,
+                "p99_ms": 990.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 194.7,
+              "total_rss_mib": 950.07,
+              "pg_app_connections": 20,
+              "containers": {
+                "web-3": {
+                  "cpu_pct": 36.64,
+                  "rss_mib": 85.89
+                },
+                "web-1": {
+                  "cpu_pct": 40.72,
+                  "rss_mib": 86.86
+                },
+                "web-4": {
+                  "cpu_pct": 36.62,
+                  "rss_mib": 86.34
+                },
+                "web-2": {
+                  "cpu_pct": 38.49,
+                  "rss_mib": 85.86
+                },
+                "proxy-1": {
+                  "cpu_pct": 6.17,
+                  "rss_mib": 11.66
+                },
+                "stream-1": {
+                  "cpu_pct": 1.32,
+                  "rss_mib": 80.12
+                },
+                "worker-1": {
+                  "cpu_pct": 12.09,
+                  "rss_mib": 248.77
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.42,
+                  "rss_mib": 80.04
+                },
+                "beat": {
+                  "cpu_pct": 0.13,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 15.26,
+                  "rss_mib": 81.68
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.11,
+                  "rss_mib": 4.59
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.73,
+                  "rss_mib": 4.04
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e1-equal-4x-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 9.631,
+            "requests": 1105,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 226.58,
+            "p50_ms": 22.0,
+            "p95_ms": 200.0,
+            "p99_ms": 630.0,
+            "outcomes": {
+              "catalog 200": 437,
+              "detail-hot 200": 345,
+              "market 200": 223,
+              "me 200": 100
+            },
+            "by_operation": {
+              "catalog 200": {
+                "count": 437,
+                "rps": 89.6,
+                "p50_ms": 21.0,
+                "p95_ms": 320.0,
+                "p99_ms": 1100.0
+              },
+              "detail-hot 200": {
+                "count": 345,
+                "rps": 70.74,
+                "p50_ms": 13.0,
+                "p95_ms": 88.0,
+                "p99_ms": 500.0
+              },
+              "market 200": {
+                "count": 223,
+                "rps": 45.73,
+                "p50_ms": 29.0,
+                "p95_ms": 180.0,
+                "p99_ms": 480.0
+              },
+              "me 200": {
+                "count": 100,
+                "rps": 20.5,
+                "p50_ms": 43.0,
+                "p95_ms": 390.0,
+                "p99_ms": 790.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 180.79,
+              "total_rss_mib": 957.47,
+              "pg_app_connections": 20,
+              "containers": {
+                "web-3": {
+                  "cpu_pct": 33.14,
+                  "rss_mib": 86.01
+                },
+                "web-1": {
+                  "cpu_pct": 33.68,
+                  "rss_mib": 86.61
+                },
+                "web-4": {
+                  "cpu_pct": 37.53,
+                  "rss_mib": 86.85
+                },
+                "web-2": {
+                  "cpu_pct": 35.84,
+                  "rss_mib": 86.75
+                },
+                "proxy-1": {
+                  "cpu_pct": 6.15,
+                  "rss_mib": 10.61
+                },
+                "stream-1": {
+                  "cpu_pct": 1.44,
+                  "rss_mib": 80.13
+                },
+                "worker-1": {
+                  "cpu_pct": 9.51,
+                  "rss_mib": 249.27
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.43,
+                  "rss_mib": 80.01
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 15.97,
+                  "rss_mib": 82.44
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 3.01,
+                  "rss_mib": 9.65
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 4.09,
+                  "rss_mib": 4.92
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 226.58,
+            "min": 177.12,
+            "max": 253.66
+          },
+          "p50_ms": {
+            "median": 22.0,
+            "min": 22.0,
+            "max": 27.0
+          },
+          "p95_ms": {
+            "median": 200.0,
+            "min": 140.0,
+            "max": 270.0
+          },
+          "p99_ms": {
+            "median": 810.0,
+            "min": 630.0,
+            "max": 1300.0
+          },
+          "error_rate_pct": {
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          }
+        }
+      }
+    },
+    "E2_cache_and_origin": {
+      "cache_hit": {
+        "trials": [
+          {
+            "trial_id": "mono-e2-cache-hit-1",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.461,
+            "requests": 818,
+            "failures": 4,
+            "error_rate_pct": 0.489,
+            "http_rps": 210.0,
+            "p50_ms": 22.0,
+            "p95_ms": 78.0,
+            "p99_ms": 390.0,
+            "outcomes": {
+              "detail-hot": 4,
+              "detail-hot 200": 814
+            },
+            "by_operation": {
+              "detail-hot": {
+                "count": 4,
+                "rps": 1.03,
+                "p50_ms": 280.0,
+                "p95_ms": 280.0,
+                "p99_ms": 280.0
+              },
+              "detail-hot 200": {
+                "count": 814,
+                "rps": 208.97,
+                "p50_ms": 22.0,
+                "p95_ms": 78.0,
+                "p99_ms": 390.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 61.08,
+              "total_rss_mib": 661.68,
+              "pg_app_connections": 8,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 36.02,
+                  "rss_mib": 86.58
+                },
+                "proxy-1": {
+                  "cpu_pct": 4.13,
+                  "rss_mib": 10.83
+                },
+                "stream-1": {
+                  "cpu_pct": 1.36,
+                  "rss_mib": 80.2
+                },
+                "worker-1": {
+                  "cpu_pct": 10.06,
+                  "rss_mib": 248.92
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.36,
+                  "rss_mib": 79.8
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 2.89,
+                  "rss_mib": 52.29
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.57,
+                  "rss_mib": 4.55
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.69,
+                  "rss_mib": 4.29
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e2-cache-hit-2",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.022,
+            "requests": 998,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 258.05,
+            "p50_ms": 21.0,
+            "p95_ms": 72.0,
+            "p99_ms": 120.0,
+            "outcomes": {
+              "detail-hot 200": 998
+            },
+            "by_operation": {
+              "detail-hot 200": {
+                "count": 998,
+                "rps": 258.05,
+                "p50_ms": 21.0,
+                "p95_ms": 72.0,
+                "p99_ms": 120.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 58.51,
+              "total_rss_mib": 666.02,
+              "pg_app_connections": 8,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 33.32,
+                  "rss_mib": 86.9
+                },
+                "proxy-1": {
+                  "cpu_pct": 4.3,
+                  "rss_mib": 11.24
+                },
+                "stream-1": {
+                  "cpu_pct": 1.18,
+                  "rss_mib": 80.19
+                },
+                "worker-1": {
+                  "cpu_pct": 11.08,
+                  "rss_mib": 250.15
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.33,
+                  "rss_mib": 80.05
+                },
+                "beat": {
+                  "cpu_pct": 0.15,
+                  "rss_mib": 94.47
+                },
+                "db-1": {
+                  "cpu_pct": 2.61,
+                  "rss_mib": 53.64
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.06,
+                  "rss_mib": 5.05
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.48,
+                  "rss_mib": 4.33
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e2-cache-hit-3",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.481,
+            "requests": 1036,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 266.46,
+            "p50_ms": 18.0,
+            "p95_ms": 47.0,
+            "p99_ms": 980.0,
+            "outcomes": {
+              "detail-hot 200": 1036
+            },
+            "by_operation": {
+              "detail-hot 200": {
+                "count": 1036,
+                "rps": 266.46,
+                "p50_ms": 18.0,
+                "p95_ms": 47.0,
+                "p99_ms": 980.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 59.5,
+              "total_rss_mib": 664.83,
+              "pg_app_connections": 8,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 36.58,
+                  "rss_mib": 86.63
+                },
+                "proxy-1": {
+                  "cpu_pct": 5.02,
+                  "rss_mib": 11.34
+                },
+                "stream-1": {
+                  "cpu_pct": 1.34,
+                  "rss_mib": 80.22
+                },
+                "worker-1": {
+                  "cpu_pct": 6.5,
+                  "rss_mib": 249.03
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.46,
+                  "rss_mib": 80.06
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 2.61,
+                  "rss_mib": 54.51
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.7,
+                  "rss_mib": 4.62
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 4.29,
+                  "rss_mib": 4.2
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 258.05,
+            "min": 210.0,
+            "max": 266.46
+          },
+          "p50_ms": {
+            "median": 21.0,
+            "min": 18.0,
+            "max": 22.0
+          },
+          "p95_ms": {
+            "median": 72.0,
+            "min": 47.0,
+            "max": 78.0
+          },
+          "p99_ms": {
+            "median": 390.0,
+            "min": 120.0,
+            "max": 980.0
+          }
+        }
+      },
+      "pg_direct": {
+        "trials": [
+          {
+            "trial_id": "mono-e2-pg-direct-1",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.53,
+            "requests": 717,
+            "failures": 87,
+            "error_rate_pct": 12.1339,
+            "http_rps": 180.64,
+            "p50_ms": 41.0,
+            "p95_ms": 130.0,
+            "p99_ms": 200.0,
+            "outcomes": {
+              "detail-cold": 87,
+              "detail-cold 200": 630
+            },
+            "by_operation": {
+              "detail-cold": {
+                "count": 87,
+                "rps": 21.92,
+                "p50_ms": 62.0,
+                "p95_ms": 110.0,
+                "p99_ms": 130.0
+              },
+              "detail-cold 200": {
+                "count": 630,
+                "rps": 158.72,
+                "p50_ms": 38.0,
+                "p95_ms": 130.0,
+                "p99_ms": 920.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 70.35,
+              "total_rss_mib": 665.73,
+              "pg_app_connections": 8,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 43.94,
+                  "rss_mib": 87.51
+                },
+                "proxy-1": {
+                  "cpu_pct": 3.54,
+                  "rss_mib": 10.57
+                },
+                "stream-1": {
+                  "cpu_pct": 1.33,
+                  "rss_mib": 80.48
+                },
+                "worker-1": {
+                  "cpu_pct": 9.75,
+                  "rss_mib": 249.94
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.37,
+                  "rss_mib": 80.05
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 5.21,
+                  "rss_mib": 54.0
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.19,
+                  "rss_mib": 4.46
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 4.02,
+                  "rss_mib": 4.5
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e2-pg-direct-2",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.381,
+            "requests": 405,
+            "failures": 86,
+            "error_rate_pct": 21.2346,
+            "http_rps": 107.52,
+            "p50_ms": 100.0,
+            "p95_ms": 170.0,
+            "p99_ms": 1000.0,
+            "outcomes": {
+              "detail-cold": 86,
+              "detail-cold 200": 319
+            },
+            "by_operation": {
+              "detail-cold": {
+                "count": 86,
+                "rps": 22.83,
+                "p50_ms": 83.0,
+                "p95_ms": 150.0,
+                "p99_ms": 150.0
+              },
+              "detail-cold 200": {
+                "count": 319,
+                "rps": 84.69,
+                "p50_ms": 120.0,
+                "p95_ms": 170.0,
+                "p99_ms": 1100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 69.61,
+              "total_rss_mib": 668.19,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 41.46,
+                  "rss_mib": 87.0
+                },
+                "proxy-1": {
+                  "cpu_pct": 3.01,
+                  "rss_mib": 10.32
+                },
+                "stream-1": {
+                  "cpu_pct": 1.27,
+                  "rss_mib": 80.21
+                },
+                "worker-1": {
+                  "cpu_pct": 10.92,
+                  "rss_mib": 249.86
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.41,
+                  "rss_mib": 80.03
+                },
+                "beat": {
+                  "cpu_pct": 0.14,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 5.9,
+                  "rss_mib": 56.86
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.56,
+                  "rss_mib": 5.28
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.94,
+                  "rss_mib": 4.41
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e2-pg-direct-3",
+            "users": 16,
+            "duration_s": 5,
+            "elapsed_s": 8.418,
+            "requests": 469,
+            "failures": 79,
+            "error_rate_pct": 16.8443,
+            "http_rps": 113.19,
+            "p50_ms": 93.0,
+            "p95_ms": 260.0,
+            "p99_ms": 930.0,
+            "outcomes": {
+              "detail-cold": 79,
+              "detail-cold 200": 390
+            },
+            "by_operation": {
+              "detail-cold": {
+                "count": 79,
+                "rps": 19.07,
+                "p50_ms": 68.0,
+                "p95_ms": 200.0,
+                "p99_ms": 200.0
+              },
+              "detail-cold 200": {
+                "count": 390,
+                "rps": 94.12,
+                "p50_ms": 98.0,
+                "p95_ms": 270.0,
+                "p99_ms": 940.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 68.27,
+              "total_rss_mib": 668.96,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 41.83,
+                  "rss_mib": 87.77
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.8,
+                  "rss_mib": 11.87
+                },
+                "stream-1": {
+                  "cpu_pct": 1.26,
+                  "rss_mib": 80.28
+                },
+                "worker-1": {
+                  "cpu_pct": 10.96,
+                  "rss_mib": 249.09
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.41,
+                  "rss_mib": 80.05
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.22
+                },
+                "db-1": {
+                  "cpu_pct": 4.82,
+                  "rss_mib": 56.9
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.3,
+                  "rss_mib": 4.39
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 3.89,
+                  "rss_mib": 4.39
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 113.19,
+            "min": 107.52,
+            "max": 180.64
+          },
+          "p50_ms": {
+            "median": 93.0,
+            "min": 41.0,
+            "max": 100.0
+          },
+          "p95_ms": {
+            "median": 170.0,
+            "min": 130.0,
+            "max": 260.0
+          },
+          "p99_ms": {
+            "median": 930.0,
+            "min": 200.0,
+            "max": 1000.0
+          }
+        }
+      },
+      "cache_outage_bounded": {
+        "trials": [
+          {
+            "trial_id": "mono-e2-cache-outage-bounded-1",
+            "users": 24,
+            "duration_s": 5,
+            "elapsed_s": 8.462,
+            "requests": 350,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 82.25,
+            "p50_ms": 220.0,
+            "p95_ms": 1100.0,
+            "p99_ms": 1300.0,
+            "outcomes": {
+              "detail-fault-bound 200": 197,
+              "detail-fault-bound 503": 153
+            },
+            "by_operation": {
+              "detail-fault-bound 200": {
+                "count": 197,
+                "rps": 46.3,
+                "p50_ms": 240.0,
+                "p95_ms": 1200.0,
+                "p99_ms": 1300.0
+              },
+              "detail-fault-bound 503": {
+                "count": 153,
+                "rps": 35.96,
+                "p50_ms": 130.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1200.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 50.46,
+              "total_rss_mib": 667.59,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 30.61,
+                  "rss_mib": 88.21
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.27,
+                  "rss_mib": 10.36
+                },
+                "stream-1": {
+                  "cpu_pct": 1.12,
+                  "rss_mib": 80.05
+                },
+                "worker-1": {
+                  "cpu_pct": 9.16,
+                  "rss_mib": 249.45
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.4,
+                  "rss_mib": 80.05
+                },
+                "beat": {
+                  "cpu_pct": 0.16,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 4.47,
+                  "rss_mib": 55.55
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.27,
+                  "rss_mib": 9.69
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e2-cache-outage-bounded-2",
+            "users": 24,
+            "duration_s": 5,
+            "elapsed_s": 8.303,
+            "requests": 333,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 83.58,
+            "p50_ms": 220.0,
+            "p95_ms": 950.0,
+            "p99_ms": 1100.0,
+            "outcomes": {
+              "detail-fault-bound 200": 184,
+              "detail-fault-bound 503": 149
+            },
+            "by_operation": {
+              "detail-fault-bound 200": {
+                "count": 184,
+                "rps": 46.18,
+                "p50_ms": 240.0,
+                "p95_ms": 1000.0,
+                "p99_ms": 1100.0
+              },
+              "detail-fault-bound 503": {
+                "count": 149,
+                "rps": 37.4,
+                "p50_ms": 140.0,
+                "p95_ms": 310.0,
+                "p99_ms": 950.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 51.1,
+              "total_rss_mib": 665.88,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 33.25,
+                  "rss_mib": 89.12
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.48,
+                  "rss_mib": 10.83
+                },
+                "stream-1": {
+                  "cpu_pct": 1.28,
+                  "rss_mib": 80.8
+                },
+                "worker-1": {
+                  "cpu_pct": 6.29,
+                  "rss_mib": 250.44
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.37,
+                  "rss_mib": 79.82
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 4.88,
+                  "rss_mib": 55.65
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.55,
+                  "rss_mib": 4.99
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e2-cache-outage-bounded-3",
+            "users": 24,
+            "duration_s": 5,
+            "elapsed_s": 8.573,
+            "requests": 368,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 81.8,
+            "p50_ms": 220.0,
+            "p95_ms": 1000.0,
+            "p99_ms": 1200.0,
+            "outcomes": {
+              "detail-fault-bound 200": 204,
+              "detail-fault-bound 503": 164
+            },
+            "by_operation": {
+              "detail-fault-bound 200": {
+                "count": 204,
+                "rps": 45.34,
+                "p50_ms": 240.0,
+                "p95_ms": 1100.0,
+                "p99_ms": 1300.0
+              },
+              "detail-fault-bound 503": {
+                "count": 164,
+                "rps": 36.45,
+                "p50_ms": 130.0,
+                "p95_ms": 1000.0,
+                "p99_ms": 1100.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 50.24,
+              "total_rss_mib": 664.37,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 34.24,
+                  "rss_mib": 88.94
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.64,
+                  "rss_mib": 11.36
+                },
+                "stream-1": {
+                  "cpu_pct": 1.19,
+                  "rss_mib": 80.33
+                },
+                "worker-1": {
+                  "cpu_pct": 4.78,
+                  "rss_mib": 249.21
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.34,
+                  "rss_mib": 79.82
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 4.73,
+                  "rss_mib": 55.93
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.32,
+                  "rss_mib": 4.55
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 82.25,
+            "min": 81.8,
+            "max": 83.58
+          },
+          "p50_ms": {
+            "median": 220.0,
+            "min": 220.0,
+            "max": 220.0
+          },
+          "p95_ms": {
+            "median": 1000.0,
+            "min": 950.0,
+            "max": 1100.0
+          },
+          "p99_ms": {
+            "median": 1200.0,
+            "min": 1100.0,
+            "max": 1300.0
+          }
+        }
+      }
+    },
+    "E3_ordinary_local_tx": {
+      "sustained_local_tx_create_and_pay": {
+        "trials": [
+          {
+            "trial_id": "mono-e3a-sustained-local-1",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.872,
+            "requests": 452,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 84.78,
+            "p50_ms": 140.0,
+            "p95_ms": 420.0,
+            "p99_ms": 690.0,
+            "outcomes": {
+              "order-create 201": 226,
+              "order-pay 200": 226
+            },
+            "by_operation": {
+              "order-create 201": {
+                "count": 226,
+                "rps": 42.39,
+                "p50_ms": 160.0,
+                "p95_ms": 440.0,
+                "p99_ms": 640.0
+              },
+              "order-pay 200": {
+                "count": 226,
+                "rps": 42.39,
+                "p50_ms": 120.0,
+                "p95_ms": 400.0,
+                "p99_ms": 710.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 91.62,
+              "total_rss_mib": 673.46,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 55.68,
+                  "rss_mib": 89.59
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.37,
+                  "rss_mib": 11.61
+                },
+                "stream-1": {
+                  "cpu_pct": 1.1,
+                  "rss_mib": 80.34
+                },
+                "worker-1": {
+                  "cpu_pct": 8.92,
+                  "rss_mib": 250.33
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.36,
+                  "rss_mib": 79.82
+                },
+                "beat": {
+                  "cpu_pct": 0.13,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 19.51,
+                  "rss_mib": 58.3
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.81,
+                  "rss_mib": 5.45
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.74,
+                  "rss_mib": 3.79
+                }
+              }
+            },
+            "paid_orders": 226,
+            "authoritative_order_tps": 25.47
+          },
+          {
+            "trial_id": "mono-e3a-sustained-local-2",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.625,
+            "requests": 416,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 80.68,
+            "p50_ms": 150.0,
+            "p95_ms": 390.0,
+            "p99_ms": 700.0,
+            "outcomes": {
+              "order-create 201": 208,
+              "order-pay 200": 208
+            },
+            "by_operation": {
+              "order-create 201": {
+                "count": 208,
+                "rps": 40.34,
+                "p50_ms": 160.0,
+                "p95_ms": 460.0,
+                "p99_ms": 700.0
+              },
+              "order-pay 200": {
+                "count": 208,
+                "rps": 40.34,
+                "p50_ms": 130.0,
+                "p95_ms": 290.0,
+                "p99_ms": 680.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 83.71,
+              "total_rss_mib": 673.43,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 51.23,
+                  "rss_mib": 90.42
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.46,
+                  "rss_mib": 11.63
+                },
+                "stream-1": {
+                  "cpu_pct": 0.94,
+                  "rss_mib": 80.36
+                },
+                "worker-1": {
+                  "cpu_pct": 6.99,
+                  "rss_mib": 249.87
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.32,
+                  "rss_mib": 80.08
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 18.51,
+                  "rss_mib": 58.03
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.02,
+                  "rss_mib": 4.77
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.24,
+                  "rss_mib": 4.04
+                }
+              }
+            },
+            "paid_orders": 208,
+            "authoritative_order_tps": 24.12
+          },
+          {
+            "trial_id": "mono-e3a-sustained-local-3",
+            "users": 16,
+            "duration_s": 6,
+            "elapsed_s": 8.432,
+            "requests": 432,
+            "failures": 0,
+            "error_rate_pct": 0.0,
+            "http_rps": 78.89,
+            "p50_ms": 150.0,
+            "p95_ms": 530.0,
+            "p99_ms": 700.0,
+            "outcomes": {
+              "order-create 201": 216,
+              "order-pay 200": 216
+            },
+            "by_operation": {
+              "order-create 201": {
+                "count": 216,
+                "rps": 39.45,
+                "p50_ms": 180.0,
+                "p95_ms": 650.0,
+                "p99_ms": 700.0
+              },
+              "order-pay 200": {
+                "count": 216,
+                "rps": 39.45,
+                "p50_ms": 130.0,
+                "p95_ms": 340.0,
+                "p99_ms": 680.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 93.57,
+              "total_rss_mib": 673.99,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 59.84,
+                  "rss_mib": 89.68
+                },
+                "proxy-1": {
+                  "cpu_pct": 2.4,
+                  "rss_mib": 11.33
+                },
+                "stream-1": {
+                  "cpu_pct": 0.92,
+                  "rss_mib": 80.37
+                },
+                "worker-1": {
+                  "cpu_pct": 7.44,
+                  "rss_mib": 249.61
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.26,
+                  "rss_mib": 80.06
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 19.02,
+                  "rss_mib": 60.0
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.94,
+                  "rss_mib": 4.82
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.75,
+                  "rss_mib": 3.89
+                }
+              }
+            },
+            "paid_orders": 216,
+            "authoritative_order_tps": 25.62
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 80.68,
+            "min": 78.89,
+            "max": 84.78
+          },
+          "authoritative_order_tps": {
+            "median": 25.47,
+            "min": 24.12,
+            "max": 25.62
+          },
+          "p50_ms": {
+            "median": 150.0,
+            "min": 140.0,
+            "max": 150.0
+          },
+          "p95_ms": {
+            "median": 420.0,
+            "min": 390.0,
+            "max": 530.0
+          },
+          "p99_ms": {
+            "median": 700.0,
+            "min": 690.0,
+            "max": 700.0
+          }
+        }
+      },
+      "finite_stock_100_race_for_10": {
+        "trials": [
+          {
+            "trial_id": "mono-e3b-finite-race-1",
+            "users": 100,
+            "duration_s": 20,
+            "elapsed_s": 4.864,
+            "requests": 100,
+            "failures": 1,
+            "error_rate_pct": 1.0,
+            "http_rps": 97.03,
+            "p50_ms": 780.0,
+            "p95_ms": 990.0,
+            "p99_ms": 1000.0,
+            "outcomes": {
+              "place": 1,
+              "place 201": 10,
+              "place 409": 89
+            },
+            "by_operation": {
+              "place": {
+                "count": 1,
+                "rps": 0.97,
+                "p50_ms": 680.0,
+                "p95_ms": 680.0,
+                "p99_ms": 680.0
+              },
+              "place 201": {
+                "count": 10,
+                "rps": 9.7,
+                "p50_ms": 390.0,
+                "p95_ms": 450.0,
+                "p99_ms": 450.0
+              },
+              "place 409": {
+                "count": 89,
+                "rps": 86.35,
+                "p50_ms": 820.0,
+                "p95_ms": 990.0,
+                "p99_ms": 1000.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 42.67,
+              "total_rss_mib": 673.91,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 23.58,
+                  "rss_mib": 91.95
+                },
+                "proxy-1": {
+                  "cpu_pct": 1.72,
+                  "rss_mib": 10.91
+                },
+                "stream-1": {
+                  "cpu_pct": 1.0,
+                  "rss_mib": 80.4
+                },
+                "worker-1": {
+                  "cpu_pct": 6.12,
+                  "rss_mib": 249.44
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.3,
+                  "rss_mib": 80.08
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 6.47,
+                  "rss_mib": 58.27
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 1.8,
+                  "rss_mib": 4.83
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.68,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e3b-finite-race-2",
+            "users": 100,
+            "duration_s": 20,
+            "elapsed_s": 5.666,
+            "requests": 100,
+            "failures": 11,
+            "error_rate_pct": 11.0,
+            "http_rps": 62.65,
+            "p50_ms": 1300.0,
+            "p95_ms": 1600.0,
+            "p99_ms": 1600.0,
+            "outcomes": {
+              "place": 11,
+              "place 201": 10,
+              "place 409": 79
+            },
+            "by_operation": {
+              "place": {
+                "count": 11,
+                "rps": 6.89,
+                "p50_ms": 410.0,
+                "p95_ms": 1500.0,
+                "p99_ms": 1500.0
+              },
+              "place 201": {
+                "count": 10,
+                "rps": 6.27,
+                "p50_ms": 480.0,
+                "p95_ms": 660.0,
+                "p99_ms": 660.0
+              },
+              "place 409": {
+                "count": 79,
+                "rps": 49.5,
+                "p50_ms": 1400.0,
+                "p95_ms": 1600.0,
+                "p99_ms": 1600.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 46.72,
+              "total_rss_mib": 681.18,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 26.19,
+                  "rss_mib": 91.97
+                },
+                "proxy-1": {
+                  "cpu_pct": 1.84,
+                  "rss_mib": 11.91
+                },
+                "stream-1": {
+                  "cpu_pct": 0.99,
+                  "rss_mib": 80.64
+                },
+                "worker-1": {
+                  "cpu_pct": 7.04,
+                  "rss_mib": 250.94
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.32,
+                  "rss_mib": 80.32
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 6.67,
+                  "rss_mib": 58.55
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.13,
+                  "rss_mib": 8.78
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.54,
+                  "rss_mib": 3.84
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e3b-finite-race-3",
+            "users": 100,
+            "duration_s": 20,
+            "elapsed_s": 4.995,
+            "requests": 100,
+            "failures": 21,
+            "error_rate_pct": 21.0,
+            "http_rps": 108.77,
+            "p50_ms": 670.0,
+            "p95_ms": 880.0,
+            "p99_ms": 890.0,
+            "outcomes": {
+              "place": 21,
+              "place 201": 10,
+              "place 409": 69
+            },
+            "by_operation": {
+              "place": {
+                "count": 21,
+                "rps": 22.84,
+                "p50_ms": 400.0,
+                "p95_ms": 820.0,
+                "p99_ms": 830.0
+              },
+              "place 201": {
+                "count": 10,
+                "rps": 10.88,
+                "p50_ms": 440.0,
+                "p95_ms": 500.0,
+                "p99_ms": 500.0
+              },
+              "place 409": {
+                "count": 69,
+                "rps": 75.05,
+                "p50_ms": 710.0,
+                "p95_ms": 880.0,
+                "p99_ms": 890.0
+              }
+            },
+            "resources": {
+              "total_cpu_pct": 44.52,
+              "total_rss_mib": 675.19,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 23.7,
+                  "rss_mib": 91.84
+                },
+                "proxy-1": {
+                  "cpu_pct": 1.88,
+                  "rss_mib": 11.32
+                },
+                "stream-1": {
+                  "cpu_pct": 1.01,
+                  "rss_mib": 80.41
+                },
+                "worker-1": {
+                  "cpu_pct": 6.99,
+                  "rss_mib": 249.97
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.32,
+                  "rss_mib": 80.08
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 7.02,
+                  "rss_mib": 58.43
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 2.06,
+                  "rss_mib": 5.11
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.54,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 97.03,
+            "min": 62.65,
+            "max": 108.77
+          },
+          "p50_ms": {
+            "median": 780.0,
+            "min": 670.0,
+            "max": 1300.0
+          },
+          "p95_ms": {
+            "median": 990.0,
+            "min": 880.0,
+            "max": 1600.0
+          },
+          "p99_ms": {
+            "median": 1000.0,
+            "min": 890.0,
+            "max": 1600.0
+          }
+        }
+      }
+    },
+    "E4_flash_sales": {
+      "sold_out_1000_buyers_100_quota": {
+        "trials": [
+          {
+            "trial_id": "mono-e4a-soldout-1",
+            "total_requests": 1000,
+            "quota": 100,
+            "statuses": {
+              "202": 100,
+              "409": 257,
+              "503": 643
+            },
+            "committed_orders": 100,
+            "ingress_seconds": 6.864,
+            "http_rps": 145.7,
+            "admit_202_rps": 14.57,
+            "authoritative_order_tps": 35.94,
+            "http_latency_ms": {
+              "p50": 99.21,
+              "p95": 446.92,
+              "p99": 529.19
+            },
+            "e2e_order_latency_ms": {
+              "p50": 774.8,
+              "p95": 1165.0,
+              "p99": 1197.12
+            },
+            "auth_internal_rpc_calls": 0.0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0
+            },
+            "error_rate_pct": 64.3,
+            "resources": {
+              "total_cpu_pct": 165.18,
+              "total_rss_mib": 675.4,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 87.54,
+                  "rss_mib": 92.68
+                },
+                "proxy-1": {
+                  "cpu_pct": 9.28,
+                  "rss_mib": 10.85
+                },
+                "stream-1": {
+                  "cpu_pct": 19.57,
+                  "rss_mib": 81.23
+                },
+                "worker-1": {
+                  "cpu_pct": 13.24,
+                  "rss_mib": 250.22
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.41,
+                  "rss_mib": 79.84
+                },
+                "beat": {
+                  "cpu_pct": 0.17,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 26.36,
+                  "rss_mib": 56.85
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 6.86,
+                  "rss_mib": 5.7
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 1.75,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e4a-soldout-2",
+            "total_requests": 1000,
+            "quota": 100,
+            "statuses": {
+              "202": 100,
+              "409": 285,
+              "503": 615
+            },
+            "committed_orders": 100,
+            "ingress_seconds": 8.519,
+            "http_rps": 117.38,
+            "admit_202_rps": 11.74,
+            "authoritative_order_tps": 33.26,
+            "http_latency_ms": {
+              "p50": 115.63,
+              "p95": 526.36,
+              "p99": 750.76
+            },
+            "e2e_order_latency_ms": {
+              "p50": 1077.1,
+              "p95": 1498.35,
+              "p99": 1539.15
+            },
+            "auth_internal_rpc_calls": 0.0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0
+            },
+            "error_rate_pct": 61.5,
+            "resources": {
+              "total_cpu_pct": 148.95,
+              "total_rss_mib": 680.0,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 80.22,
+                  "rss_mib": 92.36
+                },
+                "proxy-1": {
+                  "cpu_pct": 8.64,
+                  "rss_mib": 10.89
+                },
+                "stream-1": {
+                  "cpu_pct": 16.65,
+                  "rss_mib": 81.14
+                },
+                "worker-1": {
+                  "cpu_pct": 9.77,
+                  "rss_mib": 249.98
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.38,
+                  "rss_mib": 80.08
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 25.41,
+                  "rss_mib": 61.05
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 5.78,
+                  "rss_mib": 6.47
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.1,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e4a-soldout-3",
+            "total_requests": 1000,
+            "quota": 100,
+            "statuses": {
+              "202": 100,
+              "409": 341,
+              "503": 559
+            },
+            "committed_orders": 100,
+            "ingress_seconds": 9.873,
+            "http_rps": 101.28,
+            "admit_202_rps": 10.13,
+            "authoritative_order_tps": 33.96,
+            "http_latency_ms": {
+              "p50": 134.96,
+              "p95": 670.78,
+              "p99": 851.42
+            },
+            "e2e_order_latency_ms": {
+              "p50": 1145.33,
+              "p95": 1402.74,
+              "p99": 1434.0
+            },
+            "auth_internal_rpc_calls": 0.0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0
+            },
+            "error_rate_pct": 55.9,
+            "resources": {
+              "total_cpu_pct": 148.9,
+              "total_rss_mib": 679.0,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 82.47,
+                  "rss_mib": 94.11
+                },
+                "proxy-1": {
+                  "cpu_pct": 7.86,
+                  "rss_mib": 11.97
+                },
+                "stream-1": {
+                  "cpu_pct": 14.83,
+                  "rss_mib": 81.3
+                },
+                "worker-1": {
+                  "cpu_pct": 9.21,
+                  "rss_mib": 249.75
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.38,
+                  "rss_mib": 80.09
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 25.58,
+                  "rss_mib": 57.8
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 6.44,
+                  "rss_mib": 5.95
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.13,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 117.38,
+            "min": 101.28,
+            "max": 145.7
+          },
+          "admit_202_rps": {
+            "median": 11.74,
+            "min": 10.13,
+            "max": 14.57
+          },
+          "authoritative_order_tps": {
+            "median": 33.96,
+            "min": 33.26,
+            "max": 35.94
+          }
+        }
+      },
+      "sustained_300_buyers_300_quota": {
+        "trials": [
+          {
+            "trial_id": "mono-e4b-sustained-1",
+            "total_requests": 300,
+            "quota": 300,
+            "statuses": {
+              "202": 157,
+              "503": 143
+            },
+            "committed_orders": 157,
+            "ingress_seconds": 4.844,
+            "http_rps": 61.93,
+            "admit_202_rps": 32.41,
+            "authoritative_order_tps": 28.2,
+            "http_latency_ms": {
+              "p50": 223.48,
+              "p95": 1032.17,
+              "p99": 1245.39
+            },
+            "e2e_order_latency_ms": {
+              "p50": 1229.98,
+              "p95": 1738.89,
+              "p99": 1850.96
+            },
+            "auth_internal_rpc_calls": 0.0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0
+            },
+            "error_rate_pct": 47.6667,
+            "resources": {
+              "total_cpu_pct": 171.36,
+              "total_rss_mib": 677.68,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 65.53,
+                  "rss_mib": 92.68
+                },
+                "proxy-1": {
+                  "cpu_pct": 4.89,
+                  "rss_mib": 11.5
+                },
+                "stream-1": {
+                  "cpu_pct": 47.29,
+                  "rss_mib": 81.52
+                },
+                "worker-1": {
+                  "cpu_pct": 13.02,
+                  "rss_mib": 249.77
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.41,
+                  "rss_mib": 80.08
+                },
+                "beat": {
+                  "cpu_pct": 0.22,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 30.11,
+                  "rss_mib": 58.34
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 7.14,
+                  "rss_mib": 5.76
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.75,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e4b-sustained-2",
+            "total_requests": 300,
+            "quota": 300,
+            "statuses": {
+              "202": 140,
+              "503": 160
+            },
+            "committed_orders": 140,
+            "ingress_seconds": 3.099,
+            "http_rps": 96.82,
+            "admit_202_rps": 45.18,
+            "authoritative_order_tps": 32.83,
+            "http_latency_ms": {
+              "p50": 178.11,
+              "p95": 545.47,
+              "p99": 657.29
+            },
+            "e2e_order_latency_ms": {
+              "p50": 1407.8,
+              "p95": 1992.27,
+              "p99": 2078.87
+            },
+            "auth_internal_rpc_calls": 0.0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0
+            },
+            "error_rate_pct": 53.3333,
+            "resources": {
+              "total_cpu_pct": 168.67,
+              "total_rss_mib": 678.23,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 65.84,
+                  "rss_mib": 92.25
+                },
+                "proxy-1": {
+                  "cpu_pct": 6.22,
+                  "rss_mib": 11.09
+                },
+                "stream-1": {
+                  "cpu_pct": 49.29,
+                  "rss_mib": 81.95
+                },
+                "worker-1": {
+                  "cpu_pct": 10.71,
+                  "rss_mib": 250.66
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.45,
+                  "rss_mib": 79.85
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 26.87,
+                  "rss_mib": 57.48
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 7.08,
+                  "rss_mib": 6.74
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.21,
+                  "rss_mib": 3.98
+                }
+              }
+            }
+          },
+          {
+            "trial_id": "mono-e4b-sustained-3",
+            "total_requests": 300,
+            "quota": 300,
+            "statuses": {
+              "202": 144,
+              "503": 156
+            },
+            "committed_orders": 144,
+            "ingress_seconds": 4.992,
+            "http_rps": 60.1,
+            "admit_202_rps": 28.85,
+            "authoritative_order_tps": 25.34,
+            "http_latency_ms": {
+              "p50": 205.21,
+              "p95": 897.87,
+              "p99": 1189.96
+            },
+            "e2e_order_latency_ms": {
+              "p50": 1559.4,
+              "p95": 2179.97,
+              "p99": 2338.86
+            },
+            "auth_internal_rpc_calls": 0.0,
+            "reconciliation_diffs": {
+              "quota_difference": 0,
+              "reserved_difference": 0,
+              "sold_difference": 0,
+              "listing_difference": 0
+            },
+            "error_rate_pct": 52.0,
+            "resources": {
+              "total_cpu_pct": 172.77,
+              "total_rss_mib": 678.36,
+              "pg_app_connections": 9,
+              "containers": {
+                "web-1": {
+                  "cpu_pct": 66.01,
+                  "rss_mib": 92.57
+                },
+                "proxy-1": {
+                  "cpu_pct": 5.99,
+                  "rss_mib": 11.14
+                },
+                "stream-1": {
+                  "cpu_pct": 46.78,
+                  "rss_mib": 81.92
+                },
+                "worker-1": {
+                  "cpu_pct": 12.21,
+                  "rss_mib": 249.53
+                },
+                "dispatcher-1": {
+                  "cpu_pct": 0.51,
+                  "rss_mib": 80.09
+                },
+                "beat": {
+                  "cpu_pct": 0.0,
+                  "rss_mib": 94.23
+                },
+                "db-1": {
+                  "cpu_pct": 31.25,
+                  "rss_mib": 57.89
+                },
+                "redis-critical-1": {
+                  "cpu_pct": 7.17,
+                  "rss_mib": 7.19
+                },
+                "redis-cache-1": {
+                  "cpu_pct": 2.85,
+                  "rss_mib": 3.8
+                }
+              }
+            }
+          }
+        ],
+        "summary": {
+          "http_rps": {
+            "median": 61.93,
+            "min": 60.1,
+            "max": 96.82
+          },
+          "admit_202_rps": {
+            "median": 32.41,
+            "min": 28.85,
+            "max": 45.18
+          },
+          "authoritative_order_tps": {
+            "median": 28.2,
+            "min": 25.34,
+            "max": 32.83
+          }
+        }
+      }
+    },
+    "E5_scale_out": {
+      "read_scale": {
+        "web_1x": {
+          "trials": [
+            {
+              "trial_id": "mono-e5a-web1-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.409,
+              "requests": 544,
+              "failures": 10,
+              "error_rate_pct": 1.8382,
+              "http_rps": 110.35,
+              "p50_ms": 140.0,
+              "p95_ms": 590.0,
+              "p99_ms": 900.0,
+              "outcomes": {
+                "catalog 200": 278,
+                "detail-hot": 10,
+                "detail-hot 200": 256
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 278,
+                  "rps": 56.39,
+                  "p50_ms": 140.0,
+                  "p95_ms": 840.0,
+                  "p99_ms": 900.0
+                },
+                "detail-hot": {
+                  "count": 10,
+                  "rps": 2.03,
+                  "p50_ms": 200.0,
+                  "p95_ms": 250.0,
+                  "p99_ms": 250.0
+                },
+                "detail-hot 200": {
+                  "count": 256,
+                  "rps": 51.93,
+                  "p50_ms": 140.0,
+                  "p95_ms": 420.0,
+                  "p99_ms": 890.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 75.35,
+                "total_rss_mib": 677.88,
+                "pg_app_connections": 9,
+                "containers": {
+                  "web-1": {
+                    "cpu_pct": 47.3,
+                    "rss_mib": 92.14
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 2.87,
+                    "rss_mib": 11.6
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.27,
+                    "rss_mib": 81.92
+                  },
+                  "worker-1": {
+                    "cpu_pct": 8.8,
+                    "rss_mib": 249.57
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.38,
+                    "rss_mib": 80.1
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 9.85,
+                    "rss_mib": 57.83
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.22,
+                    "rss_mib": 6.04
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.66,
+                    "rss_mib": 4.45
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "mono-e5a-web1-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.269,
+              "requests": 624,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 136.48,
+              "p50_ms": 110.0,
+              "p95_ms": 360.0,
+              "p99_ms": 880.0,
+              "outcomes": {
+                "catalog 200": 315,
+                "detail-hot 200": 309
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 315,
+                  "rps": 68.9,
+                  "p50_ms": 120.0,
+                  "p95_ms": 380.0,
+                  "p99_ms": 880.0
+                },
+                "detail-hot 200": {
+                  "count": 309,
+                  "rps": 67.58,
+                  "p50_ms": 100.0,
+                  "p95_ms": 290.0,
+                  "p99_ms": 880.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 73.41,
+                "total_rss_mib": 693.78,
+                "pg_app_connections": 9,
+                "containers": {
+                  "web-1": {
+                    "cpu_pct": 45.1,
+                    "rss_mib": 92.12
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 3.59,
+                    "rss_mib": 10.72
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.24,
+                    "rss_mib": 81.94
+                  },
+                  "worker-1": {
+                    "cpu_pct": 8.9,
+                    "rss_mib": 263.93
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.33,
+                    "rss_mib": 79.87
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 9.53,
+                    "rss_mib": 60.54
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.16,
+                    "rss_mib": 5.98
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.56,
+                    "rss_mib": 4.45
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "mono-e5a-web1-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.049,
+              "requests": 643,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 127.74,
+              "p50_ms": 120.0,
+              "p95_ms": 420.0,
+              "p99_ms": 950.0,
+              "outcomes": {
+                "catalog 200": 316,
+                "detail-hot 200": 327
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 316,
+                  "rps": 62.78,
+                  "p50_ms": 130.0,
+                  "p95_ms": 570.0,
+                  "p99_ms": 960.0
+                },
+                "detail-hot 200": {
+                  "count": 327,
+                  "rps": 64.96,
+                  "p50_ms": 110.0,
+                  "p95_ms": 350.0,
+                  "p99_ms": 950.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 75.24,
+                "total_rss_mib": 678.04,
+                "pg_app_connections": 9,
+                "containers": {
+                  "web-1": {
+                    "cpu_pct": 45.78,
+                    "rss_mib": 92.4
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 3.43,
+                    "rss_mib": 11.16
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.16,
+                    "rss_mib": 81.73
+                  },
+                  "worker-1": {
+                    "cpu_pct": 9.22,
+                    "rss_mib": 249.9
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.33,
+                    "rss_mib": 80.12
+                  },
+                  "beat": {
+                    "cpu_pct": 0.12,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 9.66,
+                    "rss_mib": 57.07
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.67,
+                    "rss_mib": 6.92
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.87,
+                    "rss_mib": 4.51
+                  }
+                }
+              }
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 127.74,
+              "min": 110.35,
+              "max": 136.48
+            },
+            "p50_ms": {
+              "median": 120.0,
+              "min": 110.0,
+              "max": 140.0
+            },
+            "p95_ms": {
+              "median": 420.0,
+              "min": 360.0,
+              "max": 590.0
+            },
+            "p99_ms": {
+              "median": 900.0,
+              "min": 880.0,
+              "max": 950.0
+            }
+          }
+        },
+        "web_2x": {
+          "trials": [
+            {
+              "trial_id": "mono-e5a-web2-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.1,
+              "requests": 1027,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 196.88,
+              "p50_ms": 62.0,
+              "p95_ms": 370.0,
+              "p99_ms": 1100.0,
+              "outcomes": {
+                "catalog 200": 504,
+                "detail-hot 200": 523
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 504,
+                  "rps": 96.62,
+                  "p50_ms": 72.0,
+                  "p95_ms": 440.0,
+                  "p99_ms": 1100.0
+                },
+                "detail-hot 200": {
+                  "count": 523,
+                  "rps": 100.26,
+                  "p50_ms": 49.0,
+                  "p95_ms": 290.0,
+                  "p99_ms": 1100.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 120.29,
+                "total_rss_mib": 779.84,
+                "pg_app_connections": 14,
+                "containers": {
+                  "web-2": {
+                    "cpu_pct": 45.73,
+                    "rss_mib": 87.24
+                  },
+                  "web-1": {
+                    "cpu_pct": 40.35,
+                    "rss_mib": 92.03
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 4.95,
+                    "rss_mib": 11.25
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.27,
+                    "rss_mib": 82.25
+                  },
+                  "worker-1": {
+                    "cpu_pct": 9.4,
+                    "rss_mib": 250.21
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.37,
+                    "rss_mib": 80.14
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 12.14,
+                    "rss_mib": 71.66
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.22,
+                    "rss_mib": 6.04
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 3.86,
+                    "rss_mib": 4.79
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "mono-e5a-web2-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.378,
+              "requests": 1223,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 244.06,
+              "p50_ms": 59.0,
+              "p95_ms": 260.0,
+              "p99_ms": 990.0,
+              "outcomes": {
+                "catalog 200": 576,
+                "detail-hot 200": 647
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 576,
+                  "rps": 114.94,
+                  "p50_ms": 64.0,
+                  "p95_ms": 280.0,
+                  "p99_ms": 1000.0
+                },
+                "detail-hot 200": {
+                  "count": 647,
+                  "rps": 129.11,
+                  "p50_ms": 54.0,
+                  "p95_ms": 250.0,
+                  "p99_ms": 990.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 112.2,
+                "total_rss_mib": 779.41,
+                "pg_app_connections": 14,
+                "containers": {
+                  "web-2": {
+                    "cpu_pct": 39.77,
+                    "rss_mib": 87.68
+                  },
+                  "web-1": {
+                    "cpu_pct": 41.04,
+                    "rss_mib": 92.18
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 5.52,
+                    "rss_mib": 11.14
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.25,
+                    "rss_mib": 82.02
+                  },
+                  "worker-1": {
+                    "cpu_pct": 9.0,
+                    "rss_mib": 250.56
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.37,
+                    "rss_mib": 79.91
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 8.89,
+                    "rss_mib": 69.39
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.2,
+                    "rss_mib": 6.88
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 4.16,
+                    "rss_mib": 5.42
+                  }
+                }
+              }
+            },
+            {
+              "trial_id": "mono-e5a-web2-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.596,
+              "requests": 1190,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 242.17,
+              "p50_ms": 64.0,
+              "p95_ms": 250.0,
+              "p99_ms": 1000.0,
+              "outcomes": {
+                "catalog 200": 588,
+                "detail-hot 200": 602
+              },
+              "by_operation": {
+                "catalog 200": {
+                  "count": 588,
+                  "rps": 119.66,
+                  "p50_ms": 66.0,
+                  "p95_ms": 280.0,
+                  "p99_ms": 1100.0
+                },
+                "detail-hot 200": {
+                  "count": 602,
+                  "rps": 122.51,
+                  "p50_ms": 63.0,
+                  "p95_ms": 230.0,
+                  "p99_ms": 970.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 116.48,
+                "total_rss_mib": 776.29,
+                "pg_app_connections": 14,
+                "containers": {
+                  "web-2": {
+                    "cpu_pct": 36.23,
+                    "rss_mib": 88.2
+                  },
+                  "web-1": {
+                    "cpu_pct": 46.17,
+                    "rss_mib": 92.55
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 5.27,
+                    "rss_mib": 10.99
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.38,
+                    "rss_mib": 81.78
+                  },
+                  "worker-1": {
+                    "cpu_pct": 10.48,
+                    "rss_mib": 250.47
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.4,
+                    "rss_mib": 79.91
+                  },
+                  "beat": {
+                    "cpu_pct": 0.12,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 9.79,
+                    "rss_mib": 67.32
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.99,
+                    "rss_mib": 6.16
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 3.65,
+                    "rss_mib": 4.68
+                  }
+                }
+              }
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 242.17,
+              "min": 196.88,
+              "max": 244.06
+            },
+            "p50_ms": {
+              "median": 62.0,
+              "min": 59.0,
+              "max": 64.0
+            },
+            "p95_ms": {
+              "median": 260.0,
+              "min": 250.0,
+              "max": 370.0
+            },
+            "p99_ms": {
+              "median": 1000.0,
+              "min": 990.0,
+              "max": 1100.0
+            }
+          }
+        }
+      },
+      "trade_scale": {
+        "web_1x": {
+          "trials": [
+            {
+              "trial_id": "mono-e5b-web1-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.752,
+              "requests": 294,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 56.82,
+              "p50_ms": 310.0,
+              "p95_ms": 1200.0,
+              "p99_ms": 1400.0,
+              "outcomes": {
+                "order-create 201": 147,
+                "order-pay 200": 147
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 147,
+                  "rps": 28.41,
+                  "p50_ms": 330.0,
+                  "p95_ms": 1100.0,
+                  "p99_ms": 1500.0
+                },
+                "order-pay 200": {
+                  "count": 147,
+                  "rps": 28.41,
+                  "p50_ms": 270.0,
+                  "p95_ms": 1200.0,
+                  "p99_ms": 1300.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 81.74,
+                "total_rss_mib": 680.43,
+                "pg_app_connections": 9,
+                "containers": {
+                  "web-1": {
+                    "cpu_pct": 49.72,
+                    "rss_mib": 92.28
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 2.19,
+                    "rss_mib": 11.1
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.26,
+                    "rss_mib": 81.97
+                  },
+                  "worker-1": {
+                    "cpu_pct": 8.9,
+                    "rss_mib": 249.66
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.35,
+                    "rss_mib": 79.89
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 14.24,
+                    "rss_mib": 61.38
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 3.1,
+                    "rss_mib": 5.77
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 1.98,
+                    "rss_mib": 4.15
+                  }
+                }
+              },
+              "authoritative_order_tps": 15.07
+            },
+            {
+              "trial_id": "mono-e5b-web1-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.385,
+              "requests": 310,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 59.86,
+              "p50_ms": 310.0,
+              "p95_ms": 960.0,
+              "p99_ms": 1100.0,
+              "outcomes": {
+                "order-create 201": 155,
+                "order-pay 200": 155
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 155,
+                  "rps": 29.93,
+                  "p50_ms": 340.0,
+                  "p95_ms": 900.0,
+                  "p99_ms": 1200.0
+                },
+                "order-pay 200": {
+                  "count": 155,
+                  "rps": 29.93,
+                  "p50_ms": 260.0,
+                  "p95_ms": 980.0,
+                  "p99_ms": 1100.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 80.43,
+                "total_rss_mib": 683.85,
+                "pg_app_connections": 9,
+                "containers": {
+                  "web-1": {
+                    "cpu_pct": 49.29,
+                    "rss_mib": 91.66
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 2.48,
+                    "rss_mib": 10.87
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.23,
+                    "rss_mib": 81.73
+                  },
+                  "worker-1": {
+                    "cpu_pct": 10.24,
+                    "rss_mib": 249.66
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.39,
+                    "rss_mib": 80.14
+                  },
+                  "beat": {
+                    "cpu_pct": 0.1,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 12.76,
+                    "rss_mib": 65.8
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.25,
+                    "rss_mib": 5.61
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 1.69,
+                    "rss_mib": 4.15
+                  }
+                }
+              },
+              "authoritative_order_tps": 16.52
+            },
+            {
+              "trial_id": "mono-e5b-web1-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.414,
+              "requests": 340,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 62.59,
+              "p50_ms": 280.0,
+              "p95_ms": 980.0,
+              "p99_ms": 1100.0,
+              "outcomes": {
+                "order-create 201": 170,
+                "order-pay 200": 170
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 170,
+                  "rps": 31.3,
+                  "p50_ms": 330.0,
+                  "p95_ms": 1000.0,
+                  "p99_ms": 1100.0
+                },
+                "order-pay 200": {
+                  "count": 170,
+                  "rps": 31.3,
+                  "p50_ms": 240.0,
+                  "p95_ms": 940.0,
+                  "p99_ms": 1200.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 81.65,
+                "total_rss_mib": 680.96,
+                "pg_app_connections": 9,
+                "containers": {
+                  "web-1": {
+                    "cpu_pct": 51.2,
+                    "rss_mib": 91.91
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 2.21,
+                    "rss_mib": 10.74
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.22,
+                    "rss_mib": 81.98
+                  },
+                  "worker-1": {
+                    "cpu_pct": 8.82,
+                    "rss_mib": 249.91
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.31,
+                    "rss_mib": 80.13
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 13.8,
+                    "rss_mib": 62.09
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.22,
+                    "rss_mib": 5.82
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 1.87,
+                    "rss_mib": 4.15
+                  }
+                }
+              },
+              "authoritative_order_tps": 18.06
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 59.86,
+              "min": 56.82,
+              "max": 62.59
+            },
+            "authoritative_order_tps": {
+              "median": 16.52,
+              "min": 15.07,
+              "max": 18.06
+            },
+            "p50_ms": {
+              "median": 310.0,
+              "min": 280.0,
+              "max": 310.0
+            },
+            "p95_ms": {
+              "median": 980.0,
+              "min": 960.0,
+              "max": 1200.0
+            },
+            "p99_ms": {
+              "median": 1100.0,
+              "min": 1100.0,
+              "max": 1400.0
+            }
+          }
+        },
+        "web_2x": {
+          "trials": [
+            {
+              "trial_id": "mono-e5b-web2-1",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.348,
+              "requests": 460,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 92.53,
+              "p50_ms": 200.0,
+              "p95_ms": 850.0,
+              "p99_ms": 970.0,
+              "outcomes": {
+                "order-create 201": 230,
+                "order-pay 200": 230
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 230,
+                  "rps": 46.26,
+                  "p50_ms": 270.0,
+                  "p95_ms": 870.0,
+                  "p99_ms": 990.0
+                },
+                "order-pay 200": {
+                  "count": 230,
+                  "rps": 46.26,
+                  "p50_ms": 150.0,
+                  "p95_ms": 810.0,
+                  "p99_ms": 930.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 130.71,
+                "total_rss_mib": 785.32,
+                "pg_app_connections": 14,
+                "containers": {
+                  "web-2": {
+                    "cpu_pct": 42.69,
+                    "rss_mib": 88.89
+                  },
+                  "web-1": {
+                    "cpu_pct": 44.21,
+                    "rss_mib": 91.87
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 3.22,
+                    "rss_mib": 11.63
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.26,
+                    "rss_mib": 82.04
+                  },
+                  "worker-1": {
+                    "cpu_pct": 10.66,
+                    "rss_mib": 250.0
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.39,
+                    "rss_mib": 80.17
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 23.19,
+                    "rss_mib": 75.38
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 3.23,
+                    "rss_mib": 6.71
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 1.86,
+                    "rss_mib": 4.4
+                  }
+                }
+              },
+              "authoritative_order_tps": 24.6
+            },
+            {
+              "trial_id": "mono-e5b-web2-2",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.589,
+              "requests": 474,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 94.1,
+              "p50_ms": 190.0,
+              "p95_ms": 950.0,
+              "p99_ms": 1200.0,
+              "outcomes": {
+                "order-create 201": 237,
+                "order-pay 200": 237
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 237,
+                  "rps": 47.05,
+                  "p50_ms": 200.0,
+                  "p95_ms": 940.0,
+                  "p99_ms": 1200.0
+                },
+                "order-pay 200": {
+                  "count": 237,
+                  "rps": 47.05,
+                  "p50_ms": 190.0,
+                  "p95_ms": 970.0,
+                  "p99_ms": 1100.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 128.03,
+                "total_rss_mib": 792.64,
+                "pg_app_connections": 14,
+                "containers": {
+                  "web-2": {
+                    "cpu_pct": 44.08,
+                    "rss_mib": 87.92
+                  },
+                  "web-1": {
+                    "cpu_pct": 41.98,
+                    "rss_mib": 101.79
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 2.82,
+                    "rss_mib": 10.16
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.33,
+                    "rss_mib": 82.05
+                  },
+                  "worker-1": {
+                    "cpu_pct": 11.35,
+                    "rss_mib": 250.18
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.39,
+                    "rss_mib": 79.93
+                  },
+                  "beat": {
+                    "cpu_pct": 0.13,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 21.17,
+                    "rss_mib": 76.07
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.58,
+                    "rss_mib": 6.08
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.2,
+                    "rss_mib": 4.23
+                  }
+                }
+              },
+              "authoritative_order_tps": 24.72
+            },
+            {
+              "trial_id": "mono-e5b-web2-3",
+              "users": 24,
+              "duration_s": 6,
+              "elapsed_s": 9.444,
+              "requests": 514,
+              "failures": 0,
+              "error_rate_pct": 0.0,
+              "http_rps": 103.23,
+              "p50_ms": 180.0,
+              "p95_ms": 760.0,
+              "p99_ms": 1100.0,
+              "outcomes": {
+                "order-create 201": 257,
+                "order-pay 200": 257
+              },
+              "by_operation": {
+                "order-create 201": {
+                  "count": 257,
+                  "rps": 51.61,
+                  "p50_ms": 210.0,
+                  "p95_ms": 630.0,
+                  "p99_ms": 1100.0
+                },
+                "order-pay 200": {
+                  "count": 257,
+                  "rps": 51.61,
+                  "p50_ms": 150.0,
+                  "p95_ms": 950.0,
+                  "p99_ms": 1100.0
+                }
+              },
+              "resources": {
+                "total_cpu_pct": 131.92,
+                "total_rss_mib": 784.02,
+                "pg_app_connections": 14,
+                "containers": {
+                  "web-2": {
+                    "cpu_pct": 44.34,
+                    "rss_mib": 88.07
+                  },
+                  "web-1": {
+                    "cpu_pct": 44.83,
+                    "rss_mib": 93.05
+                  },
+                  "proxy-1": {
+                    "cpu_pct": 3.64,
+                    "rss_mib": 10.89
+                  },
+                  "stream-1": {
+                    "cpu_pct": 1.21,
+                    "rss_mib": 82.3
+                  },
+                  "worker-1": {
+                    "cpu_pct": 10.12,
+                    "rss_mib": 249.77
+                  },
+                  "dispatcher-1": {
+                    "cpu_pct": 0.4,
+                    "rss_mib": 79.93
+                  },
+                  "beat": {
+                    "cpu_pct": 0.0,
+                    "rss_mib": 94.23
+                  },
+                  "db-1": {
+                    "cpu_pct": 22.81,
+                    "rss_mib": 75.76
+                  },
+                  "redis-critical-1": {
+                    "cpu_pct": 2.55,
+                    "rss_mib": 5.79
+                  },
+                  "redis-cache-1": {
+                    "cpu_pct": 2.02,
+                    "rss_mib": 4.23
+                  }
+                }
+              },
+              "authoritative_order_tps": 27.21
+            }
+          ],
+          "summary": {
+            "http_rps": {
+              "median": 94.1,
+              "min": 92.53,
+              "max": 103.23
+            },
+            "authoritative_order_tps": {
+              "median": 24.72,
+              "min": 24.6,
+              "max": 27.21
+            },
+            "p50_ms": {
+              "median": 190.0,
+              "min": 180.0,
+              "max": 200.0
+            },
+            "p95_ms": {
+              "median": 850.0,
+              "min": 760.0,
+              "max": 950.0
+            },
+            "p99_ms": {
+              "median": 1100.0,
+              "min": 970.0,
+              "max": 1200.0
+            }
+          }
+        }
+      }
+    },
+    "E6_fault_isolation": {
+      "single_api_outage_blast_radius": [
+        {
+          "trial": 1,
+          "books_availability_pct": 0.0,
+          "market_availability_pct": 0.0,
+          "orders_me_availability_pct": 0.0,
+          "monolith_recovery_seconds": 3.464
+        },
+        {
+          "trial": 2,
+          "books_availability_pct": 0.0,
+          "market_availability_pct": 0.0,
+          "orders_me_availability_pct": 0.0,
+          "monolith_recovery_seconds": 3.906
+        },
+        {
+          "trial": 3,
+          "books_availability_pct": 0.0,
+          "market_availability_pct": 0.0,
+          "orders_me_availability_pct": 0.0,
+          "monolith_recovery_seconds": 3.832
+        }
+      ]
+    }
+  }
+}

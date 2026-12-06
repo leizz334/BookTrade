@@ -1,9 +1,8 @@
-"""Shared pytest hooks for BT3 live integration tests.
+"""Shared pytest fixtures for BT3 microservice integration & concurrency suites.
 
-Resets ONLY the scoped auth rate-limit counter keys (booktrade:bt3:auth:rate:*) between test
-functions so consecutive integration tests from 127.0.0.1 do not trip the real 20/300s signup IP
-rate limit while keeping rate-limit enforcement 100% active inside every test.
-Never runs FLUSHDB/FLUSHALL or touches any other Redis namespace.
+Provides inter-test isolation for the single-IP (`127.0.0.1`) Auth sliding-window rate-limit keys
+(`booktrade:bt3:auth:limit:v1:*`) so rate-limit tests in one test function do not starve user signup
+in subsequent test modules, without modifying rate-limit behavior within any individual test.
 """
 
 from __future__ import annotations
@@ -14,21 +13,30 @@ import pytest
 
 WSL = ["wsl.exe", "-d", "Ubuntu-24.04", "-u", "root", "--exec"]
 
-
-def _clear_bt3_rate_limit_keys() -> None:
-    cmd = [
-        *WSL,
-        "docker",
-        "exec",
-        "booktrade-bt3-redis-critical-1",
-        "sh",
-        "-c",
-        'redis-cli --scan --pattern "booktrade:bt3:auth:limit:v1:*" | xargs -r redis-cli DEL >/dev/null',
-    ]
-    subprocess.run(cmd, encoding="utf-8", errors="replace", capture_output=True, check=False)
+_CLEAR_AUTH_LIMIT_LUA = (
+    "local cur='0'; local deleted=0; "
+    "repeat local r=redis.call('SCAN', cur, 'MATCH', ARGV[1], 'COUNT', 200); "
+    "cur=r[1]; local ks=r[2]; "
+    "if #ks>0 then deleted=deleted+redis.call('DEL', unpack(ks)) end; "
+    "until cur=='0'; return deleted"
+)
 
 
 @pytest.fixture(autouse=True)
-def _reset_bt3_auth_rate_limits():
-    _clear_bt3_rate_limit_keys()
+def _reset_bt3_auth_rate_limit_between_tests():
+    subprocess.run(
+        [
+            *WSL,
+            "docker",
+            "exec",
+            "booktrade-bt3-redis-critical-1",
+            "redis-cli",
+            "EVAL",
+            _CLEAR_AUTH_LIMIT_LUA,
+            "0",
+            "booktrade:bt3:*limit:v1:*",
+        ],
+        capture_output=True,
+        check=False,
+    )
     yield

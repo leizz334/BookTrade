@@ -1,0 +1,890 @@
+{
+  "recorded_at": "2026-12-06T10:30:27Z",
+  "baseline_monolith_commit": "47f063fbd25d38f632bd9702ff94d8e5803613dd",
+  "m5_optimization_recheck": {
+    "recorded_at": "2026-12-06T17:27:05+08:00",
+    "scope": "BT3-M6-T2 paired verification of M5 RabbitMQ CPU, Auth Worker RSS, and 180-event drain claims",
+    "rabbitmq_cpu_paired_retest": {
+      "finding": "M5-T3 fixed the aio_pika QueueIterator 0.5s reconnect storm, lowering RabbitMQ beam.smp daemon CPU to 0.33%-0.49%. However, compose.bt3.yml retained `rabbitmq-diagnostics -q ping` at interval=5s, cold-booting a fresh Elixir/BEAM VM every 5s and keeping container-cgroup CPU at 57.77% median. Replacing the container healthcheck with BusyBox `nc -z 127.0.0.1 5672` reduced true container-cgroup CPU to 1.50% median (-97.4%).",
+      "before_m5_as_shipped_diagnostics_5s": {
+        "median_cgroup_cpu_pct": 57.77,
+        "range_cgroup_cpu_pct": [
+          50.55,
+          60.2
+        ],
+        "median_beam_smp_cpu_pct": 0.33,
+        "trials": [
+          {
+            "trial": 1,
+            "window_seconds": 6.142,
+            "cgroup_cpu_pct": 57.77,
+            "beam_smp_cpu_pct": 0.33
+          },
+          {
+            "trial": 2,
+            "window_seconds": 6.148,
+            "cgroup_cpu_pct": 60.2,
+            "beam_smp_cpu_pct": 0.49
+          },
+          {
+            "trial": 3,
+            "window_seconds": 6.149,
+            "cgroup_cpu_pct": 50.55,
+            "beam_smp_cpu_pct": 0.33
+          }
+        ]
+      },
+      "after_m6_nc_5672_healthcheck": {
+        "median_cgroup_cpu_pct": 1.5,
+        "range_cgroup_cpu_pct": [
+          1.4,
+          2.02
+        ],
+        "median_beam_smp_cpu_pct": 0.49,
+        "trials": [
+          {
+            "trial": 1,
+            "window_seconds": 6.165,
+            "cgroup_cpu_pct": 2.02,
+            "beam_smp_cpu_pct": 0.65
+          },
+          {
+            "trial": 2,
+            "window_seconds": 6.13,
+            "cgroup_cpu_pct": 1.4,
+            "beam_smp_cpu_pct": 0.49
+          },
+          {
+            "trial": 3,
+            "window_seconds": 6.132,
+            "cgroup_cpu_pct": 1.5,
+            "beam_smp_cpu_pct": 0.49
+          }
+        ]
+      }
+    },
+    "auth_worker_memory_and_drain_retest": {
+      "mem_limit_mib": 224,
+      "idle_rss_mib": 153.98,
+      "median_steady_rss_mib": 160.51,
+      "max_peak_rss_mib": 172.66,
+      "median_180_event_drain_seconds": 2.521,
+      "range_180_event_drain_seconds": [
+        2.401,
+        2.647
+      ],
+      "median_events_per_sec": 71.4,
+      "note": "M5-T1's 37.34s total included inter-wave sleep intervals across 3x60 waves; single continuous 180-event wave (120 LOCAL_CELERY + 60 RABBITMQ) drains in 2.521s median (~0.84s per 60 events) with zero monotonic RSS growth.",
+      "trials": [
+        {
+          "trial": 1,
+          "events_total": 180,
+          "local_celery_events": 120,
+          "rabbitmq_events": 60,
+          "drain_seconds": 2.647,
+          "events_per_sec": 68.0,
+          "peak_rss_mib": 165.61,
+          "steady_rss_mib": 159.96,
+          "mem_limit_mib": 224,
+          "auth_db_peak_conns_including_api": 5
+        },
+        {
+          "trial": 2,
+          "events_total": 180,
+          "local_celery_events": 120,
+          "rabbitmq_events": 60,
+          "drain_seconds": 2.521,
+          "events_per_sec": 71.4,
+          "peak_rss_mib": 168.85,
+          "steady_rss_mib": 161.06,
+          "mem_limit_mib": 224,
+          "auth_db_peak_conns_including_api": 4
+        },
+        {
+          "trial": 3,
+          "events_total": 180,
+          "local_celery_events": 120,
+          "rabbitmq_events": 60,
+          "drain_seconds": 2.401,
+          "events_per_sec": 74.97,
+          "peak_rss_mib": 172.66,
+          "steady_rss_mib": 160.51,
+          "mem_limit_mib": 224,
+          "auth_db_peak_conns_including_api": 5
+        }
+      ]
+    }
+  },
+  "E1_overall_architecture": {
+    "monolith_default_1web": {
+      "http_rps": {
+        "median": 76.25,
+        "min": 67.64,
+        "max": 81.63
+      },
+      "p50_ms": {
+        "median": 120.0,
+        "min": 110.0,
+        "max": 120.0
+      },
+      "p95_ms": {
+        "median": 650.0,
+        "min": 410.0,
+        "max": 790.0
+      },
+      "p99_ms": {
+        "median": 1200.0,
+        "min": 1100.0,
+        "max": 1300.0
+      },
+      "error_rate_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "bt3_default_4svc_otel_on": {
+      "http_rps": {
+        "median": 110.1,
+        "min": 107.29,
+        "max": 135.99
+      },
+      "p50_ms": {
+        "median": 86.0,
+        "min": 67.0,
+        "max": 87.0
+      },
+      "p95_ms": {
+        "median": 340.0,
+        "min": 250.0,
+        "max": 500.0
+      },
+      "p99_ms": {
+        "median": 830.0,
+        "min": 780.0,
+        "max": 1000.0
+      },
+      "error_rate_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "monolith_equal_4web_640m": {
+      "http_rps": {
+        "median": 226.58,
+        "min": 177.12,
+        "max": 253.66
+      },
+      "p50_ms": {
+        "median": 22.0,
+        "min": 22.0,
+        "max": 27.0
+      },
+      "p95_ms": {
+        "median": 200.0,
+        "min": 140.0,
+        "max": 270.0
+      },
+      "p99_ms": {
+        "median": 810.0,
+        "min": 630.0,
+        "max": 1300.0
+      },
+      "error_rate_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "bt3_equal_4svc_640m_otel_off": {
+      "http_rps": {
+        "median": 151.9,
+        "min": 145.9,
+        "max": 160.51
+      },
+      "p50_ms": {
+        "median": 59.0,
+        "min": 47.0,
+        "max": 61.0
+      },
+      "p95_ms": {
+        "median": 270.0,
+        "min": 210.0,
+        "max": 270.0
+      },
+      "p99_ms": {
+        "median": 810.0,
+        "min": 700.0,
+        "max": 910.0
+      },
+      "error_rate_pct": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "bt3_equal_1core_total_capped": {
+      "http_rps": {
+        "median": 29.18,
+        "min": 27.42,
+        "max": 30.17
+      },
+      "p50_ms": {
+        "median": 470.0,
+        "min": 370.0,
+        "max": 490.0
+      },
+      "p95_ms": {
+        "median": 1600.0,
+        "min": 1300.0,
+        "max": 1700.0
+      },
+      "p99_ms": {
+        "median": 2000.0,
+        "min": 1800.0,
+        "max": 2300.0
+      },
+      "error_rate_pct": {
+        "median": 0.74,
+        "min": 0.65,
+        "max": 2.03
+      }
+    }
+  },
+  "E2_cache_and_origin": {
+    "monolith": {
+      "cache_hit": {
+        "http_rps": {
+          "median": 258.05,
+          "min": 210.0,
+          "max": 266.46
+        },
+        "p50_ms": {
+          "median": 21.0,
+          "min": 18.0,
+          "max": 22.0
+        },
+        "p95_ms": {
+          "median": 72.0,
+          "min": 47.0,
+          "max": 78.0
+        },
+        "p99_ms": {
+          "median": 390.0,
+          "min": 120.0,
+          "max": 980.0
+        }
+      },
+      "pg_direct": {
+        "http_rps": {
+          "median": 113.19,
+          "min": 107.52,
+          "max": 180.64
+        },
+        "p50_ms": {
+          "median": 93.0,
+          "min": 41.0,
+          "max": 100.0
+        },
+        "p95_ms": {
+          "median": 170.0,
+          "min": 130.0,
+          "max": 260.0
+        },
+        "p99_ms": {
+          "median": 930.0,
+          "min": 200.0,
+          "max": 1000.0
+        }
+      },
+      "cache_outage_bounded": {
+        "http_rps": {
+          "median": 82.25,
+          "min": 81.8,
+          "max": 83.58
+        },
+        "p50_ms": {
+          "median": 220.0,
+          "min": 220.0,
+          "max": 220.0
+        },
+        "p95_ms": {
+          "median": 1000.0,
+          "min": 950.0,
+          "max": 1100.0
+        },
+        "p99_ms": {
+          "median": 1200.0,
+          "min": 1100.0,
+          "max": 1300.0
+        }
+      }
+    },
+    "bt3": {
+      "cache_hit": {
+        "http_rps": {
+          "median": 262.12,
+          "min": 252.28,
+          "max": 268.89
+        },
+        "p50_ms": {
+          "median": 20.0,
+          "min": 18.0,
+          "max": 21.0
+        },
+        "p95_ms": {
+          "median": 62.0,
+          "min": 47.0,
+          "max": 81.0
+        },
+        "p99_ms": {
+          "median": 91.0,
+          "min": 91.0,
+          "max": 100.0
+        }
+      },
+      "pg_direct": {
+        "http_rps": {
+          "median": 220.81,
+          "min": 197.67,
+          "max": 221.55
+        },
+        "p50_ms": {
+          "median": 25.0,
+          "min": 24.0,
+          "max": 35.0
+        },
+        "p95_ms": {
+          "median": 120.0,
+          "min": 110.0,
+          "max": 150.0
+        },
+        "p99_ms": {
+          "median": 870.0,
+          "min": 830.0,
+          "max": 940.0
+        }
+      },
+      "cache_outage_bounded": {
+        "http_rps": {
+          "median": 83.26,
+          "min": 82.39,
+          "max": 83.99
+        },
+        "p50_ms": {
+          "median": 220.0,
+          "min": 210.0,
+          "max": 240.0
+        },
+        "p95_ms": {
+          "median": 950.0,
+          "min": 860.0,
+          "max": 1100.0
+        },
+        "p99_ms": {
+          "median": 1100.0,
+          "min": 1100.0,
+          "max": 1200.0
+        }
+      }
+    }
+  },
+  "E3_ordinary_transactions": {
+    "monolith_sustained": {
+      "http_rps": {
+        "median": 80.68,
+        "min": 78.89,
+        "max": 84.78
+      },
+      "authoritative_order_tps": {
+        "median": 25.47,
+        "min": 24.12,
+        "max": 25.62
+      },
+      "p50_ms": {
+        "median": 150.0,
+        "min": 140.0,
+        "max": 150.0
+      },
+      "p95_ms": {
+        "median": 420.0,
+        "min": 390.0,
+        "max": 530.0
+      },
+      "p99_ms": {
+        "median": 700.0,
+        "min": 690.0,
+        "max": 700.0
+      }
+    },
+    "bt3_sustained_saga": {
+      "http_rps": {
+        "median": 28.38,
+        "min": 24.53,
+        "max": 32.8
+      },
+      "authoritative_order_tps": {
+        "median": 7.13,
+        "min": 6.16,
+        "max": 8.74
+      },
+      "p50_ms": {
+        "median": 360.0,
+        "min": 330.0,
+        "max": 480.0
+      },
+      "p95_ms": {
+        "median": 1500.0,
+        "min": 1500.0,
+        "max": 2100.0
+      },
+      "p99_ms": {
+        "median": 2100.0,
+        "min": 1900.0,
+        "max": 2300.0
+      },
+      "settlement_drain_after_window_s": {
+        "median": 0.81,
+        "min": 0.78,
+        "max": 1.41
+      }
+    },
+    "monolith_finite_race": {
+      "http_rps": {
+        "median": 97.03,
+        "min": 62.65,
+        "max": 108.77
+      },
+      "p50_ms": {
+        "median": 780.0,
+        "min": 670.0,
+        "max": 1300.0
+      },
+      "p95_ms": {
+        "median": 990.0,
+        "min": 880.0,
+        "max": 1600.0
+      },
+      "p99_ms": {
+        "median": 1000.0,
+        "min": 890.0,
+        "max": 1600.0
+      }
+    },
+    "bt3_finite_race": {
+      "http_rps": {
+        "median": 82.47,
+        "min": 46.06,
+        "max": 84.52
+      },
+      "p50_ms": {
+        "median": 780.0,
+        "min": 770.0,
+        "max": 1700.0
+      },
+      "p95_ms": {
+        "median": 1100.0,
+        "min": 1100.0,
+        "max": 2100.0
+      },
+      "p99_ms": {
+        "median": 1100.0,
+        "min": 1100.0,
+        "max": 2100.0
+      }
+    },
+    "bt3_timeout_202_recovery": {
+      "http_202_window_s": {
+        "median": 0.37,
+        "min": 0.29,
+        "max": 2.0
+      },
+      "post_unpause_convergence_s": {
+        "median": 2.22,
+        "min": 2.04,
+        "max": 2.34
+      }
+    }
+  },
+  "E4_flash_sales": {
+    "monolith_sold_out_1000_100": {
+      "http_rps": {
+        "median": 117.38,
+        "min": 101.28,
+        "max": 145.7
+      },
+      "admit_202_rps": {
+        "median": 11.74,
+        "min": 10.13,
+        "max": 14.57
+      },
+      "authoritative_order_tps": {
+        "median": 33.96,
+        "min": 33.26,
+        "max": 35.94
+      }
+    },
+    "bt3_sold_out_1000_100": {
+      "http_rps": {
+        "median": 102.83,
+        "min": 92.92,
+        "max": 105.28
+      },
+      "admit_202_rps": {
+        "median": 10.28,
+        "min": 9.29,
+        "max": 10.53
+      },
+      "authoritative_order_tps": {
+        "median": 14.46,
+        "min": 12.61,
+        "max": 16.03
+      },
+      "auth_internal_rpc_calls": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    },
+    "monolith_sustained_300_300": {
+      "http_rps": {
+        "median": 61.93,
+        "min": 60.1,
+        "max": 96.82
+      },
+      "admit_202_rps": {
+        "median": 32.41,
+        "min": 28.85,
+        "max": 45.18
+      },
+      "authoritative_order_tps": {
+        "median": 28.2,
+        "min": 25.34,
+        "max": 32.83
+      }
+    },
+    "bt3_sustained_300_300": {
+      "http_rps": {
+        "median": 88.54,
+        "min": 87.82,
+        "max": 92.7
+      },
+      "admit_202_rps": {
+        "median": 42.95,
+        "min": 33.67,
+        "max": 46.63
+      },
+      "authoritative_order_tps": {
+        "median": 17.55,
+        "min": 17.5,
+        "max": 18.2
+      },
+      "auth_internal_rpc_calls": {
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  "E5_scale_out": {
+    "monolith_read": {
+      "web_1x": {
+        "http_rps": {
+          "median": 127.74,
+          "min": 110.35,
+          "max": 136.48
+        },
+        "p50_ms": {
+          "median": 120.0,
+          "min": 110.0,
+          "max": 140.0
+        },
+        "p95_ms": {
+          "median": 420.0,
+          "min": 360.0,
+          "max": 590.0
+        },
+        "p99_ms": {
+          "median": 900.0,
+          "min": 880.0,
+          "max": 950.0
+        }
+      },
+      "web_2x": {
+        "http_rps": {
+          "median": 242.17,
+          "min": 196.88,
+          "max": 244.06
+        },
+        "p50_ms": {
+          "median": 62.0,
+          "min": 59.0,
+          "max": 64.0
+        },
+        "p95_ms": {
+          "median": 260.0,
+          "min": 250.0,
+          "max": 370.0
+        },
+        "p99_ms": {
+          "median": 1000.0,
+          "min": 990.0,
+          "max": 1100.0
+        }
+      }
+    },
+    "bt3_read_hotspot": {
+      "1x_all_baseline": {
+        "http_rps": {
+          "median": 117.92,
+          "min": 77.83,
+          "max": 164.19
+        },
+        "p50_ms": {
+          "median": 120.0,
+          "min": 110.0,
+          "max": 220.0
+        },
+        "p95_ms": {
+          "median": 660.0,
+          "min": 270.0,
+          "max": 690.0
+        },
+        "p99_ms": {
+          "median": 780.0,
+          "min": 660.0,
+          "max": 850.0
+        }
+      },
+      "catalog_2x_only": {
+        "http_rps": {
+          "median": 213.24,
+          "min": 119.56,
+          "max": 272.89
+        },
+        "p50_ms": {
+          "median": 60.0,
+          "min": 50.0,
+          "max": 66.0
+        },
+        "p95_ms": {
+          "median": 370.0,
+          "min": 310.0,
+          "max": 1300.0
+        },
+        "p99_ms": {
+          "median": 800.0,
+          "min": 720.0,
+          "max": 2300.0
+        }
+      },
+      "2x_all_services": {
+        "http_rps": {
+          "median": 102.96,
+          "min": 9.26,
+          "max": 178.32
+        },
+        "p50_ms": {
+          "median": 98.0,
+          "min": 78.0,
+          "max": 2800.0
+        },
+        "p95_ms": {
+          "median": 1200.0,
+          "min": 390.0,
+          "max": 2800.0
+        },
+        "p99_ms": {
+          "median": 1900.0,
+          "min": 960.0,
+          "max": 2900.0
+        }
+      }
+    },
+    "monolith_trade": {
+      "web_1x": {
+        "http_rps": {
+          "median": 59.86,
+          "min": 56.82,
+          "max": 62.59
+        },
+        "authoritative_order_tps": {
+          "median": 16.52,
+          "min": 15.07,
+          "max": 18.06
+        },
+        "p50_ms": {
+          "median": 310.0,
+          "min": 280.0,
+          "max": 310.0
+        },
+        "p95_ms": {
+          "median": 980.0,
+          "min": 960.0,
+          "max": 1200.0
+        },
+        "p99_ms": {
+          "median": 1100.0,
+          "min": 1100.0,
+          "max": 1400.0
+        }
+      },
+      "web_2x": {
+        "http_rps": {
+          "median": 94.1,
+          "min": 92.53,
+          "max": 103.23
+        },
+        "authoritative_order_tps": {
+          "median": 24.72,
+          "min": 24.6,
+          "max": 27.21
+        },
+        "p50_ms": {
+          "median": 190.0,
+          "min": 180.0,
+          "max": 200.0
+        },
+        "p95_ms": {
+          "median": 850.0,
+          "min": 760.0,
+          "max": 950.0
+        },
+        "p99_ms": {
+          "median": 1100.0,
+          "min": 970.0,
+          "max": 1200.0
+        }
+      }
+    },
+    "bt3_trade_hotspot": {
+      "1x_trade_baseline": {
+        "http_rps": {
+          "median": 39.3,
+          "min": 37.65,
+          "max": 41.25
+        },
+        "authoritative_order_tps": {
+          "median": 12.1,
+          "min": 9.7,
+          "max": 12.15
+        },
+        "p50_ms": {
+          "median": 450.0,
+          "min": 440.0,
+          "max": 540.0
+        },
+        "p95_ms": {
+          "median": 1300.0,
+          "min": 1300.0,
+          "max": 1300.0
+        },
+        "p99_ms": {
+          "median": 1500.0,
+          "min": 1400.0,
+          "max": 1600.0
+        }
+      },
+      "trade_2x_only": {
+        "http_rps": {
+          "median": 54.64,
+          "min": 49.37,
+          "max": 58.7
+        },
+        "authoritative_order_tps": {
+          "median": 17.02,
+          "min": 13.23,
+          "max": 18.21
+        },
+        "p50_ms": {
+          "median": 320.0,
+          "min": 300.0,
+          "max": 330.0
+        },
+        "p95_ms": {
+          "median": 1200.0,
+          "min": 1100.0,
+          "max": 1400.0
+        },
+        "p99_ms": {
+          "median": 1600.0,
+          "min": 1200.0,
+          "max": 1700.0
+        }
+      }
+    }
+  },
+  "E6_fault_isolation": {
+    "monolith": {
+      "single_api_outage_blast_radius": [
+        {
+          "trial": 1,
+          "books_availability_pct": 0.0,
+          "market_availability_pct": 0.0,
+          "orders_me_availability_pct": 0.0,
+          "monolith_recovery_seconds": 3.464
+        },
+        {
+          "trial": 2,
+          "books_availability_pct": 0.0,
+          "market_availability_pct": 0.0,
+          "orders_me_availability_pct": 0.0,
+          "monolith_recovery_seconds": 3.906
+        },
+        {
+          "trial": 3,
+          "books_availability_pct": 0.0,
+          "market_availability_pct": 0.0,
+          "orders_me_availability_pct": 0.0,
+          "monolith_recovery_seconds": 3.832
+        }
+      ]
+    },
+    "bt3": {
+      "catalog_outage_isolation": [
+        {
+          "trial": 1,
+          "books_availability_pct": 0.0,
+          "market_projection_availability_pct": 100.0,
+          "orders_me_availability_pct": 100.0,
+          "order_create_availability_pct": 100.0,
+          "catalog_recovery_seconds": 4.207
+        },
+        {
+          "trial": 2,
+          "books_availability_pct": 0.0,
+          "market_projection_availability_pct": 100.0,
+          "orders_me_availability_pct": 100.0,
+          "order_create_availability_pct": 100.0,
+          "catalog_recovery_seconds": 3.152
+        },
+        {
+          "trial": 3,
+          "books_availability_pct": 0.0,
+          "market_projection_availability_pct": 100.0,
+          "orders_me_availability_pct": 100.0,
+          "order_create_availability_pct": 100.0,
+          "catalog_recovery_seconds": 3.272
+        }
+      ],
+      "rabbitmq_outage_payment_pivot": [
+        {
+          "trial": 1,
+          "payment_pivot_200_pct": 100.0,
+          "broker_recovery_and_settlement_drain_seconds": 32.634
+        },
+        {
+          "trial": 2,
+          "payment_pivot_200_pct": 100.0,
+          "broker_recovery_and_settlement_drain_seconds": 33.698
+        },
+        {
+          "trial": 3,
+          "payment_pivot_200_pct": 100.0,
+          "broker_recovery_and_settlement_drain_seconds": 17.968
+        }
+      ]
+    }
+  }
+}

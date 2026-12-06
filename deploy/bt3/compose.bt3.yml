@@ -187,9 +187,9 @@ services:
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     networks: [bt3_internal]
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
       interval: 5s
-      timeout: 5s
+      timeout: 2s
       retries: 20
       start_period: 15s
 
