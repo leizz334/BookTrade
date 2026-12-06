@@ -590,12 +590,20 @@ async def main():
         await relay.process_one()
         await pub.close()
 
-        async with sessions() as session:
-            row = await session.get(CatalogOutboxEvent, UUID("{event_id}"))
-            assert row.status == "PENDING", f"Broker down must stay PENDING, got {{row.status}}"
-            assert row.published_at is None
-            assert row.last_error == "publish_confirm_failed"
-            assert row.attempts >= 1
+        # Wait briefly in case the live catalog-worker claimed event_id first while broker was down.
+        import time as _t
+        deadline = _t.monotonic() + 8.0
+        row = None
+        while _t.monotonic() < deadline:
+            async with sessions() as session:
+                row = await session.get(CatalogOutboxEvent, UUID("{event_id}"))
+                if row is not None and row.last_error == "publish_confirm_failed":
+                    break
+            await asyncio.sleep(0.2)
+        assert row is not None and row.status == "PENDING", f"Broker down must stay PENDING, got {{row.status if row else None}}"
+        assert row.published_at is None
+        assert row.last_error == "publish_confirm_failed", f"Expected publish_confirm_failed, got {{row.last_error}}"
+        assert row.attempts >= 1
 
         # 2) Simulated lost confirm on a separate row
         lost_id = uuid4()
@@ -617,13 +625,17 @@ async def main():
             service_name="catalog-lost",
             backoff_base_seconds=0.1,
         )
-        # Force lost_id due now and process
-        await lost_relay.process_one()
-        async with sessions() as session:
-            lost_row = await session.get(CatalogOutboxEvent, lost_id)
-            assert lost_row.status == "PENDING"
-            assert lost_row.published_at is None
-            assert lost_row.last_error == "publish_confirm_failed"
+        # Drain due rows until lost_id is attempted by LostConfirmPublisher or live worker
+        for _ in range(10):
+            await lost_relay.process_one()
+            async with sessions() as session:
+                lost_row = await session.get(CatalogOutboxEvent, lost_id)
+                if lost_row is not None and lost_row.last_error == "publish_confirm_failed":
+                    break
+            await asyncio.sleep(0.15)
+        assert lost_row is not None and lost_row.status == "PENDING"
+        assert lost_row.published_at is None
+        assert lost_row.last_error == "publish_confirm_failed"
         print(json.dumps({{"ok": True, "lost_id": str(lost_id)}}))
     finally:
         await engine.dispose()
@@ -636,11 +648,33 @@ asyncio.run(main())
     finally:
         _run([*WSL, "docker", "start", "booktrade-bt3-rabbitmq-1"], check=False)
         deadline = time.monotonic() + 45
+        amqp_ready = False
         while time.monotonic() < deadline:
             if _rabbitmq_live():
-                break
+                probe = _run(
+                    [
+                        *WSL,
+                        "docker",
+                        "exec",
+                        "-i",
+                        "booktrade-bt3-catalog-worker-1",
+                        "python",
+                        "-",
+                    ],
+                    input_text=(
+                        "import asyncio, os, aio_pika\n"
+                        "async def f():\n"
+                        "    c = await aio_pika.connect(os.environ['RABBITMQ_URL'], timeout=2.0)\n"
+                        "    await c.close()\n"
+                        "asyncio.run(f())\n"
+                    ),
+                    check=False,
+                )
+                if probe.returncode == 0:
+                    amqp_ready = True
+                    break
             time.sleep(1.0)
-        assert _rabbitmq_live(), "booktrade-bt3-rabbitmq-1 failed to recover healthy"
+        assert amqp_ready, "booktrade-bt3-rabbitmq-1 AMQP listener failed to recover ready"
 
     # Wait for live catalog-worker (or relay) to publish both rows once RabbitMQ is healthy again!
     verify_recovered = f"""

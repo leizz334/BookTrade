@@ -739,6 +739,9 @@ async def reconcile_inventory(
         )
     ).all()
     counts = {str(status): int(cnt) for status, cnt in counts_rows}
+    processing_flash = int(
+        (await session.execute(text("SELECT count(*) FROM flash_requests WHERE status = 'PROCESSING'"))).scalar_one()
+    )
     stale = await list_stale_reservations(session, older_than_seconds=stale_threshold_seconds, limit=50)
 
     ok = (
@@ -755,6 +758,7 @@ async def reconcile_inventory(
         "listing_reserved_stock_diffs": listing_reserved_diff,
         "flash_reserved_diffs": flash_reserved_diff,
         "negative_stock_rows": negative_stock,
+        "processing_flash_requests": processing_flash,
         "reservation_counts": counts,
         "stale_reserved_count": len(stale),
         "stale_reserved_sample": stale[:10],

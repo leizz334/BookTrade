@@ -288,6 +288,7 @@ async def purchase_pg_disabled(activity_uid: UUID, _actor: AuthenticatedActor = 
 
 async def _manage_phase(
     activity_uid: UUID,
+    request: Request,
     session: AsyncSession,
     actor: AuthenticatedActor,
     *,
@@ -296,7 +297,15 @@ async def _manage_phase(
 ):
     _require_flash_enabled()
     try:
-        return await maintain(session, get_flash_redis(), activity_uid, actor, close=close, generation=generation)
+        return await maintain(
+            session,
+            get_flash_redis(),
+            activity_uid,
+            actor,
+            close=close,
+            generation=generation,
+            order_client=request.app.state.order_client,
+        )
     except ActivityNotFound:
         raise HTTPException(404, "Activity not found") from None
     except ActivityConflict:
@@ -308,20 +317,22 @@ async def _manage_phase(
 @flash_router.post("/{activity_uid}/recover", response_model=FlashActivityView)
 async def recover_activity(
     activity_uid: UUID,
+    request: Request,
     generation: int = Header(..., alias="X-Flash-Generation", ge=1),
     session: AsyncSession = Depends(get_session),
     actor: AuthenticatedActor = Depends(require_user_or_admin),
 ):
-    return await _manage_phase(activity_uid, session, actor, close=False, generation=generation)
+    return await _manage_phase(activity_uid, request, session, actor, close=False, generation=generation)
 
 
 @flash_router.post("/{activity_uid}/close", response_model=FlashActivityView)
 async def close_activity(
     activity_uid: UUID,
+    request: Request,
     session: AsyncSession = Depends(get_session),
     actor: AuthenticatedActor = Depends(require_user_or_admin),
 ):
-    return await _manage_phase(activity_uid, session, actor, close=True)
+    return await _manage_phase(activity_uid, request, session, actor, close=True)
 
 
 @flash_router.get("/{activity_uid}/reconciliation", response_model=dict[str, int])

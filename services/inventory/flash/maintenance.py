@@ -141,6 +141,55 @@ async def _wait_for_inflight_processing(
     return count
 
 
+async def _reconcile_processing_with_order(
+    session: AsyncSession,
+    uid: UUID,
+    generation: int,
+    order_client: InternalHTTPClient,
+) -> int:
+    """Best-effort self-heal for PROCESSING flash requests whose Order creation reply was lost."""
+    rows = (
+        await session.execute(
+            select(InventoryFlashRequest.uid).where(
+                InventoryFlashRequest.activity_uid == uid,
+                InventoryFlashRequest.generation == generation,
+                InventoryFlashRequest.status == FlashRequestStatus.PROCESSING,
+            )
+        )
+    ).scalars().all()
+    await session.rollback()
+    healed = 0
+    for req_uid in rows:
+        try:
+            resp = await order_client.get(
+                f"/internal/v1/orders/{req_uid}/summary",
+                timeout=TimeoutProfile(connect=0.3, read=1.0, write=0.5, pool=0.5),
+                retries=1,
+            )
+        except InternalClientError:
+            continue
+        if resp.status_code == 200 and resp.json().get("order_status") is not None:
+            locked = (
+                await session.execute(
+                    select(InventoryFlashRequest)
+                    .where(
+                        InventoryFlashRequest.uid == req_uid,
+                        InventoryFlashRequest.status == FlashRequestStatus.PROCESSING,
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            if locked is not None:
+                locked.status = FlashRequestStatus.SUCCEEDED
+                locked.order_uid = req_uid
+                locked.failure_code = None
+                await session.commit()
+                healed += 1
+            else:
+                await session.rollback()
+    return healed
+
+
 async def maintain(
     session: AsyncSession,
     redis: Redis,
@@ -150,6 +199,7 @@ async def maintain(
     close: bool,
     generation: int | None = None,
     inflight_wait_seconds: float = 3.0,
+    order_client: InternalHTTPClient | None = None,
 ) -> InventoryFlashActivity:
     activity = await lock_activity(session, uid)
     if activity is None:
@@ -181,6 +231,10 @@ async def maintain(
 
     # NEVER settle CLOSED or bump generation while cross-service PROCESSING orders are still unresolved!
     remaining = await _wait_for_inflight_processing(session, uid, generation, wait_seconds=inflight_wait_seconds)
+    if remaining > 0 and order_client is not None:
+        healed = await _reconcile_processing_with_order(session, uid, generation, order_client)
+        if healed:
+            remaining = await _wait_for_inflight_processing(session, uid, generation, wait_seconds=0.3)
     if remaining > 0:
         raise FlashUnavailable(f"{remaining} in-flight flash requests still awaiting Order confirmation")
 

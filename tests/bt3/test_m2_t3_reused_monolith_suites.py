@@ -12,8 +12,10 @@ Maps directly to the original 194-test suite domains:
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 import json
 import os
+from pathlib import Path
 import subprocess
 import time
 from uuid import uuid4
@@ -21,6 +23,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
+ROOT = Path(__file__).resolve().parents[2]
 WSL = ["wsl.exe", "-d", "Ubuntu-24.04", "-u", "root", "--exec"]
 GATEWAY_URL = os.environ.get("BT3_GATEWAY_URL", "http://127.0.0.1:18180")
 
@@ -469,16 +472,36 @@ def test_reused_listings_and_order_concurrency_races():
 
 
 def test_reused_flash_sale_outbox_return_and_generation_recovery():
-    """Verifies flash allocation, buyer limit, open-activity cancel -> local Outbox flash.stock.return -> Redis
-    stock restored, generation fence & rebuild recovery, stale generation rejection, and conservation diff=0.
+    """Restored monolith flash regression running LIVE through the 4-service gateway (Inventory + Order +
+    RabbitMQ + Redis): verifies allocation, buyer limit, open-activity cancel -> ReleaseReservation ->
+    local Outbox flash.stock.return -> Redis stock restored, generation 1 -> 2 recovery, stale generation
+    rejection, 6/6 cross-service conservation diffs == 0, and clean close.
     """
-    cap = httpx.get(f"{GATEWAY_URL}/api/v1/flash-sales/capabilities", timeout=3.0)
-    if cap.status_code == 200 and cap.json().get("test_purchases") is False:
-        pytest.skip("Flash-sale write admission is intentionally fail-closed in BT3-M3 until BT3-M4")
     users: list[str] = []
     books: list[str] = []
+    redis_keys: list[str] = []
     tag = uuid4().hex[:6]
-    with httpx.Client(base_url=GATEWAY_URL, timeout=10.0) as client:
+    repo = _run([*WSL, "wslpath", "-a", ROOT.as_posix()]).stdout.strip()
+
+    def _compose_env(extra_env: str = "") -> None:
+        pfx = f"{extra_env} " if extra_env else ""
+        _run([
+            *WSL,
+            "sh",
+            "-c",
+            f"{pfx}docker compose -p booktrade-bt3 --env-file /home/panda/.booktrade-bt3.env "
+            f"-f {repo}/deploy/bt3/compose.bt3.yml up -d --no-deps inventory-api order-api",
+        ])
+        for cname in ("booktrade-bt3-inventory-api-1", "booktrade-bt3-order-api-1"):
+            deadline = time.monotonic() + 40.0
+            while time.monotonic() < deadline:
+                st = _run([*WSL, "docker", "inspect", "-f", "{{.State.Health.Status}}", cname], check=False)
+                if st.returncode == 0 and st.stdout.strip() == "healthy":
+                    break
+                time.sleep(0.5)
+
+    _compose_env("BT3_FLASH_SALE_TEST_MODE=true")
+    with httpx.Client(base_url=GATEWAY_URL, timeout=15.0) as client:
         try:
             seller = _create_verified_user(client, prefix="fs")
             buyer1 = _create_verified_user(client, prefix="fa")
@@ -500,6 +523,16 @@ def test_reused_flash_sale_outbox_return_and_generation_recovery():
             assert b.status_code == 201
             book_uid = b.json()["uid"]
             books.append(book_uid)
+            for _ in range(40):
+                cnt = _pg_exec(
+                    "bt3_inventory",
+                    "inventory_db",
+                    "BT3_INVENTORY_DB_PASSWORD",
+                    f"SELECT count(*) FROM book_catalog_projection WHERE book_uid='{book_uid}';",
+                ).stdout.strip()
+                if cnt == "1":
+                    break
+                time.sleep(0.15)
             lst = client.post(
                 "/api/v1/listings/",
                 headers=seller["headers"],
@@ -508,112 +541,109 @@ def test_reused_flash_sale_outbox_return_and_generation_recovery():
             assert lst.status_code == 201
             listing_uid = lst.json()["uid"]
 
-            py = f"""
-import asyncio, json
-from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+            now = datetime.now(UTC)
+            act = client.post(
+                "/api/v1/flash-sales/",
+                headers=seller["headers"],
+                json={
+                    "listing_uid": listing_uid,
+                    "admission_mode": "REDIS",
+                    "price_cents": 1500,
+                    "quota": 1,
+                    "starts_at": (now - timedelta(minutes=1)).isoformat(),
+                    "ends_at": (now + timedelta(minutes=15)).isoformat(),
+                },
+            )
+            assert act.status_code == 201, act.text
+            act_uid = act.json()["uid"]
+            g1_ledger = f"booktrade:bt3:flash:{{{act_uid}}}:1:ledger"
+            redis_keys.extend([
+                g1_ledger,
+                f"booktrade:bt3:flash:{{{act_uid}}}:1:stream",
+                f"booktrade:bt3:flash:{{{act_uid}}}:2:ledger",
+                f"booktrade:bt3:flash:{{{act_uid}}}:2:stream",
+            ])
+            assert client.post(f"/api/v1/flash-sales/{act_uid}/activate", headers=seller["headers"]).status_code == 200
 
-from bt_common.auth_verify import AuthenticatedActor
-from services.trade.config import get_settings
-from services.trade.flash.admission import activate, submit
-from services.trade.flash.consumer import StreamConsumer
-from services.trade.flash.maintenance import audit, maintain
-from services.trade.flash.notifications import return_cancelled_stock
-from services.trade.flash.runtime import SaleKeys, redis_client
-from services.trade.flash.service import FlashSaleService
-from services.trade.orders_service import OrderService
-from services.trade.outbox import RETURN_FLASH_STOCK, process_one_local
-from services.trade.schemas import FlashActivityCreate, FlashPurchase
+            # Buyer 1 admits & wins sole quota=1 slot; Buyer 2 sees sold_out
+            p1 = client.post(
+                f"/api/v1/flash-sales/{act_uid}/purchase",
+                headers={**buyer1["headers"], "Idempotency-Key": f"k1-{tag}", "X-Flash-Generation": "1"},
+                json={},
+            )
+            assert p1.status_code == 202 and p1.json()["status"] == "QUEUED"
+            p2_so = client.post(
+                f"/api/v1/flash-sales/{act_uid}/purchase",
+                headers={**buyer2["headers"], "Idempotency-Key": f"k2so-{tag}", "X-Flash-Generation": "1"},
+                json={},
+            )
+            assert p2_so.status_code == 409 and p2_so.json()["failure_code"] == "sold_out"
 
-def _actor(uid_str: str) -> AuthenticatedActor:
-    return AuthenticatedActor(
-        uid=UUID(uid_str), role="user", is_verified=True, cred_ver=1,
-        sid=uuid4(), jti=uuid4(), token_use="access", iat=0, exp=0, session_exp=0,
-    )
+            # Wait for async Inventory -> RabbitMQ -> Order -> Inventory SUCCEEDED with order_uid
+            deadline = time.monotonic() + 15.0
+            order_uid = None
+            while time.monotonic() < deadline:
+                lk = client.get(f"/api/v1/flash-sales/requests/{p1.json()['request_id']}", headers=buyer1["headers"]).json()
+                if lk["status"] == "SUCCEEDED" and lk.get("order_uid"):
+                    order_uid = lk["order_uid"]
+                    break
+                time.sleep(0.2)
+            assert order_uid is not None
 
-async def main():
-    s = get_settings()
-    engine = create_async_engine(s.DATABASE_URL, pool_size=3, max_overflow=0)
-    sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    seller_a = _actor("{seller['uid']}")
-    b1_a = _actor("{buyer1['uid']}")
-    b2_a = _actor("{buyer2['uid']}")
-    now = datetime.now(UTC)
+            # Re-submitting same key returns 200 SUCCEEDED with identical order_uid
+            p1_rep = client.post(
+                f"/api/v1/flash-sales/{act_uid}/purchase",
+                headers={**buyer1["headers"], "Idempotency-Key": f"k1-{tag}", "X-Flash-Generation": "1"},
+                json={},
+            )
+            assert p1_rep.status_code == 200 and p1_rep.json()["order_uid"] == order_uid
 
-    async with sessions() as session:
-        act = await FlashSaleService().create(
-            FlashActivityCreate(
-                listing_uid=UUID("{listing_uid}"),
-                admission_mode="REDIS",
-                price_cents=1500,
-                quota=1,
-                starts_at=now - timedelta(minutes=1),
-                ends_at=now + timedelta(minutes=15),
-            ),
-            session,
-            actor=seller_a,
-        )
+            # Buyer 1 cancels open-activity flash order -> Order ReleaseReservation -> Inventory available=1 + Redis stock=1!
+            assert client.post(f"/api/v1/orders/{order_uid}/cancel", headers=buyer1["headers"]).status_code == 200
+            deadline = time.monotonic() + 15.0
+            rem = None
+            while time.monotonic() < deadline:
+                rem = _run([*WSL, "docker", "exec", "booktrade-bt3-redis-critical-1", "redis-cli", "HGET", g1_ledger, "stock"]).stdout.strip()
+                if rem == "1":
+                    break
+                time.sleep(0.25)
+            assert rem == "1", f"Expected Redis stock restored to 1 after cancel Outbox, got {rem}"
 
-    async with redis_client() as r_cli:
-        keys_g1 = SaleKeys(act.uid, 1)
-        keys_g2 = SaleKeys(act.uid, 2)
-        try:
-            async with sessions() as session:
-                act = await activate(session, r_cli, act.uid, seller_a)
+            # Generation recovery (1 -> 2): stale gen=1 returns UNKNOWN; gen=2 admits Buyer 2 & closes cleanly!
+            act2 = client.post(
+                f"/api/v1/flash-sales/{act_uid}/recover",
+                headers={**seller["headers"], "X-Flash-Generation": "1"},
+            )
+            assert act2.status_code == 200 and act2.json()["generation"] == 2 and act2.json()["status"] == "ACTIVE"
+            stale = client.post(
+                f"/api/v1/flash-sales/{act_uid}/purchase",
+                headers={**buyer2["headers"], "Idempotency-Key": f"k2stale-{tag}", "X-Flash-Generation": "1"},
+                json={},
+            )
+            assert stale.status_code == 503 and stale.json()["status"] == "UNKNOWN"
+            p2_ok = client.post(
+                f"/api/v1/flash-sales/{act_uid}/purchase",
+                headers={**buyer2["headers"], "Idempotency-Key": f"k2ok-{tag}", "X-Flash-Generation": "2"},
+                json={},
+            )
+            assert p2_ok.status_code == 202
+            deadline = time.monotonic() + 15.0
+            b2_ord = None
+            while time.monotonic() < deadline:
+                lk2 = client.get(f"/api/v1/flash-sales/requests/{p2_ok.json()['request_id']}", headers=buyer2["headers"]).json()
+                if lk2["status"] == "SUCCEEDED" and lk2.get("order_uid"):
+                    b2_ord = lk2["order_uid"]
+                    break
+                time.sleep(0.2)
+            assert b2_ord is not None
 
-            # Buyer 1 admits & wins the sole quota=1 slot; Buyer 2 sees sold_out
-            async with sessions() as session:
-                r1 = await submit(session, r_cli, act.uid, b1_a, f"k1-{tag}", FlashPurchase(), 1)
-                assert r1.status == "QUEUED"
-            async with sessions() as session:
-                r2_so = await submit(session, r_cli, act.uid, b2_a, f"k2so-{tag}", FlashPurchase(), 1)
-                assert r2_so.status == "FAILED" and r2_so.failure_code == "sold_out"
-
-            consumer = StreamConsumer(r_cli, sessions, keys_g1, "reuse-flash")
-            assert await consumer.poll() == 1
-            # Re-submitting same key returns SUCCEEDED with order_uid
-            async with sessions() as session:
-                r1_done = await submit(session, r_cli, act.uid, b1_a, f"k1-{tag}", FlashPurchase(), 1)
-                assert r1_done.status == "SUCCEEDED" and r1_done.order_uid is not None
-                order_uid = r1_done.order_uid
-
-            # Buyer 1 cancels open-activity flash order -> enqueues local Outbox flash.stock.return -> Redis quota restored!
-            async with sessions() as session:
-                await OrderService().cancel_order(order_uid, session, actor=b1_a)
-            # Drain local Outbox (or let trade-worker drain it) and verify Redis available returned to 1!
-            await process_one_local(sessions, {{RETURN_FLASH_STOCK: return_cancelled_stock}})
-            rem = int(await r_cli.hget(keys_g1.ledger, "stock"))
-            assert rem == 1, f"Expected Redis stock restored to 1 after cancel Outbox, got {{rem}}"
-
-            # Generation recovery (bump 1 -> 2): stale gen=1 returns UNKNOWN; gen=2 admits Buyer 2 & closes cleanly!
-            async with sessions() as session:
-                act2 = await maintain(session, r_cli, act.uid, seller_a, close=False, generation=1)
-                assert act2.generation == 2 and act2.status == "ACTIVE"
-            async with sessions() as session:
-                stale = await submit(session, r_cli, act.uid, b2_a, f"k2stale-{tag}", FlashPurchase(), 1)
-                assert stale.status == "UNKNOWN"
-            async with sessions() as session:
-                r2_ok = await submit(session, r_cli, act.uid, b2_a, f"k2ok-{tag}", FlashPurchase(), 2)
-                assert r2_ok.status == "QUEUED"
-            consumer2 = StreamConsumer(r_cli, sessions, keys_g2, "reuse-flash-g2")
-            assert await consumer2.poll() == 1
-            async with sessions() as session:
-                diffs = await audit(session, act.uid, seller_a)
-                assert all(v == 0 for v in diffs.values()), diffs
-            async with sessions() as session:
-                closed = await maintain(session, r_cli, act.uid, seller_a, close=True)
-                assert closed.status == "CLOSED" and closed.available == 0 and closed.reserved == 1
-            print(json.dumps({{"ok": True, "diffs": diffs}}))
+            diffs = client.get(f"/api/v1/flash-sales/{act_uid}/reconciliation", headers=seller["headers"]).json()
+            assert all(v == 0 for v in diffs.values()), diffs
+            closed = client.post(f"/api/v1/flash-sales/{act_uid}/close", headers=seller["headers"])
+            assert closed.status_code == 200 and closed.json()["status"] == "CLOSED"
+            assert closed.json()["available"] == 0 and closed.json()["reserved"] == 1
         finally:
-            await r_cli.delete(keys_g1.ledger, keys_g1.stream, keys_g2.ledger, keys_g2.stream)
-    await engine.dispose()
-
-asyncio.run(main())
-"""
-            res = _run([*WSL, "docker", "exec", "-i", "booktrade-bt3-trade-worker-1", "python", "-"], input_text=py, check=False)
-            assert res.returncode == 0, f"Flash reuse test failed:\nSTDOUT:{res.stdout}\nSTDERR:{res.stderr}"
-            out = json.loads(res.stdout.strip().splitlines()[-1])
-            assert out["ok"] is True
-        finally:
+            if redis_keys:
+                _run([*WSL, "docker", "exec", "booktrade-bt3-redis-critical-1", "redis-cli", "DEL", *redis_keys], check=False)
             _cleanup(users=users, books=books)
+            _compose_env()

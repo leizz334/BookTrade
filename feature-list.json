@@ -675,7 +675,7 @@
       ],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "07374b33d27de74f48f3612f8b85533253ba3341",
       "verification": "services/order/service.py handle_flash_stock_reserved (single-TX Inbox + per-(activity,buyer) advisory lock + strict Order(PENDING_PAYMENT)/OrderItem/SagaOperation(FLASH_ORDER) + flash.order_created.v1 / flash.order_rejected.v1 Outbox before ACK) + order-worker bt3.order.flash_orders consumer + order-api isolated _flash_isolated_mode() simulate-payment + internal /flash-activities/{uid}/counts + services/inventory/flash/replies.py handle_flash_order_reply & post-commit Redis ledger sync + inventory-worker bt3.inventory.flash_replies consumer + frontend schema/discovery/FlashResultPanel/flashDisplay.test.ts compat verified: tests/bt3/test_m4_t2_flash_order_loop.py 2/2 passed (59.63s: default 404 simulate-payment, live 4-service async order creation & linking, Payment Pivot + idempotent replay + Inventory COMMITTED, open-activity cancel & auto-expiry returning available + Redis stock via LOCAL_CELERY Outbox, Order buyer_limit rejection compensation releasing reservation & restoring Redis stock, 6/6 cross-service reconciliation diffs=0, Order & Inventory Inbox consumer crashes before commit & after commit before ACK). Frontend typecheck/lint/build & 8 files / 39 Vitest passed; Ruff, validate_release, release_check passed."
     },
     {
@@ -685,9 +685,10 @@
       "depends_on": [
         "BT3-M4-T2"
       ],
-      "status": "IN_PROGRESS",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "services/inventory/flash/maintenance.py (re-entrant CLOSING->CLOSED waiting & Order summary self-heal for in-flight PROCESSING, PAUSED->gen+1->ACTIVE rebuild) + reconcile_inventory processing_flash_requests + restored test_reused_flash_sale_outbox_return_and_generation_recovery + tests/bt3/test_m4_t3_flash_recovery_and_10k_acceptance.py verified: 100-quota / 10,000 eligible Ed25519 buyers (auth-api STOPPED proving 0 Auth HTTP RPC, burst=63.11s, drain=1.31s) -> entry_accepted=100, entry_sold_out=9900, 100 same-key replays, 100 alt-key buyer_limit, 12/15 ordinary orders, 100 duplicate Stream entries -> exactly 100 committed orders (100 unique buyers, 100 units), 0 oversell, 0 duplicates, 0 pending, 6/6 reconciliation diffs=0, clean CLOSED + post-close pay/cancel ordinary return; multi-fault matrix (Redis loss->PAUSED->gen 1->2->3 rebuild, stale gen & outbox ignored, order-worker stop + RabbitMQ stop/restart during PROCESSING->re-entrant CLOSING 503->recovery->CLOSED) passed. Full unbroken tests/bt3/ 41 passed, 6 skipped (770.21s; 6 skips strictly retired trade-api tests); 5 Alembic offline chains, 34 non-DB unit/release tests, frontend typecheck/lint/39 Vitest/build, Ruff, validate_release, live projections & order reconcile ok=true, RabbitMQ 5 queues / 5 DLQs=0, 13 containers RSS 975.00 MiB / 2224 MiB (43.8%), PG app conns 11 / 44 / 150, 8 adaptive-rag healthy, BookTrade-Demo Disabled. See docs/reports/bt3/BT3-M4-closeout-report.md."
     },
     {
       "id": "BT3-M5-T1",
