@@ -729,9 +729,10 @@
       "milestone": "BT3-M6",
       "title": "全链路浏览器验收与独立微服务演示迁移",
       "depends_on": [],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "0ed8e684b6d51f752446bb54f9a29a8ed636089a",
+      "verification": "Isolated booktrade-bt3-demo stack (port 5182, subnet 172.30.84.0/24, prefix booktrade:bt3:demo:, dedicated volumes & Ed25519 keys, default FLASH_SALE_DEMO_MODE=false) + scripts/bt3_migrate_demo.py (REPEATABLE READ READ ONLY snapshot from booktrade_demo, pre/post SHA-256 source immutability verified, ON CONFLICT DO NOTHING zero-overwrite replay inserts=0 across 16 tables + day/week ZSet rankings, 5-dimension row/financial/conservation/relation/projection reconciliation diff=0) + scripts/bt3_demo.py + scripts/check_bt3_demo_browser.mjs real Chromium 7/7 workflows passed (1440px desktop + 390px mobile, 13 screenshots incl. Grafana ops dashboard, 0 JS errors, post-run dual reconciliation ok=true). Original monolith BookTrade-Demo & 8 adaptive-rag containers untouched."
     },
     {
       "id": "BT3-M6-T2",
