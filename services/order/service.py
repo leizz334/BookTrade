@@ -52,7 +52,8 @@ from bt_common.messaging import (
     PermanentMessageError,
     enqueue_rabbitmq_event,
 )
-from bt_common.telemetry import emit
+from bt_common.telemetry import BT3_ORDER_E2E_SECONDS, BT3_ORDERS_CREATED, BT3_ORDERS_SETTLED, emit
+from bt_common.tracing import annotate_current_span, start_span
 
 from .config import get_settings
 from .models import (
@@ -342,7 +343,18 @@ async def finalize_reserved_saga(
         expires_at=inserted.expires_at,
     )
     result = order_response(order, item)
+    e2e = max(0.0, (inserted.created_at - saga.created_at).total_seconds()) if saga.created_at else 0.0
     await session.commit()
+    BT3_ORDERS_CREATED.labels("ordinary", "created").inc()
+    BT3_ORDER_E2E_SECONDS.labels("ordinary", "order_created").observe(e2e)
+    annotate_current_span(
+        **{
+            "bt3.order_uid": str(order.uid),
+            "bt3.reservation_id": str(saga.reservation_id),
+            "bt3.saga_id": str(saga.saga_id),
+            "bt3.lane": "ordinary",
+        }
+    )
     emit("order.committed", service="order", order_id=order.uid, reservation_id=saga.reservation_id, lane="ordinary")
     return result, 201
 
@@ -363,6 +375,15 @@ async def _mark_saga_failed(session: AsyncSession, saga_id: UUID, failure_code: 
     saga.last_error = failure_code[:64]
     saga.updated_at = now
     await session.commit()
+    BT3_ORDERS_CREATED.labels("ordinary", "rejected").inc()
+    annotate_current_span(
+        **{
+            "bt3.order_uid": str(saga.order_uid),
+            "bt3.reservation_id": str(saga.reservation_id),
+            "bt3.saga_id": str(saga.saga_id),
+            "bt3.failure_code": failure_code,
+        }
+    )
     emit("order.saga.failed", service="order", order_id=saga.order_uid, failure_code=failure_code)
 
 
@@ -454,24 +475,37 @@ async def recover_next_inflight_saga(
         return True
 
     # Step is RESERVING: probe authoritative reservation state via safe GET first!
-    try:
-        probe = await inventory_client.get(
-            f"/internal/v1/reservations/{claimed_res_id}",
-            timeout=TimeoutProfile(connect=0.3, read=1.0, write=0.5, pool=0.5),
-            retries=1,
-        )
-    except InternalClientError as err:
-        async with sessions.begin() as session:
-            saga = (
-                await session.execute(select(SagaOperation).where(SagaOperation.saga_id == claimed_id).with_for_update())
-            ).scalar_one()
-            if saga.status == SagaStatus.IN_FLIGHT:
-                now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
-                delay = min(30, 2 * (2 ** max(0, claimed_attempts - 1)))
-                saga.last_error = type(err).__name__[:64]
-                saga.next_retry_at = now + timedelta(seconds=delay)
-                saga.updated_at = now
-        return True
+    with start_span(
+        "order.saga.recover",
+        service="order",
+        detached_parent=True,
+        attributes={
+            "bt3.order_uid": str(claimed_order_uid),
+            "bt3.reservation_id": str(claimed_res_id),
+            "bt3.saga_id": str(claimed_id),
+            "bt3.saga.attempts": claimed_attempts,
+        },
+    ):
+        try:
+            probe = await inventory_client.get(
+                f"/internal/v1/reservations/{claimed_res_id}",
+                timeout=TimeoutProfile(connect=0.3, read=1.0, write=0.5, pool=0.5),
+                retries=1,
+            )
+        except InternalClientError as err:
+            async with sessions.begin() as session:
+                saga = (
+                    await session.execute(
+                        select(SagaOperation).where(SagaOperation.saga_id == claimed_id).with_for_update()
+                    )
+                ).scalar_one()
+                if saga.status == SagaStatus.IN_FLIGHT:
+                    now = (await session.execute(select(func.clock_timestamp()))).scalar_one()
+                    delay = min(30, 2 * (2 ** max(0, claimed_attempts - 1)))
+                    saga.last_error = type(err).__name__[:64]
+                    saga.next_retry_at = now + timedelta(seconds=delay)
+                    saga.updated_at = now
+            return True
 
     if probe.status_code == 200:
         snap = probe.json()
@@ -617,6 +651,19 @@ async def handle_order_reply(session: AsyncSession, envelope: MessageEnvelope) -
         saga.next_retry_at = None
         saga.last_error = None
         saga.updated_at = now
+        lane = "flash" if saga.kind == SagaKind.FLASH_ORDER else "ordinary"
+        if saga.created_at is not None:
+            BT3_ORDER_E2E_SECONDS.labels(lane, "reservation_committed").observe(
+                max(0.0, (now - saga.created_at).total_seconds())
+            )
+        annotate_current_span(
+            **{
+                "bt3.order_uid": str(order_uid),
+                "bt3.reservation_id": str(reservation_id),
+                "bt3.saga_id": str(saga.saga_id),
+                "bt3.lane": lane,
+            }
+        )
         emit("order.saga.committed", service="order", order_id=order_uid, reservation_id=reservation_id)
         return
 
@@ -643,6 +690,19 @@ async def handle_order_reply(session: AsyncSession, envelope: MessageEnvelope) -
         saga.next_retry_at = None
         saga.last_error = None
         saga.updated_at = now
+        lane = "flash" if saga.kind == SagaKind.FLASH_ORDER else "ordinary"
+        if saga.created_at is not None:
+            BT3_ORDER_E2E_SECONDS.labels(lane, "reservation_released").observe(
+                max(0.0, (now - saga.created_at).total_seconds())
+            )
+        annotate_current_span(
+            **{
+                "bt3.order_uid": str(order_uid),
+                "bt3.reservation_id": str(reservation_id),
+                "bt3.saga_id": str(saga.saga_id),
+                "bt3.lane": lane,
+            }
+        )
         emit("order.saga.released", service="order", order_id=order_uid, reservation_id=reservation_id)
         return
 
@@ -746,6 +806,7 @@ async def handle_flash_stock_reserved(session: AsyncSession, envelope: MessageEn
     ).scalar_one_or_none()
     if prior_buyer_order is not None:
         _emit_rejected("buyer_limit")
+        BT3_ORDERS_CREATED.labels("flash", "rejected").inc()
         emit(
             "order.flash_rejected",
             service="order",
@@ -758,6 +819,7 @@ async def handle_flash_stock_reserved(session: AsyncSession, envelope: MessageEn
 
     if seller_uid == buyer_uid:
         _emit_rejected("self_purchase")
+        BT3_ORDERS_CREATED.labels("flash", "rejected").inc()
         emit(
             "order.flash_rejected",
             service="order",
@@ -812,6 +874,20 @@ async def handle_flash_stock_reserved(session: AsyncSession, envelope: MessageEn
     session.add_all([order, item, saga])
     _emit_created()
     await session.flush()
+    BT3_ORDERS_CREATED.labels("flash", "created").inc()
+    if envelope.occurred_at is not None:
+        BT3_ORDER_E2E_SECONDS.labels("flash", "order_created").observe(
+            max(0.0, (now - envelope.occurred_at).total_seconds())
+        )
+    annotate_current_span(
+        **{
+            "bt3.order_uid": str(order_uid),
+            "bt3.reservation_id": str(reservation_id),
+            "bt3.saga_id": str(saga.saga_id),
+            "bt3.flash_request_id": str(request_uid),
+            "bt3.lane": "flash",
+        }
+    )
     emit(
         "order.flash_created",
         service="order",
@@ -913,6 +989,14 @@ class OrderService:
 
         # Commit TX 1 immediately BEFORE network call so ZERO DB row locks are held during RPC!
         await session.commit()
+        annotate_current_span(
+            **{
+                "bt3.order_uid": str(order_uid),
+                "bt3.reservation_id": str(res_id),
+                "bt3.saga_id": str(saga_id),
+                "bt3.lane": "ordinary",
+            }
+        )
 
         # Step 2: Synchronous idempotent reservation RPC (no blind auto-retry on POST).
         s = get_settings()
@@ -1065,6 +1149,15 @@ class OrderService:
             await self._cancel_locked_order(order, item, session, reason="buyer_cancelled")
             result = order_response(order, item)
             await session.commit()
+            lane = "flash" if order.flash_activity_uid is not None else "ordinary"
+            BT3_ORDERS_SETTLED.labels(lane, "cancelled").inc()
+            annotate_current_span(
+                **{
+                    "bt3.order_uid": str(order.uid),
+                    "bt3.reservation_id": str(reservation_id_for_order(order.uid)),
+                    "bt3.lane": lane,
+                }
+            )
             emit("order.cancelled", service="order", order_id=order.uid, reason="buyer_cancelled")
             return result
 
@@ -1130,6 +1223,8 @@ class OrderService:
         await self._cancel_locked_order(order, item, session, reason="order_expired")
         delay = (order.update_at - order.expires_at).total_seconds()
         await session.commit()
+        lane = "flash" if order.flash_activity_uid is not None else "ordinary"
+        BT3_ORDERS_SETTLED.labels(lane, "expired").inc()
         emit("order.expired", service="order", order_id=order.uid, delay_seconds=round(delay, 3))
         return delay
 
@@ -1202,6 +1297,16 @@ class OrderService:
         payment = await session.get_one(OrderPayment, data.txn_id)
         receipt = payment_receipt(payment, data)
         await session.commit()
+        lane = "flash" if order.flash_activity_uid is not None else "ordinary"
+        BT3_ORDERS_SETTLED.labels(lane, "paid").inc()
+        annotate_current_span(
+            **{
+                "bt3.order_uid": str(order.uid),
+                "bt3.reservation_id": str(saga.reservation_id),
+                "bt3.saga_id": str(saga.saga_id),
+                "bt3.lane": lane,
+            }
+        )
         emit(
             "order.payment.pivot_committed",
             service="order",

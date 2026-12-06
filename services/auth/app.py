@@ -13,6 +13,7 @@ from bt_common.health import create_health_router
 from bt_common.http_client import READ_SUMMARY_TIMEOUT, InternalHTTPClient
 from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import register_common_middleware
+from bt_common.tracing import shutdown_tracing
 
 from .config import get_settings
 from .db import dispose_engine, get_engine
@@ -50,6 +51,7 @@ def create_app(*, catalog_client: InternalHTTPClient | None = None) -> FastAPI:
                 await client.aclose()
             await get_redis().aclose()
             await dispose_engine()
+            shutdown_tracing()
 
     app = FastAPI(
         title="BookTrade Auth Service",

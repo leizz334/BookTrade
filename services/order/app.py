@@ -13,6 +13,7 @@ from bt_common.health import create_health_router
 from bt_common.http_client import InternalHTTPClient, TimeoutProfile
 from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import register_common_middleware
+from bt_common.tracing import shutdown_tracing
 
 from .auth import get_critical_redis
 from .config import get_settings
@@ -57,6 +58,7 @@ def create_app(*, inventory_client: InternalHTTPClient | None = None) -> FastAPI
                 await inv_client.aclose()
             await get_critical_redis().aclose()
             await dispose_engine()
+            shutdown_tracing()
 
     app = FastAPI(
         title="BookTrade Order Service",

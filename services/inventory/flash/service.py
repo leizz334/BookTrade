@@ -55,6 +55,7 @@ class Purchase:
     expected_price_cents: int | None
     accepted_at: datetime
     trace_id: UUID | None = None
+    traceparent: str | None = None
 
     @property
     def public_id(self) -> str:

@@ -3,10 +3,12 @@
 Coalesces jobs into one asyncio event loop:
 1. RabbitMQ TransactionalInboxConsumer on bt3.inventory.projections (book/user read projections).
 2. RabbitMQ TransactionalInboxConsumer on bt3.inventory.commands (commit & release reservation).
-3. RabbitMQOutboxRelay publishing inventory_db RABBITMQ events/replies.
-4. Flash StreamConsumer (draining ACTIVE Redis Streams into PG reservations + Outbox) &
+3. RabbitMQ TransactionalInboxConsumer on bt3.inventory.flash_replies (order_created / order_rejected).
+4. RabbitMQOutboxRelay publishing inventory_db RABBITMQ events/replies.
+5. Flash StreamConsumer (draining ACTIVE Redis Streams into PG reservations + Outbox) &
    LOCAL_CELERY Outbox loop (flash.stock.return Redis compensation).
-5. Periodic stale RESERVED reservation gauge scanner (alerting only; NEVER auto-releases!).
+6. Periodic stale RESERVED reservation, local stock conservation, Outbox backlog, and RabbitMQ
+   queue/DLQ depth Prometheus gauges (alerting only; NEVER auto-releases!).
 """
 
 from __future__ import annotations
@@ -18,9 +20,10 @@ import signal
 import time
 from uuid import UUID
 
-from prometheus_client import CollectorRegistry, Gauge, start_http_server
+from aio_pika.exceptions import AMQPError
+from prometheus_client import Gauge, start_http_server
 from redis.exceptions import RedisError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -39,8 +42,11 @@ from bt_common.messaging import (
     RabbitMQOutboxRelay,
     RabbitMQPublisher,
     TransactionalInboxConsumer,
+    export_rabbitmq_queue_metrics,
+    scan_outbox_backlog,
 )
 from bt_common.telemetry import emit
+from bt_common.tracing import init_tracing, shutdown_tracing
 
 from .config import get_settings
 from .flash.consumer import StreamConsumer
@@ -48,10 +54,17 @@ from .flash.notifications import return_cancelled_stock
 from .flash.replies import handle_flash_order_reply, make_redis_ledger_sync_hook
 from .flash.runtime import FlashUnavailable, SaleKeys, redis_client
 from .flash.service import ActivityPaused
-from .models import FlashActivityStatus, InventoryFlashActivity, InventoryInboxMessage, InventoryOutboxEvent
+from .models import (
+    FlashActivityStatus,
+    FlashRequestStatus,
+    InventoryFlashActivity,
+    InventoryFlashRequest,
+    InventoryInboxMessage,
+    InventoryOutboxEvent,
+)
 from .outbox import RETURN_FLASH_STOCK, process_one_local
 from .projections import handle_projection_envelope
-from .reservations_service import handle_inventory_command, list_stale_reservations
+from .reservations_service import handle_inventory_command, list_stale_reservations, reconcile_inventory
 
 logger = logging.getLogger("booktrade.inventory.worker")
 INVENTORY_PROJECTION_CONSUMER = "inventory.projections"
@@ -81,9 +94,12 @@ async def _relay_and_audit_loop(
     sessions: async_sessionmaker[AsyncSession],
     rmq_relay: RabbitMQOutboxRelay | None,
     stale_gauge: Gauge,
+    processing_flash_gauge: Gauge,
+    conservation_gauge: Gauge,
     stop: asyncio.Event,
 ) -> None:
     s = get_settings()
+    last_fast_scan = 0.0
     last_stale_scan = 0.0
     while not stop.is_set():
         did_work = False
@@ -91,6 +107,23 @@ async def _relay_and_audit_loop(
             if rmq_relay is not None and await rmq_relay.drain(max_batch=100) > 0:
                 did_work = True
             now = time.monotonic()
+            if now - last_fast_scan >= 10.0:
+                last_fast_scan = now
+                await scan_outbox_backlog(sessions, InventoryOutboxEvent, service_name="inventory")
+                async with sessions() as session:
+                    proc_cnt = (
+                        await session.execute(
+                            select(func.count()).where(
+                                InventoryFlashRequest.status == FlashRequestStatus.PROCESSING
+                            )
+                        )
+                    ).scalar_one()
+                processing_flash_gauge.set(int(proc_cnt or 0))
+                if s.RABBITMQ_URL:
+                    try:
+                        await export_rabbitmq_queue_metrics(s.RABBITMQ_URL)
+                    except (AMQPError, OSError, TimeoutError) as mq_err:
+                        logger.warning("RabbitMQ queue metrics scan deferred: %s", type(mq_err).__name__)
             if now - last_stale_scan >= 30.0:
                 last_stale_scan = now
                 async with sessions() as session:
@@ -99,9 +132,20 @@ async def _relay_and_audit_loop(
                         older_than_seconds=s.STALE_RESERVATION_THRESHOLD_SECONDS,
                         limit=200,
                     )
+                    audit = await reconcile_inventory(session)
                 stale_gauge.set(len(stale))
+                diffs = (
+                    int(audit.get("flash_balance_violations", 0))
+                    + int(audit.get("listing_flash_stock_diffs", 0))
+                    + int(audit.get("listing_reserved_stock_diffs", 0))
+                    + int(audit.get("flash_reserved_diffs", 0))
+                    + int(audit.get("negative_stock_rows", 0))
+                )
+                conservation_gauge.set(diffs)
                 if stale:
                     emit("inventory.reservations.stale_alert", service="inventory", count=len(stale))
+                if diffs > 0:
+                    emit("inventory.conservation.mismatch_alert", service="inventory", discrepancies=diffs)
         except (SQLAlchemyError, OSError) as err:
             logger.warning("Inventory relay/audit pass failed: %s", type(err).__name__)
         if not did_work:
@@ -123,7 +167,7 @@ async def _flash_stream_and_local_outbox_loop(
             did_work = False
             try:
                 for _ in range(30):
-                    if not await process_one_local(sessions, local_handlers):
+                    if stop.is_set() or not await process_one_local(sessions, local_handlers):
                         break
                     did_work = True
 
@@ -142,6 +186,8 @@ async def _flash_stream_and_local_outbox_loop(
                         consumers.pop(stale_key, None)
 
                 for act_uid, gen in active_rows:
+                    if stop.is_set():
+                        break
                     key = (act_uid, int(gen))
                     consumer = consumers.get(key)
                     if consumer is None:
@@ -174,6 +220,7 @@ async def _flash_stream_and_local_outbox_loop(
 
 async def run_worker() -> None:
     s = get_settings()
+    init_tracing("inventory-worker")
     stop = _shutdown_event()
     engine = create_async_engine(
         s.DATABASE_URL,
@@ -184,17 +231,25 @@ async def run_worker() -> None:
     )
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
-    registry = CollectorRegistry()
-    alive = Gauge("bt3_inventory_worker_alive", "1 when Inventory asyncio worker loop is running", registry=registry)
+    alive = Gauge("bt3_inventory_worker_alive", "1 when Inventory asyncio worker loop is running")
     stale_gauge = Gauge(
         "bt3_inventory_stale_reservations",
         "Count of RESERVED inventory reservations older than alert threshold",
-        registry=registry,
+    )
+    processing_flash_gauge = Gauge(
+        "bt3_inventory_processing_flash_requests",
+        "Count of in-flight PROCESSING flash requests awaiting Order reply",
+    )
+    conservation_gauge = Gauge(
+        "bt3_inventory_conservation_discrepancies",
+        "Sum of local stock conservation discrepancies detected by periodic inventory audit",
     )
     alive.set(1)
     stale_gauge.set(0)
+    processing_flash_gauge.set(0)
+    conservation_gauge.set(0)
     if s.METRICS_PORT:
-        start_http_server(s.METRICS_PORT, registry=registry)
+        start_http_server(s.METRICS_PORT)
 
     rmq_publisher = RabbitMQPublisher(s.RABBITMQ_URL) if s.RABBITMQ_URL else None
     rmq_relay = (
@@ -205,7 +260,16 @@ async def run_worker() -> None:
 
     flash_sync_redis = redis_client(max_connections=8)
     tasks: list[asyncio.Task] = [
-        asyncio.create_task(_relay_and_audit_loop(sessions, rmq_relay, stale_gauge, stop)),
+        asyncio.create_task(
+            _relay_and_audit_loop(
+                sessions,
+                rmq_relay,
+                stale_gauge,
+                processing_flash_gauge,
+                conservation_gauge,
+                stop,
+            )
+        ),
         asyncio.create_task(_flash_stream_and_local_outbox_loop(sessions, stop)),
     ]
     if s.RABBITMQ_URL:
@@ -268,6 +332,7 @@ async def run_worker() -> None:
         if rmq_publisher is not None:
             await rmq_publisher.close()
         await engine.dispose()
+        shutdown_tracing()
         emit("inventory.worker.stopped", service="inventory", force_cancelled=len(pending))
 
 

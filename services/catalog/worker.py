@@ -1,8 +1,10 @@
 """Lightweight single-process asyncio worker for Catalog Service.
 
-Coalesces two periodic jobs into one small event loop (144 MiB / <=3 PG conns):
+Coalesces periodic jobs into one small event loop (144 MiB / <=3 PG conns):
 1. Local cache invalidation Outbox retries (books.detail.invalidate).
-2. Crash recovery for books stuck in lifecycle_status = 'DELETING'.
+2. RabbitMQ Outbox relay (book.upserted.v1 / book.deleted.v1).
+3. Crash recovery for books stuck in lifecycle_status = 'DELETING'.
+4. Periodic low-cardinality Outbox backlog & stuck-deleting Prometheus metrics.
 """
 
 from __future__ import annotations
@@ -10,18 +12,21 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+import time
 
-from prometheus_client import CollectorRegistry, Gauge, start_http_server
+from prometheus_client import Gauge, start_http_server
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from bt_common.http_client import BARRIER_RPC_TIMEOUT, InternalHTTPClient
-from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher
+from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher, scan_outbox_backlog
 from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import emit
+from bt_common.tracing import init_tracing, shutdown_tracing
 
 from .config import get_settings
-from .models import CatalogOutboxEvent
+from .models import BookLifecycleStatus, CatalogBook, CatalogOutboxEvent
 from .outbox import process_one_invalidation
 from .service import BookService
 
@@ -48,6 +53,7 @@ async def _wait_or_stop(stop: asyncio.Event, seconds: float) -> None:
 
 async def run_worker() -> None:
     s = get_settings()
+    init_tracing("catalog-worker")
     stop = _shutdown_event()
     engine = create_async_engine(
         s.DATABASE_URL,
@@ -65,7 +71,9 @@ async def run_worker() -> None:
         timeout=BARRIER_RPC_TIMEOUT,
         max_connections=6,
         max_keepalive_connections=3,
-        circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2),
+        circuit_breaker=CircuitBreakerConfig(
+            failure_threshold=5, recovery_timeout=10.0, half_open_max_calls=2, success_threshold=2
+        ),
         bulkhead=BulkheadConfig(max_concurrent=4, acquire_timeout=0.05),
     )
     book_service = BookService()
@@ -76,12 +84,14 @@ async def run_worker() -> None:
         else None
     )
 
-    registry = CollectorRegistry()
-    alive = Gauge("bt3_catalog_worker_alive", "1 when Catalog asyncio worker loop is running", registry=registry)
+    alive = Gauge("bt3_catalog_worker_alive", "1 when Catalog asyncio worker loop is running")
+    deleting_stuck = Gauge("bt3_catalog_deleting_stuck", "Count of books currently in DELETING lifecycle state")
     alive.set(1)
+    deleting_stuck.set(0)
     if s.METRICS_PORT:
-        start_http_server(s.METRICS_PORT, registry=registry)
+        start_http_server(s.METRICS_PORT)
 
+    last_metrics_scan = 0.0
     try:
         emit("catalog.worker.started", service="catalog")
         while not stop.is_set():
@@ -94,6 +104,19 @@ async def run_worker() -> None:
                 recovery = await book_service.recover_stuck_deleting_books(sessions, trade_client)
                 if recovery["deleted"] or recovery["reverted"]:
                     emit("catalog.worker.recovery", service="catalog", **recovery)
+                now = time.monotonic()
+                if now - last_metrics_scan >= 10.0:
+                    last_metrics_scan = now
+                    await scan_outbox_backlog(sessions, CatalogOutboxEvent, service_name="catalog")
+                    async with sessions() as session:
+                        cnt = (
+                            await session.execute(
+                                select(func.count()).where(
+                                    CatalogBook.lifecycle_status == BookLifecycleStatus.DELETING
+                                )
+                            )
+                        ).scalar_one()
+                    deleting_stuck.set(int(cnt or 0))
             except (SQLAlchemyError, OSError) as err:
                 logger.warning("Catalog worker pass failed: %s", type(err).__name__)
             if not did_work:
@@ -105,6 +128,7 @@ async def run_worker() -> None:
             await rmq_publisher.close()
         await trade_client.aclose()
         await engine.dispose()
+        shutdown_tracing()
         emit("catalog.worker.stopped", service="catalog")
 
 

@@ -697,7 +697,7 @@
       "depends_on": [],
       "status": "PASS",
       "passes": true,
-      "last_commit": null,
+      "last_commit": "013cac122a5f953ec7c0d1587c8910e43de7073b",
       "verification": "libs/bt_common/resilience.py (3-state CLOSED/OPEN/HALF_OPEN CircuitBreaker + ConcurrencyBulkhead + low-cardinality Prometheus metrics) + libs/bt_common/http_client.py (staged connect/read/write/pool + explicit overall_budget timeouts, bounded jittered retry capped <=2 strictly for safe GET/HEAD or explicit idempotent_write=True, 4xx immunity, InternalCircuitOpenError/InternalBulkheadError subclassing InternalClientError to preserve Saga 202/deletion barrier/fail-closed auth) + Nginx gateway_only /health/ready & /health/services/{auth,catalog,inventory,order}/ready probes + true 10s graceful drain across auth/catalog/inventory/order workers, RabbitMQ Inbox consumer & Redis Stream consumer + evidence-backed auth-worker optimization (decoupled web/crypto/mail imports via security_sync.py & lazy mail.py, producer-only persistent Kombu client, disabled unused result_backend, persistent daemon asyncio runtime with bounded <=2 PG pool, Kombu hub.timer.max_interval=0.05 + prefetch=4 fixing --pool=threads epoll stall, MALLOC_ARENA_MAX=2; mem_limit unchanged at 224 MiB: RSS 188.3 MiB/84.1% -> 146.9 MiB idle / 151.1 MiB peak / 150.3 MiB steady 67.1%, 180-event drain 106.72s -> 37.34s with <1.5s per 60-event wave, auth_db peak conns=3) verified: tests/bt3/test_m5_t1_governance_and_resources.py + test_bt_common + test_m1_t1 + test_m1_t2 + test_m3_t2 18/18 passed (144.10s). Ruff, validate_release, release_check passed."
     },
     {
@@ -707,9 +707,10 @@
       "depends_on": [
         "BT3-M5-T1"
       ],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": null,
+      "verification": "libs/bt_common/tracing.py (fail-open OTLP/HTTP OpenTelemetry SDK, W3C traceparent propagation + FOLLOWS_FROM Span Links, sensitive-key scrubbing) + FastAPI/HTTPX/RabbitMQ Outbox+Inbox/Redis Stream/Order Saga span wiring + low-cardinality Prometheus metrics separating HTTP 202 flash admission (bt3_flash_admissions_total) from authoritative PG order creation (bt3_orders_created_total) & E2E latency (bt3_order_e2e_seconds) + worker backlog/RabbitMQ queue & DLQ/conservation gauges across all 4 services + on-demand --profile observability stack (otel-collector 160m/15.7 MiB, jaeger 224m/9.5 MiB, prometheus 256m/27.7 MiB, grafana 256m/154.4 MiB = 207.3 MiB / 896 MiB total) + 11 Prometheus alert rules + 10-panel Grafana dashboard (booktrade-bt3-ops) verified: tests/bt3/test_m5_t2_observability.py 2/2 passed (24.34s: real Jaeger end-to-end traces for ordinary order 3 spans, Payment Pivot + async commit 5 spans w/ FOLLOWS_FROM links, cancel compensation 5 spans, and cross-service flash order 6 spans w/ Redis Stream link; 9/9 Prometheus targets UP, zero high-cardinality labels/UUIDs, zero secret leaks, Grafana datasources & 10-panel dashboard verified, OTel Collector/Jaeger stop fail-open <3s order creation verified). Ruff, validate_release, release_check passed."
     },
     {
       "id": "BT3-M5-T3",

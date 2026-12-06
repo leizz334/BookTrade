@@ -17,6 +17,7 @@ from bt_common.http_client import (
 )
 from bt_common.resilience import BulkheadConfig, CircuitBreakerConfig
 from bt_common.telemetry import register_common_middleware
+from bt_common.tracing import shutdown_tracing
 
 from .auth import get_critical_redis
 from .cache import get_book_detail_cache
@@ -76,6 +77,7 @@ def create_app(
             await get_critical_redis().aclose()
             await get_book_detail_cache().redis.aclose()
             await dispose_engine()
+            shutdown_tracing()
 
     app = FastAPI(
         title="BookTrade Catalog Service",

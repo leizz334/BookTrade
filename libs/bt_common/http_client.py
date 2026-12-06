@@ -20,6 +20,7 @@ from time import perf_counter
 from typing import Any
 
 import httpx
+from opentelemetry.trace import SpanKind, Status, StatusCode
 
 from .internal_auth import sign_internal_request
 from .resilience import (
@@ -32,6 +33,7 @@ from .resilience import (
     ConcurrencyBulkhead,
 )
 from .telemetry import BT3_INTERNAL_RPC, BT3_INTERNAL_RPC_ERRORS, emit, request_id_var, traceparent_var
+from .tracing import current_traceparent, normalize_path_template, set_safe_attributes, start_span
 
 RETRYABLE_STATUS_CODES = frozenset({502, 503, 504})
 MAX_BOUNDED_RETRIES = 2
@@ -165,7 +167,7 @@ class InternalHTTPClient:
         req_id = request_id_var.get()
         if req_id:
             headers["X-Request-ID"] = req_id
-        tp = traceparent_var.get()
+        tp = current_traceparent() or traceparent_var.get()
         if tp:
             headers["traceparent"] = tp
         if extra_headers:
@@ -224,126 +226,151 @@ class InternalHTTPClient:
         eff_timeout = profile.to_httpx()
         overall_budget = profile.overall_budget
         call_started = perf_counter()
+        norm_path = normalize_path_template(path)
 
-        allowed, is_half_open = self.circuit_breaker.acquire_permit()
-        if not allowed:
-            BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "circuit_open").inc()
-            emit(
-                "internal_rpc.circuit_open",
-                service=self.caller_service,
-                target=self.target_service,
-                method=upper,
-            )
-            raise InternalCircuitOpenError(f"Circuit breaker OPEN for {self.caller_service}->{self.target_service}")
+        with start_span(
+            f"RPC {self.caller_service}->{self.target_service} {upper} {norm_path}",
+            service=self.caller_service,
+            kind=SpanKind.CLIENT,
+            attributes={
+                "bt3.caller": self.caller_service,
+                "bt3.target": self.target_service,
+                "http.request.method": upper,
+                "url.path": norm_path,
+            },
+        ) as rpc_span:
+            allowed, is_half_open = self.circuit_breaker.acquire_permit()
+            if not allowed:
+                BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "circuit_open").inc()
+                set_safe_attributes(rpc_span, {"bt3.rpc.rejected": "circuit_open"})
+                rpc_span.set_status(Status(StatusCode.ERROR, "circuit_open"))
+                emit(
+                    "internal_rpc.circuit_open",
+                    service=self.caller_service,
+                    target=self.target_service,
+                    method=upper,
+                )
+                raise InternalCircuitOpenError(f"Circuit breaker OPEN for {self.caller_service}->{self.target_service}")
 
-        try:
-            async with self.bulkhead.acquire():
-                attempts = 1 + bounded_retries
-                for attempt in range(attempts):
-                    remaining = overall_budget - (perf_counter() - call_started)
-                    if remaining <= 0.005:
-                        BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "timeout").inc()
-                        self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="overall_budget")
-                        raise InternalTimeoutError(
-                            f"{self.target_service} {upper} {path} exceeded overall budget ({overall_budget}s)"
-                        )
-
-                    signed_headers = self._build_headers(upper, path, body, req_headers)
-                    attempt_started = perf_counter()
-                    try:
-                        async with asyncio.timeout(remaining):
-                            response = await self._client.request(
-                                upper,
-                                path,
-                                content=body if json_body is not None else None,
-                                params=params,
-                                headers=signed_headers,
-                                timeout=eff_timeout,
+            try:
+                async with self.bulkhead.acquire():
+                    attempts = 1 + bounded_retries
+                    for attempt in range(attempts):
+                        remaining = overall_budget - (perf_counter() - call_started)
+                        if remaining <= 0.005:
+                            BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "timeout").inc()
+                            self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="overall_budget")
+                            raise InternalTimeoutError(
+                                f"{self.target_service} {upper} {path} exceeded overall budget ({overall_budget}s)"
                             )
-                    except (httpx.TimeoutException, TimeoutError) as exc:
-                        BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "timeout").inc()
-                        BT3_INTERNAL_RPC.labels(self.caller_service, self.target_service, upper, "timeout").observe(
-                            perf_counter() - attempt_started
-                        )
+
+                        signed_headers = self._build_headers(upper, path, body, req_headers)
+                        attempt_started = perf_counter()
+                        try:
+                            async with asyncio.timeout(remaining):
+                                response = await self._client.request(
+                                    upper,
+                                    path,
+                                    content=body if json_body is not None else None,
+                                    params=params,
+                                    headers=signed_headers,
+                                    timeout=eff_timeout,
+                                )
+                        except (httpx.TimeoutException, TimeoutError) as exc:
+                            BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "timeout").inc()
+                            BT3_INTERNAL_RPC.labels(self.caller_service, self.target_service, upper, "timeout").observe(
+                                perf_counter() - attempt_started
+                            )
+                            if (
+                                attempt + 1 < attempts
+                                and not is_half_open
+                                and self.circuit_breaker.state != CircuitState.OPEN
+                            ):
+                                delay = self._retry_delay(attempt)
+                                if (perf_counter() - call_started) + delay + 0.05 < overall_budget:
+                                    BT3_RPC_RETRIES.labels(
+                                        self.caller_service, self.target_service, upper, "timeout"
+                                    ).inc()
+                                    if delay > 0:
+                                        await asyncio.sleep(delay)
+                                    continue
+                            self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="timeout")
+                            raise InternalTimeoutError(f"{self.target_service} {upper} {path} timed out") from exc
+                        except httpx.HTTPError as exc:
+                            BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "transport").inc()
+                            BT3_INTERNAL_RPC.labels(self.caller_service, self.target_service, upper, "error").observe(
+                                perf_counter() - attempt_started
+                            )
+                            if (
+                                attempt + 1 < attempts
+                                and not is_half_open
+                                and self.circuit_breaker.state != CircuitState.OPEN
+                            ):
+                                delay = self._retry_delay(attempt)
+                                if (perf_counter() - call_started) + delay + 0.05 < overall_budget:
+                                    BT3_RPC_RETRIES.labels(
+                                        self.caller_service, self.target_service, upper, "transport"
+                                    ).inc()
+                                    if delay > 0:
+                                        await asyncio.sleep(delay)
+                                    continue
+                            self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="transport")
+                            raise InternalTransportError(
+                                f"{self.target_service} {upper} {path} failed: {type(exc).__name__}"
+                            ) from exc
+
+                        BT3_INTERNAL_RPC.labels(
+                            self.caller_service, self.target_service, upper, str(response.status_code)
+                        ).observe(perf_counter() - attempt_started)
+
                         if (
-                            attempt + 1 < attempts
-                            and not is_half_open
-                            and self.circuit_breaker.state != CircuitState.OPEN
-                        ):
-                            delay = self._retry_delay(attempt)
-                            if (perf_counter() - call_started) + delay + 0.05 < overall_budget:
-                                BT3_RPC_RETRIES.labels(self.caller_service, self.target_service, upper, "timeout").inc()
-                                if delay > 0:
-                                    await asyncio.sleep(delay)
-                                continue
-                        self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="timeout")
-                        raise InternalTimeoutError(f"{self.target_service} {upper} {path} timed out") from exc
-                    except httpx.HTTPError as exc:
-                        BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "transport").inc()
-                        BT3_INTERNAL_RPC.labels(self.caller_service, self.target_service, upper, "error").observe(
-                            perf_counter() - attempt_started
-                        )
-                        if (
-                            attempt + 1 < attempts
+                            response.status_code in RETRYABLE_STATUS_CODES
+                            and attempt + 1 < attempts
                             and not is_half_open
                             and self.circuit_breaker.state != CircuitState.OPEN
                         ):
                             delay = self._retry_delay(attempt)
                             if (perf_counter() - call_started) + delay + 0.05 < overall_budget:
                                 BT3_RPC_RETRIES.labels(
-                                    self.caller_service, self.target_service, upper, "transport"
+                                    self.caller_service, self.target_service, upper, f"http_{response.status_code}"
                                 ).inc()
                                 if delay > 0:
                                     await asyncio.sleep(delay)
                                 continue
-                        self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="transport")
-                        raise InternalTransportError(
-                            f"{self.target_service} {upper} {path} failed: {type(exc).__name__}"
-                        ) from exc
 
-                    BT3_INTERNAL_RPC.labels(
-                        self.caller_service, self.target_service, upper, str(response.status_code)
-                    ).observe(perf_counter() - attempt_started)
-
-                    if (
-                        response.status_code in RETRYABLE_STATUS_CODES
-                        and attempt + 1 < attempts
-                        and not is_half_open
-                        and self.circuit_breaker.state != CircuitState.OPEN
-                    ):
-                        delay = self._retry_delay(attempt)
-                        if (perf_counter() - call_started) + delay + 0.05 < overall_budget:
-                            BT3_RPC_RETRIES.labels(
-                                self.caller_service, self.target_service, upper, f"http_{response.status_code}"
-                            ).inc()
-                            if delay > 0:
-                                await asyncio.sleep(delay)
-                            continue
-
-                    if response.status_code >= 500:
-                        self.circuit_breaker.record_failure(
-                            was_half_open=is_half_open, reason=f"http_{response.status_code}"
+                        set_safe_attributes(
+                            rpc_span,
+                            {
+                                "http.response.status_code": response.status_code,
+                                "bt3.rpc.attempts": attempt + 1,
+                            },
                         )
-                    else:
-                        # 2xx, 3xx, and 4xx business outcomes (403/404/409) are healthy service replies.
-                        self.circuit_breaker.record_success(was_half_open=is_half_open)
-                    return response
+                        if response.status_code >= 500:
+                            rpc_span.set_status(Status(StatusCode.ERROR, f"http_{response.status_code}"))
+                            self.circuit_breaker.record_failure(
+                                was_half_open=is_half_open, reason=f"http_{response.status_code}"
+                            )
+                        else:
+                            # 2xx, 3xx, and 4xx business outcomes (403/404/409) are healthy service replies.
+                            self.circuit_breaker.record_success(was_half_open=is_half_open)
+                        return response
 
-                self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="attempts_exhausted")
-                raise InternalTransportError(f"{self.target_service} {upper} {path} exhausted attempts")
-        except BulkheadFullError as exc:
-            self.circuit_breaker.release_aborted(was_half_open=is_half_open)
-            BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "bulkhead").inc()
-            emit(
-                "internal_rpc.bulkhead_rejected",
-                service=self.caller_service,
-                target=self.target_service,
-                method=upper,
-            )
-            raise InternalBulkheadError(str(exc)) from exc
-        except asyncio.CancelledError:
-            self.circuit_breaker.release_aborted(was_half_open=is_half_open)
-            raise
+                    self.circuit_breaker.record_failure(was_half_open=is_half_open, reason="attempts_exhausted")
+                    raise InternalTransportError(f"{self.target_service} {upper} {path} exhausted attempts")
+            except BulkheadFullError as exc:
+                self.circuit_breaker.release_aborted(was_half_open=is_half_open)
+                BT3_INTERNAL_RPC_ERRORS.labels(self.caller_service, self.target_service, "bulkhead").inc()
+                set_safe_attributes(rpc_span, {"bt3.rpc.rejected": "bulkhead"})
+                emit(
+                    "internal_rpc.bulkhead_rejected",
+                    service=self.caller_service,
+                    target=self.target_service,
+                    method=upper,
+                )
+                raise InternalBulkheadError(str(exc)) from exc
+            except asyncio.CancelledError:
+                self.circuit_breaker.release_aborted(was_half_open=is_half_open)
+                raise
 
     async def get(
         self,

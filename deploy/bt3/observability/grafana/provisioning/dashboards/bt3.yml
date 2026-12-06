@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: booktrade-bt3
+    orgId: 1
+    folder: BookTrade BT3
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

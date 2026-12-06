@@ -111,6 +111,7 @@ def encode(purchase: Purchase) -> str:
             "accepted_at": purchase.accepted_at.isoformat(),
             "status": "PREPARING",
             "trace_id": str(purchase.trace_id) if purchase.trace_id else None,
+            "traceparent": purchase.traceparent,
         },
         separators=(",", ":"),
     )
@@ -127,6 +128,7 @@ def decode(raw: str) -> Purchase:
         value["price"],
         datetime.fromisoformat(value["accepted_at"]),
         safe_id(value.get("trace_id")),
+        value.get("traceparent"),
     )
 
 

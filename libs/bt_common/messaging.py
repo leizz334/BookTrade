@@ -21,13 +21,26 @@ from aio_pika import DeliveryMode, ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractConnection, AbstractExchange, AbstractIncomingMessage
 from aio_pika.exceptions import AMQPError, DeliveryError
 from aiormq.exceptions import PublishError
+from opentelemetry.trace import SpanKind
 from pamqp import commands as pamqp_commands
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from .telemetry import emit, trace_id_var
+from .telemetry import (
+    BT3_INBOX_CONSUMED,
+    BT3_OUTBOX_OLDEST_AGE,
+    BT3_OUTBOX_PENDING,
+    BT3_OUTBOX_PUBLISHED,
+    BT3_RABBITMQ_DLQ_MESSAGES,
+    BT3_RABBITMQ_QUEUE_MESSAGES,
+    emit,
+    safe_traceparent,
+    trace_id_var,
+    traceparent_var,
+)
+from .tracing import current_traceparent, start_span
 
 logger = logging.getLogger("booktrade.bt3.messaging")
 
@@ -149,6 +162,7 @@ def build_envelope(
     occurred_at: datetime | None = None,
 ) -> MessageEnvelope:
     corr = correlation_id or trace_id_var.get() or uuid4()
+    eff_tp = safe_traceparent(traceparent) or current_traceparent() or traceparent_var.get()
     return MessageEnvelope(
         message_id=message_id or uuid4(),
         kind=kind,
@@ -159,7 +173,7 @@ def build_envelope(
         aggregate_version=aggregate_version,
         correlation_id=corr,
         causation_id=causation_id,
-        traceparent=traceparent,
+        traceparent=eff_tp,
         occurred_at=occurred_at or datetime.now(UTC),
         payload=payload,
     )
@@ -548,6 +562,7 @@ class RabbitMQOutboxRelay:
             envelope = MessageEnvelope.model_validate(claim.payload)
         except ValidationError:
             await self._finalize_claim(claim, published=False, error_code="invalid_envelope", permanent=True)
+            BT3_OUTBOX_PUBLISHED.labels(self._service_name, "RABBITMQ", "invalid").inc()
             emit(
                 "outbox.rabbitmq.invalid_envelope",
                 service=self._service_name,
@@ -556,36 +571,66 @@ class RabbitMQOutboxRelay:
             )
             return True
 
-        try:
-            await self._publisher.publish_envelope(envelope, routing_key=claim.routing_key)
-        except UnroutableMessageError:
-            await self._finalize_claim(claim, published=False, error_code="unroutable")
-            emit(
-                "outbox.rabbitmq.unroutable",
-                service=self._service_name,
-                event_id=claim.event_id,
-                routing_key=claim.routing_key,
-                attempts=claim.attempts,
-            )
-        except PublishConfirmError as err:
-            await self._finalize_claim(claim, published=False, error_code="publish_confirm_failed")
-            emit(
-                "outbox.rabbitmq.publish_failed",
-                service=self._service_name,
-                event_id=claim.event_id,
-                routing_key=claim.routing_key,
-                attempts=claim.attempts,
-                error=type(err).__name__,
-            )
-        else:
-            await self._finalize_claim(claim, published=True)
-            emit(
-                "outbox.rabbitmq.published",
-                service=self._service_name,
-                event_id=claim.event_id,
-                routing_key=claim.routing_key,
-                event_type=claim.event_type,
-            )
+        upstream_tp = safe_traceparent(envelope.traceparent)
+        span_attrs = {
+            "bt3.service": self._service_name,
+            "bt3.event_id": str(envelope.message_id),
+            "bt3.event_type": envelope.type,
+            "bt3.routing_key": claim.routing_key,
+            "bt3.order_uid": envelope.payload.get("order_uid"),
+            "bt3.reservation_id": envelope.payload.get("reservation_id"),
+            "bt3.flash_request_id": envelope.payload.get("request_uid"),
+        }
+        with start_span(
+            f"outbox.publish {envelope.type}",
+            service=self._service_name,
+            kind=SpanKind.PRODUCER,
+            parent_traceparent=upstream_tp,
+            link_traceparent=upstream_tp,
+            link_kind="outbox_relay",
+            attributes=span_attrs,
+        ):
+            active_tp = current_traceparent() or upstream_tp
+            publish_headers = {"traceparent": active_tp} if active_tp else None
+            try:
+                await self._publisher.publish_envelope(
+                    envelope,
+                    routing_key=claim.routing_key,
+                    headers=publish_headers,
+                )
+            except UnroutableMessageError:
+                await self._finalize_claim(claim, published=False, error_code="unroutable")
+                BT3_OUTBOX_PUBLISHED.labels(self._service_name, "RABBITMQ", "unroutable").inc()
+                emit(
+                    "outbox.rabbitmq.unroutable",
+                    service=self._service_name,
+                    event_id=claim.event_id,
+                    routing_key=claim.routing_key,
+                    attempts=claim.attempts,
+                )
+            except PublishConfirmError as err:
+                await self._finalize_claim(claim, published=False, error_code="publish_confirm_failed")
+                BT3_OUTBOX_PUBLISHED.labels(self._service_name, "RABBITMQ", "confirm_failed").inc()
+                emit(
+                    "outbox.rabbitmq.publish_failed",
+                    service=self._service_name,
+                    event_id=claim.event_id,
+                    routing_key=claim.routing_key,
+                    attempts=claim.attempts,
+                    error=type(err).__name__,
+                )
+            else:
+                await self._finalize_claim(claim, published=True)
+                BT3_OUTBOX_PUBLISHED.labels(self._service_name, "RABBITMQ", "published").inc()
+                emit(
+                    "outbox.rabbitmq.published",
+                    service=self._service_name,
+                    event_id=claim.event_id,
+                    routing_key=claim.routing_key,
+                    event_type=claim.event_type,
+                    order_uid=envelope.payload.get("order_uid"),
+                    reservation_id=envelope.payload.get("reservation_id"),
+                )
         return True
 
     async def drain(self, *, max_batch: int = 50) -> int:
@@ -688,6 +733,7 @@ class TransactionalInboxConsumer:
             raw = json.loads(message.body.decode("utf-8"))
             envelope = MessageEnvelope.model_validate(raw)
         except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as err:
+            BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "dlq").inc()
             emit(
                 "inbox.malformed",
                 service=self._service_name,
@@ -697,147 +743,183 @@ class TransactionalInboxConsumer:
             await message.reject(requeue=False)
             return "malformed_dlq"
 
+        hdr_tp = None
+        if message.headers and isinstance(message.headers.get("traceparent"), (str, bytes)):
+            raw_tp = message.headers.get("traceparent")
+            hdr_tp = raw_tp.decode("utf-8", errors="ignore") if isinstance(raw_tp, bytes) else raw_tp
+        upstream_tp = safe_traceparent(hdr_tp) or safe_traceparent(envelope.traceparent)
         payload_hash = canonical_payload_hash(envelope.payload)
         table = self._inbox_model.__table__
         duplicate_outcome: str | None = None
 
-        try:
-            async with self._sessions.begin() as session:
-                stmt = (
-                    pg_insert(table)
-                    .values(
-                        consumer=self._consumer_name,
-                        message_id=envelope.message_id,
-                        message_type=envelope.type,
-                        payload_hash=payload_hash,
-                    )
-                    .on_conflict_do_nothing(index_elements=[table.c.consumer, table.c.message_id])
-                    .returning(table.c.message_id)
-                )
-                inserted = (await session.execute(stmt)).scalar_one_or_none()
-                if inserted is None:
-                    existing_hash = (
-                        await session.execute(
-                            select(table.c.payload_hash).where(
-                                table.c.consumer == self._consumer_name,
-                                table.c.message_id == envelope.message_id,
-                            )
+        with start_span(
+            f"inbox.consume {self._consumer_name} {envelope.type}",
+            service=self._service_name,
+            kind=SpanKind.CONSUMER,
+            parent_traceparent=upstream_tp,
+            link_traceparent=upstream_tp,
+            link_kind="rabbitmq_inbox",
+            attributes={
+                "bt3.service": self._service_name,
+                "bt3.consumer": self._consumer_name,
+                "bt3.event_id": str(envelope.message_id),
+                "bt3.event_type": envelope.type,
+                "bt3.order_uid": envelope.payload.get("order_uid"),
+                "bt3.reservation_id": envelope.payload.get("reservation_id"),
+                "bt3.flash_request_id": envelope.payload.get("request_uid"),
+            },
+        ):
+            active_tp = current_traceparent() or upstream_tp
+            tp_token = traceparent_var.set(active_tp)
+            tid_token = trace_id_var.set(envelope.correlation_id)
+            try:
+                async with self._sessions.begin() as session:
+                    stmt = (
+                        pg_insert(table)
+                        .values(
+                            consumer=self._consumer_name,
+                            message_id=envelope.message_id,
+                            message_type=envelope.type,
+                            payload_hash=payload_hash,
                         )
-                    ).scalar_one_or_none()
-                    if existing_hash == payload_hash:
-                        duplicate_outcome = "duplicate_skipped"
+                        .on_conflict_do_nothing(index_elements=[table.c.consumer, table.c.message_id])
+                        .returning(table.c.message_id)
+                    )
+                    inserted = (await session.execute(stmt)).scalar_one_or_none()
+                    if inserted is None:
+                        existing_hash = (
+                            await session.execute(
+                                select(table.c.payload_hash).where(
+                                    table.c.consumer == self._consumer_name,
+                                    table.c.message_id == envelope.message_id,
+                                )
+                            )
+                        ).scalar_one_or_none()
+                        if existing_hash == payload_hash:
+                            duplicate_outcome = "duplicate_skipped"
+                        else:
+                            duplicate_outcome = "payload_mismatch"
                     else:
-                        duplicate_outcome = "payload_mismatch"
-                else:
-                    await self._handler(session, envelope)
-        except PermanentMessageError as err:
-            emit(
-                "inbox.permanent_error",
-                service=self._service_name,
-                consumer=self._consumer_name,
-                message_id=envelope.message_id,
-                message_type=envelope.type,
-                error=str(err),
-            )
-            await message.reject(requeue=False)
-            return "permanent_dlq"
-        except Exception as err:
-            headers = dict(message.headers or {})
-            retry_count = int(headers.get("x-bt3-retry", 0))
-            if retry_count < self._max_retries:
-                delay = min(self._max_retry_delay, self._retry_base * (2**retry_count))
+                        await self._handler(session, envelope)
+            except PermanentMessageError as err:
+                BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "dlq").inc()
                 emit(
-                    "inbox.retry_scheduled",
+                    "inbox.permanent_error",
                     service=self._service_name,
                     consumer=self._consumer_name,
                     message_id=envelope.message_id,
                     message_type=envelope.type,
-                    retry=retry_count + 1,
-                    delay_seconds=delay,
+                    error=str(err),
+                )
+                await message.reject(requeue=False)
+                return "permanent_dlq"
+            except Exception as err:
+                headers = dict(message.headers or {})
+                retry_count = int(headers.get("x-bt3-retry", 0))
+                if retry_count < self._max_retries:
+                    delay = min(self._max_retry_delay, self._retry_base * (2**retry_count))
+                    BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "retried").inc()
+                    emit(
+                        "inbox.retry_scheduled",
+                        service=self._service_name,
+                        consumer=self._consumer_name,
+                        message_id=envelope.message_id,
+                        message_type=envelope.type,
+                        retry=retry_count + 1,
+                        delay_seconds=delay,
+                        error=type(err).__name__,
+                    )
+                    if delay > 0:
+                        await asyncio.sleep(delay)
+                    headers["x-bt3-retry"] = retry_count + 1
+                    retry_msg = Message(
+                        body=message.body,
+                        content_type=message.content_type or "application/json",
+                        content_encoding=message.content_encoding or "utf-8",
+                        delivery_mode=DeliveryMode.PERSISTENT,
+                        message_id=str(envelope.message_id),
+                        correlation_id=str(envelope.correlation_id),
+                        type=envelope.type,
+                        app_id=envelope.producer,
+                        headers=headers,
+                    )
+                    try:
+                        confirm = await retry_channel.default_exchange.publish(
+                            retry_msg,
+                            routing_key=self._queue_name,
+                            mandatory=True,
+                            timeout=DEFAULT_PUBLISH_TIMEOUT,
+                        )
+                        if not isinstance(confirm, pamqp_commands.Basic.Ack):
+                            raise PublishConfirmError("Retry republish not ACKed")
+                    except Exception:
+                        await message.nack(requeue=True)
+                        return "retry_requeue"
+                    await message.ack()
+                    return "retried"
+
+                BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "dlq").inc()
+                emit(
+                    "inbox.dead_lettered",
+                    service=self._service_name,
+                    consumer=self._consumer_name,
+                    message_id=envelope.message_id,
+                    message_type=envelope.type,
+                    retries=retry_count,
                     error=type(err).__name__,
                 )
-                if delay > 0:
-                    await asyncio.sleep(delay)
-                headers["x-bt3-retry"] = retry_count + 1
-                retry_msg = Message(
-                    body=message.body,
-                    content_type=message.content_type or "application/json",
-                    content_encoding=message.content_encoding or "utf-8",
-                    delivery_mode=DeliveryMode.PERSISTENT,
-                    message_id=str(envelope.message_id),
-                    correlation_id=str(envelope.correlation_id),
-                    type=envelope.type,
-                    app_id=envelope.producer,
-                    headers=headers,
+                await message.reject(requeue=False)
+                return "exhausted_dlq"
+            finally:
+                trace_id_var.reset(tid_token)
+                traceparent_var.reset(tp_token)
+
+            if duplicate_outcome == "duplicate_skipped":
+                BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "duplicate").inc()
+                emit(
+                    "inbox.duplicate_skipped",
+                    service=self._service_name,
+                    consumer=self._consumer_name,
+                    message_id=envelope.message_id,
+                    message_type=envelope.type,
                 )
-                try:
-                    confirm = await retry_channel.default_exchange.publish(
-                        retry_msg,
-                        routing_key=self._queue_name,
-                        mandatory=True,
-                        timeout=DEFAULT_PUBLISH_TIMEOUT,
-                    )
-                    if not isinstance(confirm, pamqp_commands.Basic.Ack):
-                        raise PublishConfirmError("Retry republish not ACKed")
-                except Exception:
-                    await message.nack(requeue=True)
-                    return "retry_requeue"
                 await message.ack()
-                return "retried"
+                return "duplicate_skipped"
 
-            emit(
-                "inbox.dead_lettered",
-                service=self._service_name,
-                consumer=self._consumer_name,
-                message_id=envelope.message_id,
-                message_type=envelope.type,
-                retries=retry_count,
-                error=type(err).__name__,
-            )
-            await message.reject(requeue=False)
-            return "exhausted_dlq"
+            if duplicate_outcome == "payload_mismatch":
+                BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "payload_mismatch").inc()
+                logger.critical(
+                    "Inbox payload mismatch for consumer=%s message_id=%s type=%s -> routing to DLQ",
+                    self._consumer_name,
+                    envelope.message_id,
+                    envelope.type,
+                )
+                emit(
+                    "inbox.payload_mismatch",
+                    service=self._service_name,
+                    consumer=self._consumer_name,
+                    message_id=envelope.message_id,
+                    message_type=envelope.type,
+                )
+                await message.reject(requeue=False)
+                return "payload_mismatch_dlq"
 
-        if duplicate_outcome == "duplicate_skipped":
-            emit(
-                "inbox.duplicate_skipped",
-                service=self._service_name,
-                consumer=self._consumer_name,
-                message_id=envelope.message_id,
-                message_type=envelope.type,
-            )
+            # Transaction has committed cleanly; optional fault-injection hook runs BEFORE basic.ack.
+            if self._on_after_commit_before_ack is not None:
+                await self._on_after_commit_before_ack(envelope)
+
             await message.ack()
-            return "duplicate_skipped"
-
-        if duplicate_outcome == "payload_mismatch":
-            logger.critical(
-                "Inbox payload mismatch for consumer=%s message_id=%s type=%s -> routing to DLQ",
-                self._consumer_name,
-                envelope.message_id,
-                envelope.type,
-            )
+            BT3_INBOX_CONSUMED.labels(self._service_name, self._consumer_name, "processed").inc()
             emit(
-                "inbox.payload_mismatch",
+                "inbox.processed",
                 service=self._service_name,
                 consumer=self._consumer_name,
                 message_id=envelope.message_id,
                 message_type=envelope.type,
+                order_uid=envelope.payload.get("order_uid"),
+                reservation_id=envelope.payload.get("reservation_id"),
             )
-            await message.reject(requeue=False)
-            return "payload_mismatch_dlq"
-
-        # Transaction has committed cleanly; optional fault-injection hook runs BEFORE basic.ack.
-        if self._on_after_commit_before_ack is not None:
-            await self._on_after_commit_before_ack(envelope)
-
-        await message.ack()
-        emit(
-            "inbox.processed",
-            service=self._service_name,
-            consumer=self._consumer_name,
-            message_id=envelope.message_id,
-            message_type=envelope.type,
-        )
-        return "processed"
+            return "processed"
 
     async def consume_once(self, *, timeout: float = 2.0) -> str | None:
         """Consume at most one message from the bound queue (useful for deterministic tests)."""
@@ -940,6 +1022,87 @@ async def get_queue_message_count(amqp_url: str, queue_name: str) -> int:
         return int(q.declaration_result.message_count or 0)
     finally:
         await conn.close()
+
+
+ALL_BT3_ACTIVE_QUEUES = (
+    INVENTORY_PROJECTIONS_QUEUE,
+    INVENTORY_COMMANDS_QUEUE,
+    INVENTORY_FLASH_REPLIES_QUEUE,
+    ORDER_REPLIES_QUEUE,
+    ORDER_FLASH_ORDERS_QUEUE,
+)
+ALL_BT3_DLQ_QUEUES = (
+    INVENTORY_PROJECTIONS_DLQ,
+    INVENTORY_COMMANDS_DLQ,
+    INVENTORY_FLASH_REPLIES_DLQ,
+    ORDER_REPLIES_DLQ,
+    ORDER_FLASH_ORDERS_DLQ,
+)
+
+
+async def export_rabbitmq_queue_metrics(
+    amqp_url: str,
+    *,
+    active_queues: tuple[str, ...] = ALL_BT3_ACTIVE_QUEUES,
+    dlq_queues: tuple[str, ...] = ALL_BT3_DLQ_QUEUES,
+) -> dict[str, int]:
+    """Passive-declare BT3 queues once per scan to update low-cardinality queue/DLQ Prometheus gauges."""
+    depths: dict[str, int] = {}
+    conn = await aio_pika.connect(amqp_url, timeout=3.0)
+    try:
+        ch = await conn.channel(publisher_confirms=False)
+        for q_name in active_queues:
+            try:
+                q = await ch.declare_queue(q_name, passive=True)
+                cnt = int(q.declaration_result.message_count or 0)
+            except AMQPError:
+                cnt = 0
+                ch = await conn.channel(publisher_confirms=False)
+            BT3_RABBITMQ_QUEUE_MESSAGES.labels(q_name).set(cnt)
+            depths[q_name] = cnt
+        for q_name in dlq_queues:
+            try:
+                q = await ch.declare_queue(q_name, passive=True)
+                cnt = int(q.declaration_result.message_count or 0)
+            except AMQPError:
+                cnt = 0
+                ch = await conn.channel(publisher_confirms=False)
+            BT3_RABBITMQ_DLQ_MESSAGES.labels(q_name).set(cnt)
+            depths[q_name] = cnt
+    finally:
+        await conn.close()
+    return depths
+
+
+async def scan_outbox_backlog(
+    sessions: async_sessionmaker[AsyncSession],
+    outbox_model: type[Any],
+    *,
+    service_name: str,
+    channels: tuple[str, ...] = ("RABBITMQ", "LOCAL_CELERY"),
+) -> dict[str, tuple[int, float]]:
+    """Scan PENDING/DELIVERED outbox count and oldest age per channel and update Prometheus gauges."""
+    stats: dict[str, tuple[int, float]] = {ch: (0, 0.0) for ch in channels}
+    async with sessions() as session:
+        rows = (
+            await session.execute(
+                select(
+                    outbox_model.channel,
+                    func.count(),
+                    func.extract("epoch", func.clock_timestamp() - func.min(outbox_model.created_at)),
+                )
+                .where(outbox_model.status.in_(("PENDING", "DELIVERED")))
+                .group_by(outbox_model.channel)
+            )
+        ).all()
+    for channel, cnt, age in rows:
+        ch_name = str(channel)
+        if ch_name in stats:
+            stats[ch_name] = (int(cnt or 0), max(0.0, float(age or 0.0)))
+    for ch_name, (cnt, age) in stats.items():
+        BT3_OUTBOX_PENDING.labels(service_name, ch_name).set(cnt)
+        BT3_OUTBOX_OLDEST_AGE.labels(service_name, ch_name).set(age)
+    return stats
 
 
 async def replay_dlq_messages(

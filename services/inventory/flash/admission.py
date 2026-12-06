@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bt_common.auth_verify import AuthenticatedActor
 from bt_common.errors import IdempotencyConflict
-from bt_common.telemetry import trace_id_var
+from bt_common.telemetry import BT3_FLASH_ADMISSIONS, trace_id_var, traceparent_var
+from bt_common.tracing import annotate_current_span, current_traceparent
 
 from ..listings_service import ListingService
 from ..models import (
@@ -104,11 +105,20 @@ async def submit(
             data.expected_price_cents,
             db_now,
             trace_id_var.get(),
+            current_traceparent() or traceparent_var.get(),
+        )
+        annotate_current_span(
+            **{
+                "bt3.flash_request_id": str(request_uid),
+                "bt3.activity_uid": str(uid),
+                "bt3.order_uid": str(request_uid),
+            }
         )
         prior = await session.get(InventoryFlashRequest, request_uid)
         if prior is not None:
             if not purchase.matches(prior):
                 raise IdempotencyConflict()
+            BT3_FLASH_ADMISSIONS.labels("replayed").inc()
             return result_from_row(prior)
 
         if generation != act_gen or act_status in (
@@ -116,14 +126,17 @@ async def submit(
             FlashActivityStatus.CLOSING,
             FlashActivityStatus.CLOSED,
         ):
+            BT3_FLASH_ADMISSIONS.labels("unknown").inc()
             return FlashResult(request_id=purchase.public_id, status=FlashRequestStatus.UNKNOWN)
         if act_status != FlashActivityStatus.ACTIVE:
+            BT3_FLASH_ADMISSIONS.labels("failed").inc()
             return FlashResult(
                 request_id=purchase.public_id,
                 status=FlashRequestStatus.FAILED,
                 failure_code="not_open",
             )
         if act_gen > 1 and await buyer_has_flash_claim(session, activity_uid=uid, buyer_uid=actor_uid):
+            BT3_FLASH_ADMISSIONS.labels("failed").inc()
             return FlashResult(
                 request_id=purchase.public_id,
                 status=FlashRequestStatus.FAILED,
@@ -143,20 +156,26 @@ async def submit(
                 .where(table.c.uid == uid, table.c.generation == generation, table.c.status == "ACTIVE")
                 .values(status=FlashActivityStatus.PAUSED)
             )
+        BT3_FLASH_ADMISSIONS.labels("unknown").inc()
         raise FlashUnavailable()
 
     if verdict == "CONFLICT":
         raise IdempotencyConflict()
     if verdict == "PREPARING":
+        BT3_FLASH_ADMISSIONS.labels("preparing").inc()
         return FlashResult(request_id=purchase.public_id, status=FlashRequestStatus.PREPARING)
     if verdict in ("QUEUED", "PROCESSING"):
+        BT3_FLASH_ADMISSIONS.labels("queued").inc()
         return FlashResult(request_id=purchase.public_id, status=FlashRequestStatus(verdict))
     if verdict in ("SUCCEEDED", "FAILED"):
         async with sessions() as session:
             prior = await session.get(InventoryFlashRequest, request_uid, populate_existing=True)
             if prior is not None and purchase.matches(prior):
+                BT3_FLASH_ADMISSIONS.labels("replayed").inc()
                 return result_from_row(prior)
+        BT3_FLASH_ADMISSIONS.labels("unknown").inc()
         raise FlashUnavailable()
+    BT3_FLASH_ADMISSIONS.labels("failed").inc()
 
     reason = {
         "NOT_OPEN": "not_open",

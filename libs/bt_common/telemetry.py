@@ -1,4 +1,12 @@
-"""Request correlation context, structured JSON logging, and low-cardinality Prometheus metrics."""
+"""Request correlation context, OpenTelemetry middleware, structured JSON logging,
+and low-cardinality Prometheus metrics.
+
+Strict invariants:
+- NEVER place high-cardinality identifiers (user_id, order_id, reservation_id, raw paths) in Prometheus labels.
+- NEVER log or attach JWTs, passwords, private keys, Authorization headers, or cookies.
+"""
+
+from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -13,7 +21,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.requests import Request
-from prometheus_client import Counter, Histogram
+from opentelemetry.trace import SpanKind, Status, StatusCode
+from prometheus_client import Counter, Gauge, Histogram
+
+from .tracing import (
+    current_trace_id_hex,
+    current_traceparent,
+    init_tracing,
+    is_sensitive_key,
+    normalize_path_template,
+    set_safe_attributes,
+    start_span,
+)
 
 trace_id_var: ContextVar[UUID | None] = ContextVar("bt3_trace_id", default=None)
 request_id_var: ContextVar[str | None] = ContextVar("bt3_request_id", default=None)
@@ -42,8 +61,61 @@ BT3_INTERNAL_RPC = Histogram(
 )
 BT3_INTERNAL_RPC_ERRORS = Counter(
     "bt3_internal_rpc_errors_total",
-    "Internal HTTPX RPC transport or timeout errors",
+    "Internal HTTPX RPC transport, timeout, bulkhead, or circuit-open errors",
     ("caller", "target", "kind"),
+)
+
+# Business & reliable messaging metrics (strictly low-cardinality labels).
+BT3_OUTBOX_PUBLISHED = Counter(
+    "bt3_outbox_publish_total",
+    "Outbox publish attempts by service, channel, and outcome",
+    ("service", "channel", "outcome"),
+)
+BT3_OUTBOX_PENDING = Gauge(
+    "bt3_outbox_pending",
+    "Current count of PENDING/DELIVERED outbox rows",
+    ("service", "channel"),
+)
+BT3_OUTBOX_OLDEST_AGE = Gauge(
+    "bt3_outbox_oldest_age_seconds",
+    "Age in seconds of the oldest unfinalized outbox row",
+    ("service", "channel"),
+)
+BT3_INBOX_CONSUMED = Counter(
+    "bt3_inbox_consumed_total",
+    "Transactional Inbox deliveries by service, consumer, and outcome",
+    ("service", "consumer", "outcome"),
+)
+BT3_RABBITMQ_QUEUE_MESSAGES = Gauge(
+    "bt3_rabbitmq_queue_messages",
+    "Current ready message depth of BT3 active RabbitMQ queues",
+    ("queue",),
+)
+BT3_RABBITMQ_DLQ_MESSAGES = Gauge(
+    "bt3_rabbitmq_dlq_messages",
+    "Current message depth of BT3 RabbitMQ dead-letter queues",
+    ("queue",),
+)
+BT3_FLASH_ADMISSIONS = Counter(
+    "bt3_flash_admissions_total",
+    "Flash-sale admission outcomes (HTTP 202 queued strictly separated from PG order commits)",
+    ("outcome",),
+)
+BT3_ORDERS_CREATED = Counter(
+    "bt3_orders_created_total",
+    "Authoritative PG orders created or explicitly rejected by lane",
+    ("lane", "outcome"),
+)
+BT3_ORDERS_SETTLED = Counter(
+    "bt3_orders_settled_total",
+    "Authoritative order settlement decisions by lane and outcome",
+    ("lane", "outcome"),
+)
+BT3_ORDER_E2E_SECONDS = Histogram(
+    "bt3_order_e2e_seconds",
+    "End-to-end elapsed seconds from request acceptance to order creation or inventory settlement",
+    ("lane", "stage"),
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60),
 )
 
 
@@ -90,14 +162,21 @@ def request_context(
 
 
 def emit(event: str, *, service: str | None = None, **fields) -> None:
-    clean = {name: value for name, value in fields.items() if value is not None}
+    clean = {
+        name: value
+        for name, value in fields.items()
+        if value is not None and not is_sensitive_key(name)
+    }
+    otel_tid = current_trace_id_hex()
+    tp = current_traceparent() or traceparent_var.get()
     payload = {
         "ts": datetime.now(UTC).isoformat(),
         "event": event,
         **({"service": service} if service else {}),
         **({"request_id": request_id_var.get()} if request_id_var.get() else {}),
-        **({"trace_id": str(trace_id_var.get())} if trace_id_var.get() else {}),
-        **({"traceparent": traceparent_var.get()} if traceparent_var.get() else {}),
+        **({"trace_id": otel_tid or str(trace_id_var.get())} if (otel_tid or trace_id_var.get()) else {}),
+        **({"correlation_id": str(trace_id_var.get())} if trace_id_var.get() else {}),
+        **({"traceparent": tp} if tp else {}),
         **clean,
     }
     logger.info(json.dumps(payload, default=str))
@@ -127,6 +206,7 @@ def register_common_middleware(
     metrics_enabled: bool = False,
 ) -> None:
     logging.getLogger("uvicorn.access").disabled = True
+    init_tracing(service_name)
 
     @app.middleware("http")
     async def trace_and_observe(request: Request, call_next):
@@ -138,34 +218,63 @@ def register_common_middleware(
         incoming_tp = safe_traceparent(request.headers.get("traceparent"))
         method = request.method if request.method in VALID_METHODS else "OTHER"
         status_code = 500
+        initial_name = f"{method} {normalize_path_template(path)}"
         with request_context(incoming_req_id, incoming_tp) as req_uid:
-            try:
-                response = await call_next(request)
-                status_code = response.status_code
-                response.headers["X-Request-ID"] = str(req_uid)
-                response.headers["X-Service-Name"] = service_name
-                if incoming_tp:
-                    response.headers.setdefault("traceparent", incoming_tp)
-                return response
-            finally:
-                route = getattr(request.scope.get("route"), "path", "unmatched")
-                duration = perf_counter() - started
-                BT3_HTTP.labels(service_name, route, method, str(status_code)).observe(duration)
-                internal_headers_seen = None
-                if not path.startswith("/internal/"):
-                    internal_headers_seen = any(
-                        name.startswith("x-internal-") and bool(value.strip())
-                        for name, value in request.headers.items()
+            with start_span(
+                initial_name,
+                service=service_name,
+                kind=SpanKind.SERVER,
+                parent_traceparent=incoming_tp,
+                attributes={
+                    "bt3.service": service_name,
+                    "bt3.request_id": str(req_uid),
+                    "http.request.method": method,
+                },
+            ) as span:
+                active_tp = current_traceparent() or incoming_tp
+                active_tid = current_trace_id_hex()
+                tp_token = traceparent_var.set(active_tp)
+                try:
+                    response = await call_next(request)
+                    status_code = response.status_code
+                    response.headers["X-Request-ID"] = str(req_uid)
+                    response.headers["X-Service-Name"] = service_name
+                    if active_tp:
+                        response.headers.setdefault("traceparent", active_tp)
+                    if active_tid:
+                        response.headers.setdefault("X-Trace-ID", active_tid)
+                    return response
+                finally:
+                    traceparent_var.reset(tp_token)
+                    route = getattr(request.scope.get("route"), "path", "unmatched")
+                    if route != "unmatched":
+                        span.update_name(f"{method} {route}")
+                    set_safe_attributes(
+                        span,
+                        {
+                            "http.route": route,
+                            "http.response.status_code": status_code,
+                        },
                     )
-                emit(
-                    "http.request",
-                    service=service_name,
-                    route=route,
-                    method=method,
-                    status=status_code,
-                    duration_ms=round(duration * 1000, 2),
-                    internal_headers_seen=internal_headers_seen,
-                )
+                    if status_code >= 500:
+                        span.set_status(Status(StatusCode.ERROR, f"http_{status_code}"))
+                    duration = perf_counter() - started
+                    BT3_HTTP.labels(service_name, route, method, str(status_code)).observe(duration)
+                    internal_headers_seen = None
+                    if not path.startswith("/internal/"):
+                        internal_headers_seen = any(
+                            name.startswith("x-internal-") and bool(value.strip())
+                            for name, value in request.headers.items()
+                        )
+                    emit(
+                        "http.request",
+                        service=service_name,
+                        route=route,
+                        method=method,
+                        status=status_code,
+                        duration_ms=round(duration * 1000, 2),
+                        internal_headers_seen=internal_headers_seen,
+                    )
 
     app.add_middleware(
         CORSMiddleware,

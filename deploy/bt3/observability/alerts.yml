@@ -1,0 +1,85 @@
+groups:
+  - name: booktrade-bt3-governance
+    rules:
+      - alert: BT3ServiceTargetDown
+        expr: up{job=~"bt3-.*"} == 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "BT3 scrape target {{ $labels.job }} is down"
+
+      - alert: BT3High5xxErrorRate
+        expr: >-
+          (sum by (service) (rate(bt3_http_request_seconds_count{status=~"5.."}[1m]))
+          / clamp_min(sum by (service) (rate(bt3_http_request_seconds_count[1m])), 0.001)) > 0.05
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Service {{ $labels.service }} 5xx error ratio exceeded 5%"
+
+      - alert: BT3CircuitBreakerOpen
+        expr: bt3_circuit_breaker_state == 2
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Internal RPC circuit breaker OPEN ({{ $labels.caller }} -> {{ $labels.target }})"
+
+      - alert: BT3DBPoolSaturation
+        expr: >-
+          (bt3_auth_db_pool_checked_out / clamp_min(bt3_auth_db_pool_capacity, 1) > 0.85)
+          or (bt3_catalog_db_pool_checked_out / clamp_min(bt3_catalog_db_pool_capacity, 1) > 0.85)
+          or (bt3_inventory_db_pool_checked_out / clamp_min(bt3_inventory_db_pool_capacity, 1) > 0.85)
+          or (bt3_order_db_pool_checked_out / clamp_min(bt3_order_db_pool_capacity, 1) > 0.85)
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Service PostgreSQL connection pool utilization exceeded 85%"
+
+      - alert: BT3OutboxBacklogStalled
+        expr: bt3_outbox_oldest_age_seconds > 60
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Outbox backlog stalled > 60s for {{ $labels.service }} ({{ $labels.channel }})"
+
+      - alert: BT3RabbitMQDLQNonEmpty
+        expr: bt3_rabbitmq_dlq_messages > 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "RabbitMQ DLQ {{ $labels.queue }} contains dead-lettered messages"
+
+      - alert: BT3SagaBlocked
+        expr: bt3_order_blocked_sagas > 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "Order service has BLOCKED sagas requiring operator audit"
+
+      - alert: BT3SagaInflightBacklog
+        expr: bt3_order_inflight_sagas > 10
+        for: 60s
+        labels: {severity: warning}
+        annotations:
+          summary: "Order service has > 10 IN_FLIGHT sagas pending recovery"
+
+      - alert: BT3StaleInventoryReservations
+        expr: bt3_inventory_stale_reservations > 0
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "Inventory has RESERVED stock older than alert threshold"
+
+      - alert: BT3InventoryConservationMismatch
+        expr: bt3_inventory_conservation_discrepancies > 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "Inventory stock conservation check detected non-zero discrepancies"
+
+      - alert: BT3AuthWorkerNotConsuming
+        expr: booktrade_worker_consumption_state == 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Auth Celery worker did not ack a fresh consumption probe"

@@ -23,6 +23,8 @@ x-auth-base: &auth-base
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
     MALLOC_ARENA_MAX: "2"
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${BT3_OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    OTEL_TRACES_ENABLED: ${BT3_OTEL_TRACES_ENABLED:-true}
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     MAIL_SERVER: ${MAIL_SERVER:-127.0.0.1}
@@ -63,6 +65,8 @@ x-catalog-base: &catalog-base
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
     MALLOC_ARENA_MAX: "2"
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${BT3_OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    OTEL_TRACES_ENABLED: ${BT3_OTEL_TRACES_ENABLED:-true}
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","auth-api","catalog-api","inventory-api","order-api"]'
@@ -90,6 +94,8 @@ x-inventory-base: &inventory-base
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
     MALLOC_ARENA_MAX: "2"
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${BT3_OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    OTEL_TRACES_ENABLED: ${BT3_OTEL_TRACES_ENABLED:-true}
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","auth-api","catalog-api","inventory-api","order-api"]'
@@ -118,6 +124,8 @@ x-order-base: &order-base
     DB_MAX_OVERFLOW: "4"
     DB_POOL_TIMEOUT_SECONDS: "2"
     MALLOC_ARENA_MAX: "2"
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${BT3_OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+    OTEL_TRACES_ENABLED: ${BT3_OTEL_TRACES_ENABLED:-true}
     RES_OPTIONS: "attempts:1 timeout:1"
     METRICS_ENABLED: "true"
     API_TRUSTED_HOSTS: '["localhost","127.0.0.1","gateway","auth-api","catalog-api","inventory-api","order-api"]'
@@ -462,6 +470,85 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # On-demand observability stack (--profile observability, <= 896 MiB total, 0 PG connections).
+  # Never started by default; stop after verification/troubleshooting to keep WSL2 memory headroom > 4 GiB.
+  jaeger:
+    image: ${BT3_JAEGER_IMAGE:-jaegertracing/all-in-one:1.62.0}
+    profiles: ["observability"]
+    mem_limit: 224m
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      SPAN_STORAGE_TYPE: memory
+      MEMORY_MAX_TRACES: "5000"
+    ports:
+      - "127.0.0.1:${BT3_JAEGER_PORT:-16686}:16686"
+    networks: [bt3_internal]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:14269/"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  otel-collector:
+    image: ${BT3_OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector:0.114.0}
+    profiles: ["observability"]
+    mem_limit: 160m
+    command: ["--config=/etc/otelcol/config.yml"]
+    volumes:
+      - ./observability/otel-collector.yml:/etc/otelcol/config.yml:ro
+    networks: [bt3_internal]
+    depends_on:
+      jaeger: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["observability"]
+    mem_limit: 256m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2h
+      - --storage.tsdb.retention.size=128MB
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "127.0.0.1:${BT3_PROMETHEUS_PORT:-19090}:9090"
+    networks: [bt3_internal]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: ["observability"]
+    mem_limit: 256m
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_SECURITY_ADMIN_USER: ${BT3_GRAFANA_ADMIN_USER:-bt3_viewer}
+      GF_SECURITY_ADMIN_PASSWORD: ${BT3_GRAFANA_ADMIN_PASSWORD:?Set BT3_GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./observability/grafana/provisioning/datasources/bt3-datasources.yml:/etc/grafana/provisioning/datasources/bt3-datasources.yml:ro
+      - ./observability/grafana/provisioning/dashboards/bt3.yml:/etc/grafana/provisioning/dashboards/bt3.yml:ro
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards/json:ro
+    ports:
+      - "127.0.0.1:${BT3_GRAFANA_PORT:-13000}:3000"
+    networks: [bt3_internal]
+    depends_on:
+      prometheus: {condition: service_healthy}
+      jaeger: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
 volumes:
   bt3_pgdata:

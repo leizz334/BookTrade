@@ -1,0 +1,173 @@
+{
+  "title": "BookTrade BT3 Microservices Operations",
+  "uid": "booktrade-bt3-ops",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP Throughput by Service",
+      "description": "Application HTTP requests/sec per microservice",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 0, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (rate(bt3_http_request_seconds_count[1m]))",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 2,
+      "title": "HTTP P95 Latency by Service",
+      "description": "95th percentile HTTP request latency per microservice",
+      "type": "timeseries",
+      "gridPos": {"x": 8, "y": 0, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(bt3_http_request_seconds_bucket[1m])))",
+          "legendFormat": "{{service}} p95"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 3,
+      "title": "HTTP 5xx Error Ratio by Service",
+      "type": "timeseries",
+      "gridPos": {"x": 16, "y": 0, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (rate(bt3_http_request_seconds_count{status=~\"5..\"}[1m])) / clamp_min(sum by (service) (rate(bt3_http_request_seconds_count[1m])), 0.001)",
+          "legendFormat": "{{service}} 5xx"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit"}}
+    },
+    {
+      "id": 4,
+      "title": "Flash 202 Admission Rate vs Real PG Order Creation Rate",
+      "description": "Explicitly separates HTTP 202 QUEUED admission from authoritative Order PG commits",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 7, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(bt3_flash_admissions_total{outcome=\"queued\"}[1m]))",
+          "legendFormat": "Flash HTTP 202 QUEUED /s"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (lane) (rate(bt3_orders_created_total{outcome=\"created\"}[1m]))",
+          "legendFormat": "Real PG Orders Created ({{lane}}) /s"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (lane, outcome) (rate(bt3_orders_settled_total[1m]))",
+          "legendFormat": "Orders Settled ({{lane}}/{{outcome}}) /s"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}}
+    },
+    {
+      "id": 5,
+      "title": "Order End-to-End Duration P95 (Ordinary vs Flash)",
+      "description": "Elapsed time from request acceptance to PG order creation and inventory settlement",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 7, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (lane, stage, le) (rate(bt3_order_e2e_seconds_bucket[5m])))",
+          "legendFormat": "{{lane}} {{stage}} p95"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 6,
+      "title": "Circuit Breaker State (0=CLOSED, 1=HALF_OPEN, 2=OPEN)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 14, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "bt3_circuit_breaker_state",
+          "legendFormat": "{{caller}}->{{target}}"
+        }
+      ],
+      "fieldConfig": {"defaults": {"min": 0, "max": 2}}
+    },
+    {
+      "id": 7,
+      "title": "Internal RPC P95 Latency & Bulkhead In-Flight",
+      "type": "timeseries",
+      "gridPos": {"x": 8, "y": 14, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (caller, target, le) (rate(bt3_internal_rpc_seconds_bucket[1m])))",
+          "legendFormat": "RPC {{caller}}->{{target}} p95"
+        },
+        {
+          "refId": "B",
+          "expr": "bt3_bulkhead_inflight",
+          "legendFormat": "Bulkhead {{caller}}->{{target}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Database Connection Pool Checked Out",
+      "type": "timeseries",
+      "gridPos": {"x": 16, "y": 14, "w": 8, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "bt3_auth_db_pool_checked_out", "legendFormat": "auth-api"},
+        {"refId": "B", "expr": "bt3_catalog_db_pool_checked_out", "legendFormat": "catalog-api"},
+        {"refId": "C", "expr": "bt3_inventory_db_pool_checked_out", "legendFormat": "inventory-api"},
+        {"refId": "D", "expr": "bt3_order_db_pool_checked_out", "legendFormat": "order-api"}
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Outbox Pending & RabbitMQ Queue / DLQ Depths",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 21, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "bt3_outbox_pending", "legendFormat": "outbox {{service}}/{{channel}}"},
+        {"refId": "B", "expr": "bt3_rabbitmq_queue_messages", "legendFormat": "rmq {{queue}}"},
+        {"refId": "C", "expr": "bt3_rabbitmq_dlq_messages", "legendFormat": "DLQ {{queue}}"}
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Saga In-Flight / Blocked, Stale Reservations & Conservation Diffs",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 21, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "bt3-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "bt3_order_inflight_sagas", "legendFormat": "inflight_sagas"},
+        {"refId": "B", "expr": "bt3_order_pending_settlements", "legendFormat": "pending_settlements"},
+        {"refId": "C", "expr": "bt3_order_blocked_sagas", "legendFormat": "blocked_sagas"},
+        {"refId": "D", "expr": "bt3_inventory_stale_reservations", "legendFormat": "stale_reservations"},
+        {"refId": "E", "expr": "bt3_inventory_processing_flash_requests", "legendFormat": "processing_flash"},
+        {"refId": "F", "expr": "bt3_inventory_conservation_discrepancies", "legendFormat": "conservation_diffs"}
+      ]
+    }
+  ]
+}

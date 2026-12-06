@@ -16,18 +16,20 @@ import os
 import signal
 import sys
 import threading
+import time
 from uuid import uuid4
 
 from celery import Celery
 from kombu.exceptions import OperationalError
-from prometheus_client import CollectorRegistry, Counter, Gauge, start_http_server
+from prometheus_client import Counter, Gauge, start_http_server
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher
+from bt_common.messaging import RabbitMQOutboxRelay, RabbitMQPublisher, scan_outbox_backlog
 from bt_common.telemetry import emit
+from bt_common.tracing import init_tracing, shutdown_tracing
 
 from .config import get_settings
 from .models import AuthOutboxEvent
@@ -197,6 +199,7 @@ async def outbox_relay_loop(producer: _CeleryProducer, stop: asyncio.Event) -> N
         if rmq_publisher is not None
         else None
     )
+    last_backlog_scan = 0.0
     try:
         while not stop.is_set():
             did_work = False
@@ -218,6 +221,10 @@ async def outbox_relay_loop(producer: _CeleryProducer, stop: asyncio.Event) -> N
                         await record_publish(sessions, claim, published=True)
                 if rmq_relay is not None and not stop.is_set() and await rmq_relay.process_one():
                     did_work = True
+                now = time.monotonic()
+                if now - last_backlog_scan >= 10.0:
+                    last_backlog_scan = now
+                    await scan_outbox_backlog(sessions, AuthOutboxEvent, service_name="auth")
             except (SQLAlchemyError, OSError) as err:
                 logger.warning("Auth outbox relay pass failed: %s", type(err).__name__)
             if not did_work:
@@ -269,16 +276,15 @@ async def stop_worker(child) -> None:
 
 async def main() -> None:
     s = get_settings()
+    init_tracing("auth-worker")
     stop = shutdown_event()
-    registry = CollectorRegistry()
     health = Gauge(
         "booktrade_worker_consumption_state",
         "1 consumed fresh probe; 0 stale; -1 broker unavailable",
-        registry=registry,
     )
-    restarted = Counter("booktrade_worker_autorestarts_total", "Bounded worker process restarts", registry=registry)
+    restarted = Counter("booktrade_worker_autorestarts_total", "Bounded worker process restarts")
     health.set(-1)
-    start_http_server(PROBE_PORT, registry=registry)
+    start_http_server(PROBE_PORT)
     producer = _CeleryProducer()
     recovery = Recovery()
     child = await start_worker()
@@ -316,6 +322,7 @@ async def main() -> None:
         await asyncio.gather(*done, return_exceptions=True)
         await stop_worker(child)
         producer.close()
+        shutdown_tracing()
         emit("auth.worker.stopped", service="auth", force_cancelled=len(pending))
 
 

@@ -73,6 +73,8 @@ def ensure_private_env_and_keys() -> None:
         "BOOK_UV_ENABLED": "false",
         "FLASH_SALE_TEST_MODE": "false",
         "FLASH_SALE_DEMO_MODE": "false",
+        "BT3_GRAFANA_ADMIN_USER": "bt3_viewer",
+        "BT3_GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
     }
     payload = json.dumps(
         {
@@ -147,7 +149,10 @@ print(json.dumps({"env": status_env, "keys": status_keys}))
     subprocess.run([*WSL_PREFIX, "python3", "-I", "-c", remote], input=payload, text=True, check=True)
 
 
-def compose_cmd(repo: str, *args: str) -> list[str]:
+def compose_cmd(repo: str, *args: str, profiles: list[str] | None = None) -> list[str]:
+    profile_args: list[str] = []
+    for p in profiles or []:
+        profile_args.extend(["--profile", p])
     return [
         *WSL_PREFIX,
         "docker",
@@ -158,6 +163,7 @@ def compose_cmd(repo: str, *args: str) -> list[str]:
         PRIVATE_ENV,
         "-f",
         f"{repo}/{COMPOSE_REL}",
+        *profile_args,
         *args,
     ]
 
@@ -165,12 +171,19 @@ def compose_cmd(repo: str, *args: str) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--profile",
+        action="append",
+        default=[],
+        help="Optional Docker Compose profile(s), e.g. --profile observability",
+    )
+    parser.add_argument(
         "action",
         choices=("init", "config", "build", "up", "stop", "status", "stats", "pg-connections"),
     )
     parser.add_argument("services", nargs="*", help="Optional service names for sequential build/up/stop")
     args = parser.parse_args()
     repo = wsl_repo_path()
+    profiles: list[str] = list(args.profile or [])
 
     if args.action == "init":
         ensure_private_env_and_keys()
@@ -179,32 +192,35 @@ def main() -> int:
     ensure_private_env_and_keys()
 
     if args.action == "config":
-        subprocess.run(compose_cmd(repo, "config", "-q"), check=True)
+        subprocess.run(compose_cmd(repo, "config", "-q", profiles=profiles), check=True)
         print("compose.bt3.yml valid")
         return 0
 
     if args.action == "build":
         targets = args.services
         if not targets:
-            out = subprocess.check_output(compose_cmd(repo, "config", "--services"), text=True)
+            out = subprocess.check_output(compose_cmd(repo, "config", "--services", profiles=profiles), text=True)
             targets = [line.strip() for line in out.splitlines() if line.strip()]
         # Always build sequentially to prevent WSL2 memory contention.
         for svc in targets:
-            res = subprocess.run(compose_cmd(repo, "build", svc), check=False)
+            res = subprocess.run(compose_cmd(repo, "build", svc, profiles=profiles), check=False)
             if res.returncode != 0:
                 return res.returncode
         return 0
 
     if args.action == "up":
-        subprocess.run(compose_cmd(repo, "up", "-d", "--wait", "--remove-orphans", *args.services), check=True)
+        subprocess.run(
+            compose_cmd(repo, "up", "-d", "--wait", "--remove-orphans", *args.services, profiles=profiles),
+            check=True,
+        )
         return 0
 
     if args.action == "stop":
-        subprocess.run(compose_cmd(repo, "stop", *args.services), check=True)
+        subprocess.run(compose_cmd(repo, "stop", *args.services, profiles=profiles), check=True)
         return 0
 
     if args.action == "status":
-        subprocess.run(compose_cmd(repo, "ps", "-a"), check=True)
+        subprocess.run(compose_cmd(repo, "ps", "-a", profiles=profiles), check=True)
         return 0
 
     if args.action == "stats":
