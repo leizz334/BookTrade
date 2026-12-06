@@ -740,9 +740,10 @@
       "depends_on": [
         "BT3-M6-T1"
       ],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "c8c62b1c036927701e16aa0e5f34890e980c27d7",
+      "verification": "Paired M5 re-verification (compose.bt3.yml RabbitMQ healthcheck nc -z 127.0.0.1 5672 cutting cgroup CPU 57.77%->1.50% median [-97.4%]; auth-worker continuous 180-event drain 2.521s median / 71.4 events/s, steady RSS 160.51 MiB / 224 MiB) + formal E1-E6 controlled benchmark matrix (47f063f Monolith vs BT3 4-service, n=3 warmup-preceded trials each, Default vs Equal-4-Process 640 MiB vs Equal-1-Core, finite-stock vs sustained TPS separated, raw CSVs + JSON archived under docs/performance/bt3-m6-raw/ & docs/performance/BT3-M6-PERFORMANCE.md, honest trade-offs preserved) + full live PG/Redis/RabbitMQ regression (48/48 active BT3 tests incl. 10,000-buyer / 100-quota flash concurrency diff=0, 8-drill fault matrix, observability + real 6-span Jaeger trace screenshot bt3-demo-14-jaeger-traces.jpg, 15/15 release tests, 3/3 load contract tests, 39/39 frontend Vitest) + native CTracer greenlet/thread core business coverage 80.73% (5576/6907 statements across libs/bt_common + 4 services, docs/reports/bt3/bt3-core-coverage.json) + zero-discrepancy dual reconciliation & 0 RabbitMQ/DLQ backlog."
     },
     {
       "id": "BT3-M6-T3",
@@ -751,9 +752,10 @@
       "depends_on": [
         "BT3-M6-T2"
       ],
-      "status": "NOT_STARTED",
-      "passes": false,
-      "last_commit": null
+      "status": "PASS",
+      "passes": true,
+      "last_commit": "a5b23b345d7e6ecaa63614785172a564da091077",
+      "verification": "Repository structure refactored & cleaned (removed retired services/compat, services/trade, flash_read_service.py, bt3_migrate_snapshot.py, retired M2 tests, 15 intermediate pre-D5 snapshots, 12 superseded stage reports = 71 tracked files; consolidated src/tests into tests/test_book_routes_unit.py; removed 106 temp .log dumps & 40 cache dirs / 343 cache files; pruned 20 100%-merged local stage branches preserving main 47f063f & microservices; worktree excl. .git/node_modules reduced from 1680 files / 20.83 MiB to 1155 files / 14.44 MiB [-31.25%]; hardened .gitignore & .dockerignore) + delivered professional open-source README.md, source-grounded Chinese technical flow guide docs/architecture/PROJECT_FLOW_ZH.md, consolidated docs/operations/deployment.md & docs/reports/bt3/BT3-M6-FINAL-ACCEPTANCE.md + post-cleanup full re-verification (4 rebuilt Docker images, 5 Alembic offline SQL chains, Ruff, frontend typecheck/lint/39 Vitest/build, 48/48 live BT3 regression incl. 10k flash & 8-drill fault matrix, 81.01% cleaned core coverage, zero-diff dual reconciliation, 0 RabbitMQ/DLQ backlog, validate_release & full-history release_check 4283 objects 0 findings) + all BookTrade containers safely stopped while 8 adaptive-rag containers remain healthy."
     }
   ]
 }
